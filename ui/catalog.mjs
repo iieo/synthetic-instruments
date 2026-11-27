@@ -179,6 +179,184 @@ export const CATALOG = {
     labels: { piano: 'Klavier', organ: 'Orgel', brass: 'Bläser', bass: 'Bass', strings: 'Streicher', bell: 'Glocke', guitar: 'Gitarre',
       'drum-kick': 'Bassdrum', 'drum-snare': 'Snare', 'drum-hat': 'Hi-Hat' },
     desc: 'Der FM-Chip der Soundkarten früher PCs, der die Musik vieler Spiele der frühen Neunziger spielte. Jede Stimme hat nur zwei Sinus-Operatoren mit groben Tabellen und vier Wellenformen. Das gibt den rauen, leicht blechernen Klang.' },
+
+  'string-machine': { title: 'String Machine', category: 'Elektronisch',
+    labels: { strings: 'Streicher', cello: 'Cello', brass: 'Bläser', vox: 'Chor' },
+    desc: 'Eine Streichermaschine der Siebziger, gebaut wie eine elektronische Orgel. Ein Takt wird für jede Taste heruntergeteilt, Formantfilter färben die Sägezähne, und drei Eimerkettenspeicher mit gegeneinander versetzten LFOs machen daraus die breite, schwebende Streicherfläche.' },
+  'wobble-bass': { title: 'Wobble-Bass', category: 'Elektronisch',
+    labels: { classic: 'Klassisch', talk: 'Sprechend', growl: 'Growl', sub: 'Sub' },
+    desc: 'Der Bass aus Dubstep, der im Takt auf und zu geht. Ein LFO im Tempo des Songs fährt Tiefpass oder Vokalfilter über verstimmte Sägezähne, danach färbt ein Waveshaper den Klang, und ein Sinus darunter hält den Druck.' },
+  'west-coast': { title: 'West-Coast-Synth', category: 'Elektronisch',
+    labels: { bongo: 'Bongo', pluck: 'Zupfer', bell: 'Glocke', drone: 'Bordun' },
+    desc: 'Ein modularer Synthesizer der Westküsten-Schule, der Obertöne erzeugt, statt sie wegzufiltern. Ein Oszillator moduliert den anderen, ein Wavefolder faltet die Welle in sich zurück, und ein Low-Pass-Gate mit Vactrol lässt jeden Schlag hell aufgehen und weich verklingen.' },
+  ondes: { title: 'Ondes Martenot', category: 'Elektronisch',
+    labels: { principal: 'Principal', metallique: 'Métallique', palme: 'Palme' },
+    desc: 'Ein elektronisches Instrument aus den Zwanzigern mit Röhrenoszillator, gespielt mit einem Ring am Draht für Glissandi und einer druckempfindlichen Taste für die Lautstärke. Es hat eigene Lautsprecher: einen normalen, einen, der einen Gong antreibt, und einen mit zwölf mitschwingenden Saiten.' },
+  'dub-siren': { title: 'Dub-Sirene', category: 'Elektronisch',
+    labels: { classic: 'Klassisch', alarm: 'Alarm', whoop: 'Whoop', laser: 'Laser', trill: 'Triller' },
+    desc: 'Die Sirenenbox der Reggae-Soundsystems. Ein LFO zieht die Tonhöhe eines einfachen Oszillators hoch und runter, und ein Bandecho mit Rückkopplung und Bandsättigung wirft den Ruf immer dunkler zurück.' },
+
+  bassoon: { title: 'Fagott', category: 'Blas',
+    labels: { bassoon: 'Fagott', contrabassoon: 'Kontrafagott' },
+    desc: 'Ein Fagott oder Kontrafagott mit Doppelrohrblatt auf einer langen, gefalteten Kegelbohrung. Die Blätter öffnen und schließen den Luftweg im Takt der Druckwellen im Kegel, und feste Formanten um 500 Hz und 1,2 kHz geben dem Fagott seinen näselnden Ton.' },
+  'french-horn': { title: 'Horn', category: 'Blas',
+    labels: { open: 'Offen', stopped: 'Gestopft', cuivre: 'Schmetternd (cuivré)' },
+    desc: 'Ein Waldhorn mit F-Seite, B-Seite und hoher F-Seite und langer, enger Mensur. Die Lippen schwingen als Ventil vor bis zu 3,7 m Rohr, und die rechte Hand im nach hinten gerichteten Schalltrichter dunkelt den Klang ab oder macht ihn gestopft dünn und schnarrend.' },
+  flugelhorn: { title: 'Flügelhorn', category: 'Blas',
+    labels: { warm: 'Warm', dark: 'Dunkel', bright: 'Hell' },
+    desc: 'Ein Flügelhorn in B mit derselben Rohrlänge wie die Trompete, aber einer Bohrung, die sich fast vom Mundstück an weitet. Der tiefe, trichterförmige Kessel und der weite Schalltrichter runden die Obertöne ab, deshalb klingt es weicher und dunkler als die Trompete.' },
+  alphorn: { title: 'Alphorn', category: 'Welt',
+    labels: { soft: 'Weich', call: 'Ruf' },
+    desc: 'Ein etwa 3,4 m langes Alphorn aus Holz ohne Ventile und Grifflöcher. Es spielt nur die Naturtöne seines Rohrs, jede Taste wird auf den nächsten davon gelegt, und der elfte Naturton klingt als Alphorn-Fa zwischen zwei Tasten der Klaviatur.' },
+  bagpipes: { title: 'Dudelsack', category: 'Welt',
+    labels: { highland: 'Mit Bordunen', chanter: 'Nur Spielpfeife' },
+    desc: 'Ein schottischer Great Highland Bagpipe mit Spielpfeife und drei Bordunpfeifen. Auf der kegelförmigen Spielpfeife schwingt ein hartes Doppelrohrblatt, darunter klingen zwei Tenorbordune auf A3 und ein Bassbordun auf A2 aus zylindrischen Rohren mit einfachen Schilfblättern.' },
+
+  viola: { title: 'Bratsche', category: 'Saiten', docs: ['viola.md'],
+    labels: { arco: 'Arco', 'sul-ponticello': 'Sul ponticello', pizzicato: 'Pizzicato' },
+    desc: 'Eine gestrichene Bratsche, eine Quinte tiefer als die Violine gestimmt. Ihr Korpus ist für diese Stimmung eigentlich zu klein, deshalb liegen die Korpusresonanzen über der tiefen C-Saite und der Ton klingt verhangen und etwas nasal.' },
+  contrabass: { title: 'Kontrabass', category: 'Saiten', docs: ['contrabass.md'],
+    labels: { arco: 'Arco', marcato: 'Marcato', 'sul-tasto': 'Sul tasto' },
+    desc: 'Ein gestrichener Kontrabass bis hinunter zum tiefen E. Der Bogen braucht hier viele Perioden, bis die Saite sauber schwingt, und der große Korpus strahlt den Grundton der tiefsten Lage kaum ab, man hört ihn über die Obertöne.' },
+  erhu: { title: 'Erhu', category: 'Welt', docs: ['erhu.md'],
+    labels: { arco: 'Arco', slide: 'Gleiten', 'deep-vibrato': 'Tiefes Vibrato' },
+    desc: 'Eine chinesische Kniegeige mit zwei Saiten, deren Bogenhaar zwischen den Saiten eingefädelt ist. Weil es kein Griffbrett gibt, gleiten die Finger frei von Ton zu Ton, und eine gespannte Schlangenhaut auf dem kleinen Resonanzkörper gibt den nasalen Klang.' },
+  hackbrett: { title: 'Hackbrett', category: 'Saiten', docs: ['hackbrett.md'], ring: true, maxSeconds: 6,
+    labels: { wood: 'Holzschlägel', leather: 'Beledert', tremolo: 'Tremolo' },
+    desc: 'Ein Hackbrett mit Chören aus drei oder vier gleich gestimmten Stahlsaiten, die mit leichten Klöppeln angeschlagen werden. Es gibt keine Dämpfer, die leicht verstimmten Saiten eines Chors schweben gegeneinander und klingen sekundenlang nach.' },
+  'pedal-steel': { title: 'Pedal-Steel-Gitarre', category: 'Saiten', docs: ['pedal-steel.md'],
+    labels: { swell: 'Schweller', slide: 'Slide', pedal: 'Pedal', picked: 'Gezupft' },
+    desc: 'Eine Pedal-Steel-Gitarre aus Country und Americana. Eine Stahlstange gleitet über die Saiten statt auf Bünde zu drücken, Pedale stimmen einzelne Saiten während des Spiels höher, und mit dem Volumenpedal schwillt der Ton nach dem Anschlag an.' },
+
+  mandolin: { title: 'Mandoline', category: 'Saiten',
+    labels: { pick: 'Plektrum', tremolo: 'Tremolo', warm: 'Über dem Hals' },
+    desc: 'Eine Mandoline mit vier Chören aus je zwei Stahlsaiten, gestimmt wie eine Violine. Das Plektrum trifft die beiden Saiten eines Chors kurz nacheinander, und im Tremolo schlägt es so schnell auf und ab, dass aus den kurzen Tönen ein gehaltener wird.' },
+  ukulele: { title: 'Ukulele', category: 'Saiten',
+    labels: { finger: 'Finger', strum: 'Schlag (Akkord)', chunk: 'Abgedämpfter Schlag' },
+    desc: 'Eine Konzert-Ukulele mit vier Nylonsaiten in der Stimmung g c e a, bei der die g-Saite höher liegt als die c-Saite. Der kleine Korpus lässt die Töne kurz und weich klingen, beim Schlag spielt jede Taste einen Akkord in der ersten Lage.' },
+  lute: { title: 'Laute', category: 'Saiten',
+    labels: { finger: 'Finger', ponticello: 'Am Steg', muted: 'Gedämpft' },
+    desc: 'Eine Renaissancelaute mit sechs Chören aus Darmsaiten über einem gewölbten Rücken aus Spänen. In den drei tiefen Chören liegt neben jeder Saite eine Oktavsaite, deshalb klingen die Bässe hell und durchsichtig.' },
+  'twelve-string': { title: 'Zwölfsaitige Gitarre', category: 'Saiten',
+    labels: { pick: 'Plektrum', finger: 'Finger', strum: 'Schlag (Akkord)' },
+    desc: 'Eine akustische Gitarre mit sechs Chören aus Stahlsaiten. In den vier tiefen Chören läuft neben der Hauptsaite eine dünne Saite eine Oktave höher mit, die beiden hohen Chöre sind doppelt im Einklang, das gibt den breiten, glitzernden Klang.' },
+  zither: { title: 'Zither', category: 'Saiten',
+    labels: { melody: 'Melodie (Zitherring)', accompaniment: 'Begleitsaite', chord: 'Begleitakkord' },
+    desc: 'Eine Konzertzither in Münchner Stimmung. Der Daumen zupft mit einem Metallring die Melodie auf fünf Saiten über einem Griffbrett mit Bünden, die anderen Finger spielen Bässe und Akkorde auf den freien Saiten, die beim Spielen leise mitklingen.' },
+
+  piccolo: { title: 'Piccoloflöte', category: 'Blas',
+    labels: { concert: 'Konzert (Metall)', wood: 'Holz', fife: 'Querpfeife' },
+    desc: 'Eine kleine Querflöte, die eine Oktave über der großen Flöte klingt. Der Luftstrahl schlägt an der Kante des Mundlochs hin und her, im kurzen Rohr springt der Ton schneller an und klingt heller.' },
+  recorder: { title: 'Blockflöte', category: 'Blas',
+    labels: { soprano: 'Sopran', alto: 'Alt', tenor: 'Tenor' },
+    desc: 'Eine Blockflöte mit Kernspalt. Der Kanal im Kopfstück formt den Luftstrahl immer gleich, deshalb hat der Spieler kaum Einfluss auf die Lautstärke, und jeder gestoßene Ton beginnt mit einem kurzen Anblasgeräusch.' },
+  'pan-flute': { title: 'Panflöte', category: 'Welt',
+    labels: { nai: 'Nai', siku: 'Siku', soft: 'Leise angeblasen' },
+    desc: 'Eine Reihe unten verschlossener Rohre, eines für jeden Ton. Weil das Rohr gedackt ist, klingt es eine Oktave tiefer als ein offenes gleicher Länge und hat fast nur ungerade Obertöne, dazu kommt viel Atemgeräusch.' },
+  shakuhachi: { title: 'Shakuhachi', category: 'Welt',
+    labels: { kinko: 'Kinko', muraiki: 'Muraiki', jinashi: 'Jinashi' },
+    desc: 'Eine japanische Längsflöte aus Bambus, an deren schräg angeschnittenem oberen Ende der Atem bricht. Neigt der Spieler den Kopf, deckt das Kinn die Kante mehr oder weniger ab und biegt den Ton nach unten (Meri) oder oben (Kari).' },
+  ocarina: { title: 'Okarina', category: 'Blas',
+    labels: { soprano: 'Sopran', alto: 'Alt', bass: 'Bass' },
+    desc: 'Eine Gefäßflöte aus Ton mit zwölf Löchern. Die Luft im Bauch schwingt als Helmholtz-Resonator, ihre Tonhöhe hängt von der Fläche der offenen Löcher ab und nicht von einer Rohrlänge, deshalb klingt sie fast wie ein reiner Sinuston.' },
+
+  congas: { title: 'Congas', category: 'Welt',
+    labels: {
+      'quinto-open': 'Quinto offen', 'quinto-slap': 'Quinto Slap', 'quinto-muted': 'Quinto gedämpft', 'quinto-bass': 'Quinto Bass',
+      'conga-open': 'Conga offen', 'conga-slap': 'Conga Slap', 'conga-muted': 'Conga gedämpft', 'conga-bass': 'Conga Bass',
+      'tumba-open': 'Tumba offen', 'tumba-slap': 'Tumba Slap', 'tumba-muted': 'Tumba gedämpft', 'tumba-bass': 'Tumba Bass',
+      'conga-heel': 'Conga Handballen', 'conga-tip': 'Conga Fingerspitzen',
+    },
+    desc: 'Drei hohe Fasstrommeln aus Kuba mit Fellen aus Rinderhaut, vom kleinen Quinto bis zur tiefen Tumba. Die Luft im langen, unten offenen Korpus schwingt mit dem Fell und trägt den Bass, die Hand entscheidet über offenen Ton, Slap oder gedämpften Schlag.' },
+  bongos: { title: 'Bongos', category: 'Welt',
+    labels: {
+      'macho-open': 'Macho offen', 'macho-slap': 'Macho Slap', 'macho-tip': 'Macho Fingerspitze', 'macho-muffled': 'Macho gedämpft',
+      'hembra-open': 'Hembra offen', 'hembra-slap': 'Hembra Slap', 'hembra-tip': 'Hembra Fingerspitze', 'hembra-muffled': 'Hembra gedämpft',
+    },
+    desc: 'Zwei kleine, verbundene Trommeln aus Kuba, die hohe Macho und die tiefere Hembra. Die Finger spielen auf den straffen Fellen den Martillo, ein durchlaufendes Muster aus Fingerspitze und Daumen mit offenen Tönen auf der Vier.' },
+  djembe: { title: 'Djembe', category: 'Welt',
+    labels: { bass: 'Bass', tone: 'Ton', slap: 'Slap', 'muted-slap': 'Slap gedämpft', flam: 'Flam (zwei Hände)' },
+    desc: 'Eine Bechertrommel aus Westafrika mit dünnem Ziegenfell, das mit Seilen sehr straff gespannt ist. Die Luft im Kelch schwingt mit dem engen Fuß als Helmholtz-Resonator und gibt dem Bass seinen tiefen Ton, auf dem straffen Fell knallen die Slaps hell.' },
+  taiko: { title: 'Taiko', category: 'Welt',
+    labels: {
+      'nagado-don': 'Nagado Don (Mitte)', 'nagado-ka': 'Nagado Ka (Rand)', 'nagado-roll': 'Nagado Wirbel',
+      'shime-don': 'Shime Don (Mitte)', 'shime-ka': 'Shime Ka (Rand)', 'shime-roll': 'Shime Wirbel',
+    },
+    desc: 'Japanische Trommeln mit zwei Fellen aus dicker Rinderhaut, geschlagen mit Holzstöcken. Die große Nagado-daiko dröhnt tief und lange, weil beide Felle über die eingeschlossene Luft Energie tauschen, die kleine, straff geschnürte Shime-daiko klingt hoch und trocken.' },
+  'frame-drum': { title: 'Rahmentrommel', category: 'Welt',
+    labels: {
+      'bodhran-down': 'Bodhrán abwärts', 'bodhran-up': 'Bodhrán aufwärts', 'bodhran-triplet': 'Bodhrán Triole', 'bodhran-rim': 'Bodhrán Rahmen',
+      'tar-dum': 'Tar Dum', 'tar-tek': 'Tar Tek', 'tar-slap': 'Tar Slap',
+      'riq-dum': 'Riq Dum', 'riq-tek': 'Riq Tek', 'riq-shake': 'Riq Schellen',
+    },
+    desc: 'Ein Ziegenfell auf einem flachen, hinten offenen Holzreifen, als irischer Bodhrán mit dem Tipper gespielt oder als Tar und Riq mit den Fingern, die Riq mit Schellen im Rahmen. Drückt die zweite Hand von hinten gegen das Fell, steigt der Ton und klingt kürzer.' },
+
+  xylophone: { title: 'Xylophon', category: 'Schlagwerk',
+    labels: { hard: 'Kunststoffschlägel', rubber: 'Gummischlägel', yarn: 'Garnschlägel' },
+    desc: 'Palisanderstäbe, mit harten Schlägeln angeschlagen. Ein Bogen unter jedem Stab stimmt den ersten Oberton auf die Duodezime, und ein kurzes, unten geschlossenes Rohr verstärkt Grundton und Duodezime zugleich.' },
+  // duration is the hand damping (mallet) or the bow stroke (bow), so it stays a note length.
+  crotales: { title: 'Crotales', category: 'Schlagwerk',
+    labels: { mallet: 'Schlägel', bow: 'Bogen' },
+    desc: 'Kleine, dicke Bronzescheiben auf einem Stiel, zwei Oktaven über der Notation. Mit dem Schlägel angeschlagen klingen sie lange nach, mit dem Bogen am Rand gestrichen singt die tiefste Schwingung fast wie ein Sinuston.' },
+  triangle: { title: 'Triangel', category: 'Schlagwerk', maxSeconds: 10,
+    labels: { open: 'Offen', muted: 'Gedämpft', roll: 'Wirbel', small: 'Klein', large: 'Groß' },
+    desc: 'Ein zum Dreieck gebogener Stahlstab, an einer Schlaufe aufgehängt und mit einem Metallstab angeschlagen. Seine Biegeschwingungen liegen dicht und unharmonisch beieinander, deshalb klingt er hell, aber ohne bestimmte Tonhöhe.' },
+  gamelan: { title: 'Gamelan', category: 'Welt',
+    labels: { gender: 'Gendèr', saron: 'Saron', bonang: 'Bonang' },
+    desc: 'Bronzene Metallophone und Kesselgongs aus Java und Bali, gestimmt in Pelog oder Slendro. Je zwei Instrumente sind ein paar Hertz gegeneinander verstimmt und spielen dieselbe Note, daraus entsteht die schnelle Schwebung, das Ombak.' },
+  'glass-harmonica': { title: 'Glasharmonika', category: 'Sonstiges',
+    desc: 'Ineinandergesteckte Glasschalen drehen sich auf einer Achse, nasse Finger reiben an ihren Rändern. Die Haut haftet und rutscht im Wechsel, so schaukelt sich die Schwingung der Schale langsam zu einem weichen, fast reinen Ton auf.' },
+
+  castanets: { title: 'Kastagnetten', category: 'Schlagwerk',
+    labels: { hembra: 'Hembra (rechts, hoch)', macho: 'Macho (links, tief)', golpe: 'Golpe (beide)',
+      carretilla: 'Carretilla (Wirbel)', stick: 'Stielkastagnetten', 'stick-roll': 'Stielkastagnetten geschüttelt' },
+    desc: 'Zwei ausgehöhlte Holzschalen, die an einer Schnur hängen und mit den Fingern zusammengeschlagen werden. Beim Schließen wird die Luft dazwischen herausgepresst, danach klingen die Schalen und der kleine Hohlraum kurz und hell nach.' },
+  tambourine: { title: 'Tamburin', category: 'Schlagwerk',
+    labels: { hit: 'Schlag', shake: 'Schütteln', 'thumb-roll': 'Daumenwirbel', headless: 'Ohne Fell' },
+    desc: 'Ein Holzrahmen mit Ziegenfell und zehn Paaren Schellen, die lose auf Stiften in Schlitzen sitzen. Jeder Ruck des Rahmens wirft die Schellen gegeneinander und gegen das Holz, jeder dieser Stöße bringt die dünnen Metallscheiben zum Klingen.' },
+  'temple-blocks': { title: 'Tempelblöcke', category: 'Schlagwerk',
+    labels: { block1: 'Block 1 (hoch)', block2: 'Block 2', block3: 'Block 3', block4: 'Block 4', block5: 'Block 5 (tief)', woodblock: 'Holzblock' },
+    desc: 'Fünf ausgehöhlte Holzblöcke mit einem Schlitz als Mund und ein Holzblock mit dünner Lippe. Die geschlagene Fläche schwingt zusammen mit der Luft im Hohlraum, die wie in einer Flasche durch den Schlitz federt, und das gibt den kurzen, hohlen Ton.' },
+  // The gesture decides how long the rainstick sounds, not the note length.
+  rainstick: { title: 'Regenmacher', category: 'Sonstiges', ring: true, maxSeconds: 15,
+    labels: { 'tilt-short': 'Kippen (steil)', 'tilt-long': 'Kippen (flach, lang)', shake: 'Schütteln' },
+    desc: 'Ein getrockneter Kaktusstamm, innen mit Dornen gespickt und mit Steinchen gefüllt. Jedes Steinchen wird einzeln simuliert, wie es durch die Röhre rutscht und an die Dornen prallt, und aus tausenden solcher Stöße entsteht das Rauschen.' },
+  'wind-chimes': { title: 'Windspiel', category: 'Sonstiges', ring: true, maxSeconds: 14,
+    labels: { breeze: 'Leichter Wind', wind: 'Wind', gust: 'Böe', strike: 'Einmal anstoßen', 'bar-up': 'Bar Chimes aufwärts', 'bar-down': 'Bar Chimes abwärts' },
+    desc: 'Acht gestimmte Aluminiumröhren um einen hölzernen Klöppel, dessen Segel der Wind hin und her stößt, dazu ein Stab mit 28 kurzen Metallstäben, über die ein Finger streicht. Jede Röhre schwingt als frei hängender Balken, deshalb liegen ihre Obertöne beim 2,76fachen und 5,4fachen des Grundtons.' },
+
+  clavinet: { title: 'Clavinet', category: 'Tasten',
+    labels: { bright: 'Hell (Steg-Tonabnehmer)', mellow: 'Weich (oberer Tonabnehmer)', full: 'Beide Tonabnehmer', phase: 'Gegenphasig', muted: 'Abgedämpft' },
+    desc: 'Ein elektrisches Tasteninstrument aus den Sechzigern, der Klang vieler Funk-Riffs. Eine Gummitangente drückt die Stahlsaite gegen einen Amboss, zwei Magnet-Tonabnehmer nehmen die Schwingung ab, und beim Loslassen fällt die Saite in eine Wollfilzdämpfung.' },
+  celesta: { title: 'Celesta', category: 'Tasten',
+    labels: { standard: 'Standard', pedal: 'Mit Pedal', soft: 'Weiche Hämmer', hard: 'Harte Hämmer' },
+    desc: 'Ein Tasteninstrument mit Stahlplatten statt Saiten. Ein Filzhammer schlägt die Platte an, ein hölzerner Resonanzkasten darunter verstärkt ihren Grundton, und beim Loslassen legt sich ein Dämpfer auf.' },
+  harmonium: { title: 'Harmonium', category: 'Tasten',
+    labels: { diapason: 'Diapason 8\'', oboe: 'Hautbois 8\'', bourdon: 'Bourdon 16\' und 8\'', celeste: 'Voix céleste', full: 'Volles Werk' },
+    desc: 'Ein Druckwindharmonium, dessen Wind der Spieler mit zwei Tretbälgen erzeugt. In jedem Ton schwingt eine Messingzunge frei durch ihren Schlitz und zerhackt den Luftstrom, Register mit anders geformten Zungen und Kanzellen färben den Klang.' },
+  // A toy piano has no dampers: the rod rings until it dies away.
+  'toy-piano': { title: 'Spielzeugklavier', category: 'Tasten', ring: true, maxSeconds: 6,
+    labels: { upright: 'Holzklavier', grand: 'Kleiner Flügel', plastic: 'Plastik' },
+    desc: 'Ein Kinderklavier, in dem kleine Hämmer einseitig eingespannte Metallstäbe anschlagen. Die Obertöne der Stäbe liegen weit auseinander und nicht harmonisch, der dünne Kasten gibt den Klang ab.' },
+  'honky-tonk': { title: 'Honky-Tonk-Klavier', category: 'Tasten',
+    labels: { saloon: 'Saloon', barrelhouse: 'Barrelhouse', tack: 'Tack Piano', upright: 'Gepflegtes Klavier' },
+    desc: 'Ein altes, verstimmtes Saloonklavier. Die zwei oder drei Saiten jeder Taste liegen um mehrere Cent auseinander und schweben deutlich, harte Hämmer machen den Klang hell und laut.' },
+
+  shamisen: { title: 'Shamisen', category: 'Welt',
+    labels: { tsugaru: 'Tsugaru (mit Fellschlag)', nagauta: 'Nagauta', sukui: 'Sukui (Aufschlag)', hajiki: 'Hajiki (linke Hand)' },
+    desc: 'Eine dreisaitige japanische Laute mit Fellbespannung, angeschlagen mit einem großen Plektrum, dem Bachi. Die tiefe Saite liegt am Sattel auf einer kleinen Erhebung und schnarrt, und der Bachi trifft nach der Saite auch das Fell, das gibt den trockenen Schlag.' },
+  oud: { title: 'Oud', category: 'Welt',
+    labels: { risha: 'Risha', warm: 'Weich (über den Rosetten)', muted: 'Gedämpft' },
+    desc: 'Eine bundlose arabische Kurzhalslaute mit tiefem Schalenkorpus und doppelten Saitenchören, gezupft mit einer langen Feder, der Risha. Ohne Bünde gleitet der Finger frei zwischen den Tönen, und in einem Maqam klingen einzelne Stufen einen Viertelton tiefer.' },
+  balalaika: { title: 'Balalaika', category: 'Welt',
+    labels: { strike: 'Anschlag', tremolo: 'Tremolo', pizzicato: 'Pizzicato' },
+    desc: 'Eine russische Prim-Balalaika mit dreieckigem Korpus, zwei Nylonsaiten im Einklang und einer Stahlsaite. Der Zeigefinger schlägt die Saiten mit dem Nagel an, im Tremolo viele Male pro Sekunde abwechselnd nach unten und nach oben.' },
+  kora: { title: 'Kora', category: 'Welt',
+    labels: { thumb: 'Daumen', index: 'Zeigefinger', nyenyemo: 'Zeigefinger mit Schnarrblech' },
+    desc: 'Eine westafrikanische Stegharfe mit 21 Nylonsaiten über einer großen Kalebasse, die mit Kuhhaut bespannt ist. Daumen und Zeigefinger zupfen die Saiten, der hohe Steg steht auf dem Fell, und auf Wunsch rasselt ein Blech mit Drahtringen am Steg mit.' },
+  'jaw-harp': { title: 'Maultrommel', category: 'Welt',
+    labels: { drone: 'Bordun (o)', wow: 'Wow (u a u)', yoi: 'Yoi (i o i)', twang: 'Twang (offen)' },
+    desc: 'Ein Rahmen mit einer Stahlzunge, zwischen den Zähnen gehalten und mit dem Finger angerissen. Der Grundton der Zunge bleibt fest, der Mundraum dahinter wirkt als beweglicher Resonator und hebt einzelne Obertöne hervor, die Tastatur wählt die Stimmung der Maultrommel.' },
 };
 
 export const CATEGORY_ORDER = ['Tasten', 'Saiten', 'Blas', 'Schlagwerk', 'Welt', 'Elektronisch', 'Sonstiges'];
@@ -221,6 +399,14 @@ const FROM_PRESET = 'Preset-Standard';
 // `presets` limits an option (or one of its values) to the presets it changes.
 const forPresets = (presets, o) => ({ ...o, presets });
 const SQUARE_ONE_SHOT = ['decay', 'attack', 'decay-high', 'attack-hold'];
+
+// coursed-strings
+const CHORD = [['major', 'Dur'], ['minor', 'Moll'], ['seventh', 'Septakkord']];
+// floeten
+const ARTICULATION = choices('articulation', 'Artikulation', [['tongue', 'Gestoßen'], ['legato', 'Gebunden']]);
+// handtrommeln
+const PRESS_PADS = ['bodhran-down', 'bodhran-up', 'bodhran-triplet', 'bodhran-rim', 'tar-dum', 'tar-tek', 'tar-slap'];
+const TUNING = [[0, 'Standard'], [-2, '2 Halbtöne tiefer'], [-4, '4 Halbtöne tiefer'], [2, '2 Halbtöne höher'], [4, '4 Halbtöne höher']];
 
 export const OPTIONS = {
   organ: (meta) => {
@@ -374,4 +560,161 @@ export const OPTIONS = {
     choices('ring', 'Ausklingen bis Dämpfer', [[undefined, 'Frei ausklingen'], [2, 'Nach 2 s'], [1, 'Nach 1 s'], [0.4, 'Nach 0,4 s']]),
     choices('damper', 'Dämpfergeräusch', [[0.15, 'Normal'], [0, 'Aus'], [0.4, 'Deutlich']]),
   ],
+
+  'string-machine': () => [
+    choices('ensemble', 'Ensemble', [[undefined, FROM_PRESET], [0, 'Aus'], [0.5, 'Halb'], [1, 'Voll']]),
+    choices('attack', 'Einschwingen', [[undefined, FROM_PRESET], [0.01, 'Sofort'], [0.4, 'Langsam'], [1.2, 'Sehr langsam']]),
+    choices('release', 'Ausklingen', [[undefined, FROM_PRESET], [0.1, 'Kurz'], [1.2, 'Lang']]),
+  ],
+  'wobble-bass': () => [
+    choices('rate', 'Wobble-Rate', [[undefined, FROM_PRESET], ['1/4', 'Viertel'], ['1/8', 'Achtel'], ['1/8T', 'Achteltriole'], ['1/16', 'Sechzehntel']]),
+    choices('shape', 'LFO-Form', [[undefined, FROM_PRESET], ['sine', 'Sinus'], ['triangle', 'Dreieck'], ['saw', 'Sägezahn'], ['square', 'Rechteck']]),
+  ],
+  'west-coast': () => [
+    choices('fold', 'Wavefolder', [[undefined, FROM_PRESET], [0, 'Aus'], [0.3, 'Leicht'], [0.6, 'Mittel'], [1, 'Stark']]),
+    choices('lpg', 'Low-Pass-Gate', [[undefined, FROM_PRESET], ['combo', 'Filter und Lautstärke'], ['lowpass', 'Nur Filter'], ['vca', 'Nur Lautstärke']]),
+  ],
+  ondes: () => [
+    choices('timbre', 'Klangfarbe', [[undefined, FROM_PRESET], ['onde', 'Onde (Sinus)'], ['creux', 'Creux (hohl)'], ['gambe', 'Gambe (streichend)'], ['nasillard', 'Nasillard (näselnd)']]),
+    choices('glissando', 'Ring-Glissando', [[0, 'Ohne'], [-12, 'Von einer Oktave darunter'], [-2, 'Von einem Ganzton darunter'], [7, 'Von einer Quinte darüber']]),
+    choices('vibrato', 'Vibrato', [[undefined, FROM_PRESET], [0, 'Aus'], [0.35, 'Stark']]),
+  ],
+  'dub-siren': () => [
+    choices('lfo', 'LFO-Form', [[undefined, FROM_PRESET], ['square', 'Rechteck (zwei Töne)'], ['triangle', 'Dreieck'], ['saw', 'Sägezahn steigend'], ['saw-down', 'Sägezahn fallend']]),
+    choices('rate', 'LFO-Rate', [[undefined, FROM_PRESET], [0.5, '0,5 Hz'], [2, '2 Hz'], [6, '6 Hz'], [14, '14 Hz']]),
+    choices('depth', 'Tiefe', [[undefined, FROM_PRESET], [0, 'Keine'], [3, 'Kleine Terz'], [12, 'Oktave'], [24, 'Zwei Oktaven']]),
+    choices('feedback', 'Echo-Rückkopplung', [[undefined, FROM_PRESET], [0, 'Kein Echo'], [0.4, 'Kurz'], [0.75, 'Lang'], [0.92, 'Fast endlos']]),
+  ],
+
+  bassoon: () => [
+    choices('articulation', 'Artikulation', [['tongue', 'Gestoßen'], ['legato', 'Gebunden'], ['staccato', 'Staccato']]),
+    choices('vibrato', 'Vibrato', [[undefined, 'Automatisch'], [0, 'Aus'], [1, 'Stark']]),
+  ],
+  'french-horn': () => [
+    choices('tongue', 'Anstoß', [[true, 'Zunge'], [0.4, 'Weich'], [false, 'Nur Atem']]),
+  ],
+  flugelhorn: () => [
+    choices('vibrato', 'Vibrato', [[undefined, 'Automatisch'], [0, 'Aus'], [1, 'Stark']]),
+  ],
+  alphorn: () => [
+    choices('key', 'Grundstimmung', [['f#', 'Fis (3,4 m)'], ['f', 'F (3,6 m)'], ['g', 'G (3,2 m)'], ['e', 'E (3,8 m)']]),
+  ],
+  bagpipes: () => [
+    choices('grace', 'Vorschlag', [['high-g', 'Hohes G'], ['off', 'Ohne'], ['d', 'D'], ['e', 'E']]),
+    choices('scale', 'Tonleiter', [['chanter', 'Spielpfeife (neun Töne, rein)'], ['equal', 'Chromatisch (gleichstufig)']]),
+  ],
+
+  viola: () => [choices('vibrato', 'Vibrato', [['on', 'An'], ['off', 'Aus']])],
+  contrabass: () => [choices('vibrato', 'Vibrato', [['on', 'An'], ['off', 'Aus']])],
+  erhu: () => [choices('vibrato', 'Vibrato', [['on', 'An'], ['off', 'Aus']])],
+  'pedal-steel': () => [choices('vibrato', 'Stangenvibrato', [['on', 'An'], ['off', 'Aus']])],
+
+  mandolin: () => [
+    forPresets(['tremolo'], choices('tremoloRate', 'Tremolo-Tempo', [[13, 'Normal (13 Anschläge/s)'], [8, 'Langsam (8/s)'], [17, 'Schnell (17/s)']])),
+  ],
+  ukulele: () => [
+    forPresets(['strum', 'chunk'], choices('chord', 'Akkord', CHORD)),
+    forPresets(['strum'], choices('direction', 'Richtung', [['down', 'Abschlag'], ['up', 'Aufschlag']])),
+  ],
+  lute: () => [],
+  'twelve-string': () => [
+    forPresets(['strum'], choices('chord', 'Akkord', CHORD)),
+    forPresets(['strum'], choices('direction', 'Richtung', [['down', 'Abschlag'], ['up', 'Aufschlag']])),
+  ],
+  zither: () => [
+    forPresets(['chord'], choices('chord', 'Akkord', CHORD)),
+    choices('resonance', 'Mitklingende Saiten', [[0.5, 'Normal'], [0, 'Aus'], [1, 'Stark']]),
+  ],
+
+  piccolo: () => [
+    choices('vibrato', 'Vibrato', [[undefined, FROM_PRESET], [false, 'Aus'], [0.5, 'Leicht'], [1.5, 'Stark']]),
+    ARTICULATION,
+  ],
+  recorder: () => [
+    choices('vibrato', 'Vibrato', [[false, 'Aus'], [true, 'An']]),
+    ARTICULATION,
+  ],
+  'pan-flute': () => [
+    choices('bend', 'Biegen', [['none', 'Ohne'], ['scoop', 'Von unten'], ['fall', 'Abfallen am Ende']]),
+    choices('vibrato', 'Vibrato', [[undefined, FROM_PRESET], [false, 'Aus'], [0.5, 'Leicht'], [1.5, 'Stark']]),
+    ARTICULATION,
+  ],
+  shakuhachi: () => [
+    choices('bend', 'Meri und Kari', [['none', 'Ohne'], ['meri', 'Meri (halber Ton tiefer)'], ['kari', 'Kari (Viertelton höher)'],
+      ['nayashi', 'Nayashi (von unten heben)'], ['fall', 'Abfallen am Ende']]),
+    choices('vibrato', 'Yuri', [[false, 'Aus'], [true, 'An'], [2, 'Stark']]),
+    ARTICULATION,
+  ],
+  ocarina: () => [
+    choices('vibrato', 'Vibrato', [[undefined, FROM_PRESET], [false, 'Aus'], [1.5, 'Stark']]),
+    ARTICULATION,
+  ],
+
+  congas: () => [choices('tuning', 'Stimmung', TUNING)],
+  bongos: () => [choices('tuning', 'Stimmung', TUNING)],
+  djembe: () => [choices('tuning', 'Stimmung', TUNING)],
+  // The roll length only changes the two roll pads.
+  taiko: () => [
+    choices('tuning', 'Stimmung', TUNING),
+    { ...choices('roll', 'Wirbellänge', [[2, '2 s'], [1, '1 s'], [4, '4 s']]), pads: ['nagado-roll', 'shime-roll'] },
+  ],
+  // The hand behind the skin works on bodhran and tar, the jingles only sound on the riq strokes.
+  'frame-drum': () => [
+    { ...choices('press', 'Hand hinter dem Fell', [[0, 'Offen'], [0.3, 'Leichter Druck'], [0.6, 'Mittlerer Druck'], [1, 'Starker Druck']]), pads: PRESS_PADS },
+    { ...choices('bend', 'Druck während des Klangs', [[0, 'Gleich'], [0.6, 'Hand drückt nach, Ton steigt'], [-0.6, 'Hand lässt los, Ton fällt']]), pads: PRESS_PADS },
+    { ...choices('jingles', 'Schellen', [[0.7, 'Normal'], [1, 'Kräftig'], [0.3, 'Leise'], [0, 'Abgedeckt']]), pads: ['riq-dum', 'riq-tek'] },
+  ],
+
+  xylophone: () => [choices('position', 'Anschlagstelle', [[0.38, 'Neben der Mitte'], [0.5, 'Mitte'], [0.15, 'Nahe am Ende']])],
+  crotales: () => [],
+  // Only the roll uses its length, so the other pads are not re-rendered per value.
+  triangle: () => [{ ...choices('roll', 'Wirbellänge', [[1.5, '1,5 s'], [0.6, '0,6 s'], [3, '3 s']]), pads: ['roll'] }],
+  gamelan: () => [
+    choices('tuning', 'Stimmung', [['pelog', 'Pelog'], ['slendro', 'Slendro']]),
+    choices('ombak', 'Ombak', [[5, '5 Hz'], [0, 'Aus (ein Instrument)'], [3, '3 Hz'], [8, '8 Hz']]),
+  ],
+  'glass-harmonica': () => [],
+
+  castanets: () => [choices('material', 'Material', [['granadilla', 'Holz (Granadillo)'], ['fiber', 'Kunststoff mit Fasern']])],
+  tambourine: () => [choices('jingles', 'Schellen', [['steel', 'Stahl'], ['brass', 'Messing']])],
+  'temple-blocks': () => [
+    { ...choices('tuning', 'Stimmung', [['pentatonic', 'Pentatonisch (C)'], ['untuned', 'Ungestimmt']]),
+      pads: ['block1', 'block2', 'block3', 'block4', 'block5'] },
+    choices('mallet', 'Schlägel', [['rubber', 'Gummi'], ['hard', 'Hart'], ['yarn', 'Garn']]),
+  ],
+  rainstick: () => [choices('fill', 'Füllung', [['normal', 'Normal (220 Steinchen)'], ['light', 'Wenig (120)'], ['full', 'Voll (340)']])],
+  'wind-chimes': () => [
+    { ...choices('tuning', 'Stimmung', [['pentatonic', 'Dur-Pentatonik'], ['minor-pentatonic', 'Moll-Pentatonik'], ['hirajoshi', 'Hirajoshi']]),
+      pads: ['breeze', 'wind', 'gust', 'strike'] },
+    { ...choices('size', 'Röhren', [['medium', 'Mittel (ab C5)'], ['small', 'Klein (ab C6)'], ['large', 'Groß (ab C4)']]),
+      pads: ['breeze', 'wind', 'gust', 'strike'] },
+  ],
+
+  clavinet: () => [],
+  celesta: () => [],
+  harmonium: () => [choices('tremolo', 'Tremulant', [['off', 'Aus'], ['on', 'An']])],
+  'toy-piano': () => [choices('tuning', 'Stimmung', [['exact', 'Rein gestimmt'], ['toy', 'Verstimmt wie ein Spielzeug']])],
+  'honky-tonk': () => [],
+
+  shamisen: () => [
+    choices('tuning', 'Stimmung', [['honchoshi', 'Honchōshi (D G D)'], ['niagari', 'Niagari (D A D)'], ['sansagari', 'Sansagari (D G C)']]),
+    choices('sawari', 'Sawari', [[0.6, 'Normal'], [0, 'Ohne'], [0.3, 'Leicht'], [1, 'Stark']]),
+    choices('suri', 'Suri (Gleiten)', [[0, 'Ohne'], [-1, 'Von 1 Halbton darunter'], [-2, 'Von 2 Halbtönen darunter'], [2, 'Von 2 Halbtönen darüber']]),
+  ],
+  oud: () => [
+    choices('maqam', 'Maqam', [['none', 'Ohne Vierteltöne'], ['rast', 'Rast (C)'], ['bayati', 'Bayati (D)'], ['saba', 'Saba (D)'], ['sikah', 'Sikah (E)']]),
+    choices('slide', 'Gleiten', [[0, 'Ohne'], [-1, 'Von 1 Halbton darunter'], [-2, 'Von 2 Halbtönen darunter'], [2, 'Von 2 Halbtönen darüber']]),
+    choices('vibrato', 'Vibrato', [[0, 'Ohne'], [15, 'Leicht'], [35, 'Stark']]),
+  ],
+  balalaika: () => [
+    forPresets(['tremolo'], choices('rate', 'Tremolo-Tempo', [[11, 'Normal (11 Hz)'], [8, 'Langsam (8 Hz)'], [14, 'Schnell (14 Hz)']])),
+  ],
+  kora: () => [
+    choices('buzz', 'Schnarrblech', [[undefined, FROM_PRESET], [0, 'Aus'], [0.3, 'Leicht'], [1, 'Stark']]),
+  ],
+  'jaw-harp': () => [
+    choices('harmonic', 'Mundraum', [[undefined, 'Vokalfolge des Presets'], [4, 'Teilton 4'], [5, 'Teilton 5'], [6, 'Teilton 6'],
+      [8, 'Teilton 8'], [9, 'Teilton 9'], [10, 'Teilton 10'], [12, 'Teilton 12']]),
+  ],
+
 };
