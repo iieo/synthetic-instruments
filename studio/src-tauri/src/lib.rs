@@ -193,6 +193,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_opener::init())
         .manage(Fetches::default())
         // Recording needs the microphone. Pinned explicitly instead of relying on the runtime default;
         // macOS still asks once per app (TCC, NSMicrophoneUsageDescription). The camera is never needed.

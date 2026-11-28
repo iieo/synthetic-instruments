@@ -26,7 +26,8 @@ export const libraries = {
     name: 'MTG Solo Saxophones', author: 'MTG (freesound.org), SFZ-Umsetzung: kinwie',
     url: 'https://github.com/sfzinstruments/MTG.SoloSax', repo: 'sfzinstruments/MTG.SoloSax',
     license: 'CC-BY-4.0',
-    note: 'Die Aufnahmen stammen aus den Freesound-Paketen „Sax Soprano/Alto/Tenor/Baritone single notes“ von MTG (https://freesound.org/people/MTG/packs/20251/, 20239, 20247, 20253), aufgenommen im Projekt good-sounds.org. Auf Freesound stehen sie unter „Attribution“ (CC BY).',
+    attribution: 'Originalaufnahmen: „Sax Soprano/Alto/Tenor/Baritone single notes“ von MTG (Music Technology Group, Universitat Pompeu Fabra), https://freesound.org/people/MTG/packs/20251/, 20239, 20247, 20253, lizenziert unter CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). SFZ-Umsetzung „MTG Solo Saxophones“ von kinwie, https://github.com/sfzinstruments/MTG.SoloSax, lizenziert unter CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).',
+    note: 'Die einzelnen Aufnahmen stehen auf Freesound unter CC BY 3.0 (geprüft am 28.11.2026 an je einem Sound pro Paket), das SFZ-Repository unter CC BY 4.0. Beide Namensnennungen gelten. Aufgenommen im Projekt good-sounds.org.',
   },
   'drumgizmo-drskit': {
     name: 'DRSKit v1.0 (DrumGizmo)', author: 'Lars Muldjord und Bent Bisballe Nyeng (DrumGizmo), Schlagzeug von Jes Eiler (DRSDrums), SFZ-Umsetzung: kinwie',

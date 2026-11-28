@@ -43,9 +43,9 @@ Overheads zusammengemischt. Die Tonhöhe jedes Stützpunkts wurde gemessen, Abwe
 - Quelle: https://github.com/sfzinstruments/MTG.SoloSax
 - Repository: https://github.com/sfzinstruments/MTG.SoloSax (Commit b494d256549b3d088fdec176ce82867f8a1f58b2)
 - Lizenz: [Creative Commons Namensnennung 4.0 International](https://creativecommons.org/licenses/by/4.0/) (CC-BY-4.0), geprüft: CC-BY-4.0 (GitHub-Erkennung: CC-BY-4.0, Lizenzdatei: Lizenztext erkannt)
-- Namensnennung (Pflicht): „MTG Solo Saxophones“ von MTG (freesound.org), SFZ-Umsetzung: kinwie, https://github.com/sfzinstruments/MTG.SoloSax, lizenziert unter CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
+- Namensnennung (Pflicht): Originalaufnahmen: „Sax Soprano/Alto/Tenor/Baritone single notes“ von MTG (Music Technology Group, Universitat Pompeu Fabra), https://freesound.org/people/MTG/packs/20251/, 20239, 20247, 20253, lizenziert unter CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). SFZ-Umsetzung „MTG Solo Saxophones“ von kinwie, https://github.com/sfzinstruments/MTG.SoloSax, lizenziert unter CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
 - Ohne Gewähr: Der Lizenzgeber stellt das Material so bereit, wie es ist, ohne Zusicherungen oder Gewährleistung (siehe Lizenz).
-- Hinweis: Die Aufnahmen stammen aus den Freesound-Paketen „Sax Soprano/Alto/Tenor/Baritone single notes“ von MTG (https://freesound.org/people/MTG/packs/20251/, 20239, 20247, 20253), aufgenommen im Projekt good-sounds.org. Auf Freesound stehen sie unter „Attribution“ (CC BY).
+- Hinweis: Die einzelnen Aufnahmen stehen auf Freesound unter CC BY 3.0 (geprüft am 28.11.2026 an je einem Sound pro Paket), das SFZ-Repository unter CC BY 4.0. Beide Namensnennungen gelten. Aufgenommen im Projekt good-sounds.org.
 - Instrumente: `mtg-soprano-sax` (22 Dateien, 3.1 MB), `mtg-tenor-sax` (22 Dateien, 3.1 MB), `mtg-baritone-sax` (24 Dateien, 3.3 MB)
 
 ## Greg Sullivan's E-Pianos

@@ -15,7 +15,7 @@ import { askAi } from '@/lib/ai/ask';
 import { credentialProblem, type CredentialKind } from '@/lib/ai/credentials';
 import { APPROVAL_MODES, EFFORTS, MODELS, useAiSettings, type ApprovalMode, type Effort, type ModelId } from '@/lib/ai/settings';
 import { useAiUi } from '@/lib/ai/ui';
-import { isTauri } from '@/lib/platform';
+import { openExternal } from '@/lib/platform';
 import CreativeSettings from './CreativeSettings';
 import { usePanelState } from './panelState';
 
@@ -97,11 +97,10 @@ function Body({ onClose }: { onClose: () => void }) {
     }
   };
 
-  // No opener plugin in the desktop app: there the address goes to the clipboard instead.
+  // If the browser can't be opened, the address goes to the clipboard instead.
   const openKeyPage = (e: React.MouseEvent) => {
     e.preventDefault();
-    if (!isTauri()) { window.open(KEY_URL, '_blank', 'noopener,noreferrer'); return; }
-    void navigator.clipboard?.writeText(KEY_URL).then(() => setCopied(true), () => setCopied(false));
+    openExternal(KEY_URL).catch(() => navigator.clipboard?.writeText(KEY_URL).then(() => setCopied(true), () => setCopied(false)));
   };
 
   const effortHint = EFFORTS.find((x) => x.id === effort)?.hint;

@@ -3,6 +3,18 @@
 export const isTauri = (): boolean =>
   typeof window !== 'undefined' && ('__TAURI_INTERNALS__' in window || '__TAURI__' in window);
 
+/** Opens an http(s) address. Tauri: default browser. Browser: new tab. Other schemes are rejected. */
+export async function openExternal(url: string): Promise<void> {
+  const { protocol } = new URL(url);
+  if (protocol !== 'https:' && protocol !== 'http:') throw new Error(`Nur http- und https-Adressen lassen sich öffnen: ${url}`);
+  if (isTauri()) {
+    const { openUrl } = await import('@tauri-apps/plugin-opener');
+    await openUrl(url);
+    return;
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
 export interface FileFilter {
   name: string;
   extensions: string[];

@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getInstrument, loadAttributions, type Attributions, type LibraryAttribution } from '@/lib/engine/manifest';
-import { isTauri } from '@/lib/platform';
+import { openExternal } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 
 export const useLicensesUi = create<{ open: boolean; focus: string | null; show: (libraryId?: string) => void; setOpen: (open: boolean) => void }>()((set) => ({
@@ -23,7 +23,7 @@ export const useLicensesUi = create<{ open: boolean; focus: string | null; show:
 /** Opens "Lizenzen und Quellen", optionally scrolled to one library. */
 export const openLicenses = (libraryId?: string) => useLicensesUi.getState().show(libraryId);
 
-/** External link. The desktop app has no opener plugin, so there the address goes to the clipboard. */
+/** External link, opens in the default browser (desktop) or a new tab. If that fails, the address goes to the clipboard. */
 export function OutLink({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
   return (
     <a
@@ -32,11 +32,12 @@ export function OutLink({ href, children, className }: { href: string; children:
       rel="noopener noreferrer"
       className={cn('inline-flex items-center gap-0.5 text-primary underline-offset-2 hover:underline', className)}
       onClick={(e) => {
-        if (!isTauri()) return;
         e.preventDefault();
-        navigator.clipboard?.writeText(href).then(
-          () => toast.success('Link kopiert', { description: href }),
-          () => toast.error('Link ließ sich nicht kopieren', { description: href }),
+        openExternal(href).catch(() =>
+          navigator.clipboard?.writeText(href).then(
+            () => toast.success('Link ließ sich nicht öffnen, Adresse kopiert', { description: href }),
+            () => toast.error('Link ließ sich nicht öffnen', { description: href }),
+          ),
         );
       }}
     >

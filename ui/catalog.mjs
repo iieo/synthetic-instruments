@@ -483,7 +483,7 @@ export const CATALOG = {
     desc: 'Eine irische Rahmentrommel mit Ziegenfell, gespielt mit dem doppelendigen Holzstab (Tipper). Die Hand hinter dem Fell beugt die Tonhöhe fließend zwischen warmem Bass und hohem Ton.' },
   flexatone: { title: 'Flexaton & Singende Säge', category: 'Schlagwerk',
     labels: { flexatone: 'Flexaton', saw: 'Singende Säge', wobble: 'Wobble' },
-    desc: 'Ein biegsames Federstahlblech, das beim Biegen die Tonhöhe stufenlos gleiten lässt — als schnell rasselndes Flexaton mit Holzkugeln oder als schwebende, gestrichene Singende Säge.' },
+    desc: 'Ein biegsames Federstahlblech, das beim Biegen die Tonhöhe stufenlos gleiten lässt. Als Flexaton rasselt es schnell mit Holzkugeln, als Singende Säge wird es gestrichen und schwebt.' },
 
   'moog-bass': { title: 'Analog Ladder Bass', category: 'Elektronisch',
     labels: { fat: 'Fett', punchy: 'Punchy', acid: 'Acid' },
