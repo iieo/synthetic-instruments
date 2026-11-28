@@ -20,6 +20,19 @@ Dann http://localhost:5173 öffnen. Der Port lässt sich mit `PORT=8080 npm star
 
 Die Töne rechnet der Server in Worker-Threads, jedes Mal frisch aus dem Modell.
 
+## Studio
+
+`studio/` ist eine DAW im Stil von FL Studio (Next.js und Tauri v2), die diese Instrumente im Browser rendert.
+
+```sh
+cd studio
+pnpm install
+pnpm tauri dev   # Desktop-App
+pnpm dev         # nur im Browser, http://localhost:3000
+```
+
+`pnpm dev` und `pnpm build` kopieren vorher `instruments/` und `lib/` nach `studio/public/engine/`. Aufbau und Schnittstellen stehen in [studio/ARCHITECTURE.md](studio/ARCHITECTURE.md).
+
 ## Hörbeispiele
 
 Der Ordner `out/` ist nicht im Repo. Nach dem Klonen fehlen die Hörbeispiele also zunächst. Alle auf einmal erzeugt `npm run demos`, einzelne `npm run demos -- piano harp`. In der UI geht es auch pro Instrument über den Knopf „Demo rendern“. Jedes Skript in `demos/` schreibt in `out/` im Repo, egal aus welchem Verzeichnis es gestartet wird, und legt den Ordner bei Bedarf an.

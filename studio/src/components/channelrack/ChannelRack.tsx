@@ -1,0 +1,457 @@
+'use client';
+
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Headphones, Info, Music, Scissors, Settings2, VolumeX } from 'lucide-react';
+import { getEngine } from '@/lib/audio/engine';
+import { useTransport } from '@/lib/audio/Transport';
+import { addInstrumentChannel, INSTRUMENT_DRAG_TYPE } from '@/lib/engine/instrumentChannel';
+import { getInstrument } from '@/lib/engine/manifest';
+import { useManifest } from '@/lib/engine/useManifest';
+import { MASTER_ID, TICKS_PER_STEP, type Channel, type Step } from '@/lib/model/types';
+import { useStudio } from '@/lib/store';
+import { useCurrentPatternId, useSession } from '@/lib/store/session';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { MuteToggle, SoloToggle } from '@/components/ui/channel-toggle';
+import { Knob } from '@/components/ui/knob';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { isAiShortcut, openInlineAt, useLastPointer } from '../pianoroll/AiMenu';
+import { TOOLBAR_ROW, onToolbarWheel } from '../pianoroll/Toolbar';
+import AddChannel from './AddChannel';
+import ChannelMenu, { removeChannelWithUndo } from './ChannelMenu';
+import ChannelOptions from './ChannelOptions';
+import { openInPianoRoll } from './nav';
+import { CHANNEL_DRAG_TYPE, HEAD_W, ROW_PAD, STEP_GAP, STEP_W } from './layout';
+import PatternBar from './PatternBar';
+import StepGraph, { GRAPH_PARAMS, type GraphParam } from './StepGraph';
+
+const HINT = 'Rechtsklick auf einen Channel-Namen öffnet sein Menü. Doppelklick öffnet die Piano Roll. Instrumente lassen sich auch aus dem Browser hierher ziehen.';
+
+function Tip({ label, children }: { label: ReactNode; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+export default function ChannelRack() {
+  useManifest();
+  const patternId = useCurrentPatternId();
+  const channels = useStudio((s) => s.project.channels);
+  const pattern = useStudio((s) => s.project.patterns.find((p) => p.id === patternId)!);
+  const selected = useSession((s) => s.selectedChannelId);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [graph, setGraph] = useState<GraphParam | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const pointer = useLastPointer();
+  const stepCount = pattern?.stepCount ?? 16;
+
+  usePlayHighlight(root, stepCount);
+
+  const onDrop = (e: React.DragEvent, index?: number) => {
+    setDropIndex(null);
+    const moving = e.dataTransfer.getData(CHANNEL_DRAG_TYPE);
+    if (moving) {
+      e.preventDefault();
+      const from = channels.findIndex((c) => c.id === moving);
+      const to = index ?? channels.length;
+      if (from >= 0) useStudio.getState().moveChannel(moving, to > from ? to - 1 : to);
+      return;
+    }
+    const raw = e.dataTransfer.getData(INSTRUMENT_DRAG_TYPE);
+    if (!raw) return;
+    e.preventDefault();
+    try {
+      const { instrumentId, pad } = JSON.parse(raw);
+      void addInstrumentChannel({ instrumentId, pad, index }).catch(console.warn);
+    } catch { /* foreign drag data */ }
+  };
+  const onDragOver = (e: React.DragEvent, index: number) => {
+    const types = e.dataTransfer.types;
+    const move = types.includes(CHANNEL_DRAG_TYPE);
+    if (!move && !types.includes(INSTRUMENT_DRAG_TYPE)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = move ? 'move' : 'copy';
+    setDropIndex(index);
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (isAiShortcut(e) && !isTyping(e.target) && pattern) {
+      e.preventDefault();
+      e.stopPropagation();
+      const ch = channels.find((c) => c.id === selected);
+      if (ch) openInlineAt({ kind: 'channel', channelId: ch.id, patternId: pattern.id }, ch.name, pointer.last.current);
+      else openInlineAt({ kind: 'pattern', patternId: pattern.id }, pattern.name, pointer.last.current);
+      return;
+    }
+    if (!selected || e.target !== e.currentTarget) return;
+    const i = channels.findIndex((c) => c.id === selected);
+    if (i < 0) return;
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const j = Math.max(0, Math.min(channels.length - 1, i + (e.key === 'ArrowUp' ? -1 : 1)));
+      if (e.altKey) useStudio.getState().moveChannel(selected, j);
+      else useSession.getState().selectChannel(channels[j].id);
+    } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.shiftKey) {
+      e.preventDefault();
+      useStudio.getState().rotateSteps(patternId, selected, e.key === 'ArrowLeft' ? -1 : 1);
+    } else if (e.key === 'Delete' && e.altKey) {
+      e.preventDefault();
+      useStudio.getState().clearChannelInPattern(patternId, selected);
+    } else if (e.key === 'Delete') {
+      e.preventDefault();
+      removeChannelWithUndo(selected);
+    }
+  };
+
+  if (!pattern) return null;
+
+  return (
+    <div
+      ref={root} className="@container flex h-full flex-col text-xs outline-none" tabIndex={0} onKeyDown={onKeyDown} onDragLeave={() => setDropIndex(null)}
+      onPointerMove={pointer.onPointerMove} onPointerLeave={pointer.onPointerLeave}
+    >
+      <PatternBar pattern={pattern} />
+      <div className={`${TOOLBAR_ROW} h-9 border-b border-border px-2`} onWheel={onToolbarWheel}>
+        <span className="shrink-0 text-muted-foreground @max-[640px]:hidden">Graph</span>
+        <ToggleGroup
+          type="single" size="sm" variant="outline" spacing={0} className="shrink-0"
+          value={graph ?? 'off'} onValueChange={(v) => { if (v) setGraph(v === 'off' ? null : (v as GraphParam)); }}
+          aria-label="Graph-Editor"
+        >
+          {[{ id: 'off', label: 'Aus' }, ...GRAPH_PARAMS].map((g) => (
+            <ToggleGroupItem
+              key={g.id} value={g.id} className="h-7 px-2 text-xs data-[state=on]:bg-primary/15 data-[state=on]:text-primary"
+              title={g.id === 'off' ? 'Graph-Editor ausblenden' : `Graph-Editor: ${g.label} pro Step für den ausgewählten Channel`}
+            >
+              {g.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <Tip label={HINT}>
+            <Button variant="ghost" size="icon-sm" aria-label="Hinweise zum Channel Rack"><Info /></Button>
+          </Tip>
+          <AddChannel />
+        </div>
+      </div>
+
+      <div
+        className="min-h-0 flex-1 overflow-auto pb-2" style={{ paddingLeft: ROW_PAD }}
+        onDragOver={(e) => onDragOver(e, channels.length)} onDrop={(e) => onDrop(e, dropIndex ?? undefined)}
+      >
+        {channels.length > 0 && <ColumnHeader stepCount={pattern.stepCount} />}
+        {channels.map((ch, i) => {
+          const d = pattern.data[ch.id];
+          return (
+            <div key={ch.id} onDragOver={(e) => { e.stopPropagation(); onDragOver(e, i); }} onDrop={(e) => { e.stopPropagation(); onDrop(e, i); }}>
+              {dropIndex === i && <div className="h-0.5 rounded bg-primary" />}
+              <ChannelRow
+                channel={ch}
+                steps={d?.steps}
+                stepCount={pattern.stepCount}
+                patternId={pattern.id}
+                noteCount={d?.notes.length ?? 0}
+                selected={selected === ch.id}
+                renaming={renaming === ch.id}
+                optionsOpen={expanded === ch.id}
+                onRenamed={() => setRenaming(null)}
+                onOptions={(open) => setExpanded(open ? ch.id : null)}
+                onRename={(id) => setRenaming(id)}
+              />
+              {graph && selected === ch.id && (
+                <StepGraph
+                  channel={ch}
+                  patternId={pattern.id}
+                  steps={d?.steps ?? Array.from({ length: pattern.stepCount }, () => ({ on: false, velocity: 0.8 }))}
+                  param={graph}
+                  offsetLeft={HEAD_W}
+                />
+              )}
+            </div>
+          );
+        })}
+        {dropIndex === channels.length && <div className="h-0.5 rounded bg-primary" />}
+        {channels.length === 0 && (
+          <div className="mt-2 mr-2 flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-6 text-center">
+            <p className="text-xs text-muted-foreground">Noch keine Channels. Füge ein Instrument hinzu oder ziehe eins aus dem Browser hierher.</p>
+            <AddChannel />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const isTyping = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
+
+/** Marks the playing step in every row via DOM attributes, so playback doesn't re-render React. */
+function usePlayHighlight(root: React.RefObject<HTMLDivElement | null>, stepCount: number) {
+  useEffect(() => {
+    const transport = getEngine().transport;
+    let current = -1;
+    const apply = (idx: number) => {
+      if (idx === current || !root.current) return;
+      for (const row of root.current.querySelectorAll<HTMLElement>('[data-steps]')) {
+        row.children[current]?.removeAttribute('data-play');
+        if (idx >= 0) row.children[idx]?.setAttribute('data-play', '');
+      }
+      current = idx;
+    };
+    const offPos = transport.onPosition((tick) => {
+      apply(useTransport.getState().mode === 'pattern' ? Math.floor(tick / TICKS_PER_STEP) % stepCount : -1);
+    });
+    const offState = useTransport.subscribe((s) => { if (!s.playing) apply(-1); });
+    return () => { offPos(); offState(); apply(-1); };
+  }, [root, stepCount]);
+}
+
+/** Widths of the head columns; the header row and every channel row share them. */
+const COL = { toggle: 'w-6', knob: 'w-6', track: 'w-9' };
+
+function ColumnHeader({ stepCount }: { stepCount: number }) {
+  return (
+    <div className="sticky top-0 z-10 flex h-6 items-center bg-background text-2xs text-muted-foreground select-none">
+      <div className="flex shrink-0 items-center gap-1 pl-1" style={{ width: HEAD_W }}>
+        <span className={cn(COL.toggle, 'text-center')} title="Stumm">M</span>
+        <span className={cn(COL.toggle, 'text-center')} title="Solo">S</span>
+        <span className={cn(COL.knob, 'text-center')}>Vol</span>
+        <span className={cn(COL.knob, 'text-center')}>Pan</span>
+        <span className={cn(COL.track, 'text-center')}>Spur</span>
+        <span className="pl-2">Channel</span>
+      </div>
+      <div className="flex font-mono tabular-nums" style={{ gap: STEP_GAP }}>
+        {Array.from({ length: stepCount }, (_, i) => (
+          <span key={i} className={cn('text-center', i % 4 ? 'opacity-0' : '')} style={{ width: STEP_W }}>{i + 1}</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MiniKnob({ label, value, min, max, reset, origin, format, onChange }: {
+  label: string; value: number; min: number; max: number; reset: number; origin?: number;
+  format: (v: number) => string; onChange: (v: number) => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className={cn(COL.knob, 'flex shrink-0 justify-center')}>
+          <Knob
+            aria-label={label} className="[--knob-size:1.25rem] gap-0" value={value} min={min} max={max} step={0.01}
+            largeStep={0.1} resetValue={reset} origin={origin} format={format} sensitivity={150}
+            onValueChange={(v) => onChange(v)}
+          />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>
+        {label} <span className="font-mono tabular-nums">{format(value)}</span>
+        <span className="opacity-70">· Doppelklick setzt zurück</span>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+interface RowProps {
+  channel: Channel;
+  steps: Step[] | undefined;
+  stepCount: number;
+  patternId: string;
+  noteCount: number;
+  selected: boolean;
+  renaming: boolean;
+  optionsOpen: boolean;
+  onRenamed: () => void;
+  onOptions: (open: boolean) => void;
+  onRename: (id: string) => void;
+}
+
+const ChannelRow = memo(function ChannelRow(props: RowProps) {
+  const { channel: ch, steps, stepCount, patternId, noteCount, selected, renaming, optionsOpen, onRenamed, onOptions, onRename } = props;
+  const a = useStudio.getState();
+  useManifest(); // memo row: re-render once the manifest arrives
+  const mixerTracks = useStudio((s) => s.project.mixer.tracks);
+  const inst = getInstrument(ch.instrumentId);
+  const missing = !inst || !inst.available;
+  // Paint gesture: steps change locally and commit as one undo step on release.
+  const [paint, setPaint] = useState<{ value: boolean; idx: Set<number> } | null>(null);
+
+  useEffect(() => {
+    if (!paint) return;
+    const up = () => {
+      const a = useStudio.getState();
+      const base = steps ?? [];
+      if (paint.idx.size === 1) {
+        const [i] = paint.idx;
+        a.setStep(patternId, ch.id, i, paint.value);
+      } else if (paint.idx.size > 1) {
+        const next = Array.from({ length: stepCount }, (_, i) => {
+          const s = base[i] ?? { on: false, velocity: 0.8 };
+          return paint.idx.has(i) ? { ...s, on: paint.value } : s;
+        });
+        a.setSteps(patternId, ch.id, next);
+      }
+      setPaint(null);
+    };
+    window.addEventListener('mouseup', up);
+    return () => window.removeEventListener('mouseup', up);
+  }, [paint, steps, stepCount, patternId, ch.id]);
+
+  const down = (i: number, e: React.MouseEvent) => {
+    e.preventDefault();
+    useSession.getState().selectChannel(ch.id);
+    const value = e.button === 2 ? false : !steps?.[i]?.on;
+    setPaint({ value, idx: new Set([i]) });
+    if (value) void getEngine().previewChannel(ch.id, steps?.[i]?.midi, steps?.[i]?.velocity ?? 0.8).catch(() => {});
+  };
+  const enter = (i: number) => {
+    if (!paint || paint.idx.has(i)) return;
+    setPaint({ ...paint, idx: new Set(paint.idx).add(i) });
+  };
+
+  const stepOn = (i: number) => (paint?.idx.has(i) ? paint.value : !!steps?.[i]?.on);
+  const trackIndex = mixerTracks.findIndex((t) => t.id === ch.mixerTrack);
+  const trackLabel = (id: string, i: number) => (id === MASTER_ID ? 'M' : String(i));
+
+  return (
+    <div
+      className={cn('group/row mb-1 flex h-7 items-center rounded-md', selected && 'bg-accent/50')}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <div className="flex shrink-0 items-center gap-1 pl-1" style={{ width: HEAD_W }}>
+        <Tip label="Stumm, Rechtsklick: Solo">
+          <span className="inline-flex">
+            <MuteToggle
+              size="sm" variant="ghost" className={COL.toggle} pressed={!!ch.mute}
+              onPressedChange={(p) => a.updateChannel(ch.id, { mute: p })}
+              onContextMenu={(e) => { e.preventDefault(); a.updateChannel(ch.id, { solo: !ch.solo }); }}
+            >
+              <VolumeX />
+            </MuteToggle>
+          </span>
+        </Tip>
+        <Tip label="Solo">
+          <span className="inline-flex">
+            <SoloToggle size="sm" variant="ghost" className={COL.toggle} pressed={!!ch.solo} onPressedChange={(p) => a.updateChannel(ch.id, { solo: p })}>
+              <Headphones />
+            </SoloToggle>
+          </span>
+        </Tip>
+        <MiniKnob
+          label="Lautstärke" value={ch.volume} min={0} max={1.25} reset={0.8}
+          format={(v) => `${Math.round(v * 100)} %`} onChange={(v) => a.updateChannel(ch.id, { volume: v })}
+        />
+        <MiniKnob
+          label="Panorama" value={ch.pan} min={-1} max={1} reset={0} origin={0}
+          format={(v) => (Math.abs(v) < 0.005 ? 'Mitte' : `${Math.round(Math.abs(v) * 100)} ${v < 0 ? 'L' : 'R'}`)}
+          onChange={(v) => a.updateChannel(ch.id, { pan: v })}
+        />
+        <Select value={ch.mixerTrack} onValueChange={(v) => a.updateChannel(ch.id, { mixerTrack: v })}>
+          <Tip label={`Mixer-Spur: ${mixerTracks[trackIndex]?.name ?? 'keine'}`}>
+            <SelectTrigger
+              size="sm" aria-label="Mixer-Spur"
+              className={cn(COL.track, 'h-5! shrink-0 justify-center gap-0 rounded-full px-1! font-mono text-2xs text-primary tabular-nums [&>svg]:hidden')}
+            >
+              <SelectValue>{trackIndex >= 0 ? trackLabel(ch.mixerTrack, trackIndex) : '?'}</SelectValue>
+            </SelectTrigger>
+          </Tip>
+          <SelectContent position="popper" className="max-h-72">
+            {mixerTracks.map((t, i) => (
+              <SelectItem key={t.id} value={t.id} className="text-xs">
+                <span className="w-5 font-mono text-2xs text-muted-foreground tabular-nums">{trackLabel(t.id, i)}</span>
+                {t.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <ChannelOptions channel={ch} open={optionsOpen} onOpenChange={onOptions}>
+          <div className="flex min-w-0 flex-1 items-center gap-0.5">
+            {renaming ? (
+              <input
+                autoFocus
+                defaultValue={ch.name}
+                aria-label="Channel-Name"
+                autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+                className="h-6 min-w-0 flex-1 rounded-md border border-ring bg-field px-2 text-xs outline-none"
+                onBlur={(e) => { a.updateChannel(ch.id, { name: e.target.value.trim() || ch.name }); onRenamed(); }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                  if (e.key === 'Escape') onRenamed();
+                  e.stopPropagation();
+                }}
+              />
+            ) : (
+              <ChannelMenu channelId={ch.id} patternId={patternId} onRename={onRename} onOptions={() => onOptions(true)}>
+                <button
+                  draggable
+                  onDragStart={(e) => { e.dataTransfer.setData(CHANNEL_DRAG_TYPE, ch.id); e.dataTransfer.effectAllowed = 'move'; }}
+                  className={cn(
+                    'flex h-6 min-w-0 flex-1 items-center gap-1 truncate rounded-md border px-2 text-left text-xs transition-colors hover:border-ring/60',
+                    selected ? 'border-primary' : 'border-border',
+                    missing && 'text-destructive line-through',
+                  )}
+                  style={{ background: `linear-gradient(90deg, ${ch.color}55, transparent)` }}
+                  title={missing ? `Instrument ${ch.instrumentId} fehlt` : `${inst.name}${ch.pad ? `, ${ch.pad}` : ''}. Klick wählt, Doppelklick öffnet die Piano Roll, Rechtsklick: Menü, Ziehen sortiert um.`}
+                  onClick={() => useSession.getState().selectChannel(ch.id)}
+                  onDoubleClick={() => openInPianoRoll(ch.id)}
+                >
+                  {ch.cutGroup ? (
+                    <span className="flex shrink-0 items-center text-2xs text-muted-foreground" title={`Cut-Gruppe ${ch.cutGroup}`}>
+                      <Scissors className="size-3" />{ch.cutGroup}
+                    </span>
+                  ) : null}
+                  <span className="truncate">{ch.name}</span>
+                </button>
+              </ChannelMenu>
+            )}
+            <Tip label="Optionen">
+              <Button
+                variant="ghost" size="icon-xs" aria-label={`Optionen für ${ch.name}`}
+                className={cn('shrink-0 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100', (selected || optionsOpen) && 'opacity-100')}
+                onClick={() => onOptions(!optionsOpen)}
+              >
+                <Settings2 />
+              </Button>
+            </Tip>
+          </div>
+        </ChannelOptions>
+        <span className="w-1" />
+      </div>
+      <div data-steps className="flex items-center" style={{ gap: STEP_GAP }}>
+        {Array.from({ length: stepCount }, (_, i) => {
+          const on = stepOn(i);
+          const dark = Math.floor(i / 4) % 2 === 1;
+          const vel = steps?.[i]?.velocity ?? 0.8;
+          return (
+            <button
+              key={i}
+              aria-label={`Step ${i + 1}`}
+              aria-pressed={on}
+              className={cn(
+                'h-6 shrink-0 rounded-sm border border-black/40 data-[play]:border-foreground data-[play]:brightness-150',
+                on ? 'bg-primary' : dark ? 'bg-chart-5/20 hover:bg-chart-5/30' : 'bg-accent hover:bg-muted-foreground/40',
+              )}
+              style={{ width: STEP_W, ...(on ? { opacity: 0.45 + 0.55 * vel } : null) }}
+              onMouseDown={(e) => down(i, e)}
+              onMouseEnter={() => enter(i)}
+            />
+          );
+        })}
+      </div>
+      {noteCount > 0 && (
+        <Tip label="Noten in der Piano Roll, Klick öffnet sie">
+          <Button variant="ghost" size="xs" className="ml-2 font-mono text-2xs text-muted-foreground tabular-nums" onClick={() => openInPianoRoll(ch.id)}>
+            <Music /> {noteCount}
+          </Button>
+        </Tip>
+      )}
+    </div>
+  );
+});
