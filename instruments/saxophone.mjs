@@ -65,10 +65,12 @@ export function render({ midi = 60, velocity = 0.8, duration = 1, seed = 1, pres
   const holeK = mode === 2 ? tune.ventK * Math.PI * f / RS : 0;
   const bore = new ConeBore({ L: L0, x0, xv, holeK, filters: [holes, wall], loss: wl.g, tau, rs: RS, maxScale: 2 ** (60 / 1200) });
 
-  const release = 0.05, ring = 0.3;
+  const release = 0.05, ring = 0.08;
   const total = Math.round((duration + release + ring) * RS);
   const noteEnd = Math.round(duration * RS);
-  const atkN = Math.max(1, Math.round((tongued ? tune.tongue : tune.legato) * RS));
+  const lowReg = clamp((62 - midi) / 10, 0, 1);
+  const atkSec = (tongued ? tune.tongue : tune.legato) + (tongued ? 0.032 : 0.045) * lowReg;
+  const atkN = Math.max(1, Math.round(atkSec * RS));
   const relN = Math.round(release * RS);
 
   const rand = rng(seedInt(seed) * 7919 + Math.round(midi * 16) + 1);
@@ -83,7 +85,7 @@ export function render({ midi = 60, velocity = 0.8, duration = 1, seed = 1, pres
   let vNorm = 0;
   for (let h = 1; h <= vH; h++) vNorm += h ** -1.5;
 
-  const outHp = new OnePoleHP(25, RS), outLp = new OnePoleLP(P.tone[0], RS), outLp2 = new OnePoleLP(P.tone[0], RS);
+  const outHp = new OnePoleHP(25, RS), outLp = new OnePoleLP(P.tone[0], RS), outLp2 = new OnePoleLP(P.tone[0], RS), outLp3 = new OnePoleLP(P.tone[0] * 1.4, RS);
   const toneAt = (v) => P.tone[0] * (P.tone[1] / P.tone[0]) ** v;
   const out = new Float64Array(total);
 
@@ -103,23 +105,24 @@ export function render({ midi = 60, velocity = 0.8, duration = 1, seed = 1, pres
       voice /= vNorm;
     }
     const gamma0 = P.gamma[0] + (P.gamma[1] - P.gamma[0]) * v;
-    const gamma = env * gamma0 * (1 + 0.01 * wanderG.tick() + tune.growlDepth * growlAmt * voice);
+    const gamma = env * gamma0 * (1 + 0.015 * wanderG.tick() + tune.growlDepth * growlAmt * voice);
     const zeta = (P.zeta[0] + (P.zeta[1] - P.zeta[0]) * v) * (1 + 0.06 * vibS + tune.growlLip * growlAmt * voice);
 
     const corr = tune.correct ? tuningCents(preset, midi, v) : 0;
-    const scale = 2 ** ((corr + 14 * vibS + 2 * wanderP.tick()) / 1200);
+    const scale = 2 ** ((corr + 14 * vibS + 0.5 * wanderP.tick()) / 1200);
     const a = bore.begin(scale);
     const nz = turbLp.tick(turbHp.tick(rand() * 2 - 1));
-    const u = reedFlow(solveReed(gamma, a, bore.G, zeta), zeta) * (1 + 0.15 * breathAmt * nz) + tune.growlFlow * growlAmt * voice * zeta * env;
+    const u = reedFlow(solveReed(gamma, a, bore.G, zeta), zeta) * (1 + 0.08 * breathAmt * nz) + tune.growlFlow * growlAmt * voice * zeta * env;
     const p = (a + u) / bore.G;
     const vel = bore.end(p);
-    const air = breathAmt * 0.02 * airLp.tick(airHp.tick(rand() * 2 - 1)) * Math.sqrt(Math.max(0, u));
-    if ((i & 31) === 0) { const fcT = toneAt(v); outLp.set(fcT); outLp2.set(fcT); }
-    const level = P.level[0] + (P.level[1] - P.level[0]) * v;
-    out[i] = level * outLp2.tick(outLp.tick(outHp.tick(vel - prevVel + air)));
+    const air = breathAmt * 0.022 * airLp.tick(airHp.tick(rand() * 2 - 1)) * Math.sqrt(Math.max(0, u));
+    if ((i & 31) === 0) { const fcT = toneAt(v); outLp.set(fcT); outLp2.set(fcT); outLp3.set(fcT * 1.4); }
+    const level = P.level[0] + (P.level[1] - P.level[0]) * v ** 1.35;
+    out[i] = level * outLp3.tick(outLp2.tick(outLp.tick(outHp.tick(vel - prevVel + air))));
     prevVel = vel;
   }
   const y = decimate(out, OS);
-  for (let i = 0; i < y.length; i++) y[i] *= P.gain;
+  const regGain = P.gain * (mode === 2 ? 1.32 : 1);
+  for (let i = 0; i < y.length; i++) y[i] *= regGain;
   return fadeEdges(y, 1, 20);
 }

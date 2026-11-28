@@ -228,8 +228,8 @@ export function render({ voice = 'laser', midi, velocity = 0.8, seed = 1, length
   const n = Math.max(2, Math.round(T * SR));
   const y = RENDER[voice]({ n, T, midi: m, f0: hz(m), rate: bpm / 60, rpm: rp, r });
   // Output stage: coupling capacitor into the cabinet amplifier.
-  const out = rcHigh(y, 20);
-  const g = GAIN[voice] * vel ** 1.2;
+  const out = rcLow(rcHigh(y, 20), () => 2200 + 10800 * vel * vel);
+  const g = GAIN[voice] * 0.75 * vel ** 1.2;
   for (let i = 0; i < n; i++) out[i] *= g;
   fadeOut([out], Math.min(V.release ?? 0.004, T / 4));
   return out;

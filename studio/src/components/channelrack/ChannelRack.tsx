@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Headphones, Info, Music, Scissors, Settings2, VolumeX } from 'lucide-react';
+import { Headphones, Info, Music, Plus, Scissors, Settings2, Sparkles, VolumeX } from 'lucide-react';
 import { getEngine } from '@/lib/audio/engine';
 import { useTransport } from '@/lib/audio/Transport';
 import { addInstrumentChannel, INSTRUMENT_DRAG_TYPE } from '@/lib/engine/instrumentChannel';
@@ -12,12 +12,15 @@ import { useStudio } from '@/lib/store';
 import { useCurrentPatternId, useSession } from '@/lib/store/session';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuShortcut, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { MuteToggle, SoloToggle } from '@/components/ui/channel-toggle';
 import { Knob } from '@/components/ui/knob';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { isAiShortcut, openInlineAt, useLastPointer } from '../pianoroll/AiMenu';
+import { aiKeyHint, isAiShortcut, openInlineAt, useLastPointer, type Point } from '../pianoroll/AiMenu';
+import { confirmAction } from '../shell/ConfirmDialog';
+import { kbd, matches } from '../shell/shortcuts';
 import { TOOLBAR_ROW, onToolbarWheel } from '../pianoroll/Toolbar';
 import AddChannel from './AddChannel';
 import ChannelMenu, { removeChannelWithUndo } from './ChannelMenu';
@@ -25,9 +28,10 @@ import ChannelOptions from './ChannelOptions';
 import { openInPianoRoll } from './nav';
 import { CHANNEL_DRAG_TYPE, HEAD_W, ROW_PAD, STEP_GAP, STEP_W } from './layout';
 import PatternBar from './PatternBar';
+import StepMenu, { type StepMenuAt } from './StepMenu';
 import StepGraph, { GRAPH_PARAMS, type GraphParam } from './StepGraph';
 
-const HINT = 'Rechtsklick auf einen Channel-Namen öffnet sein Menü. Doppelklick öffnet die Piano Roll. Instrumente lassen sich auch aus dem Browser hierher ziehen.';
+const HINT = 'Rechtsklick auf einen Channel-Namen öffnet sein Menü, Rechtsklick auf einen Step das Step-Menü. Rechtsklick und Ziehen löscht Steps. Doppelklick öffnet die Piano Roll. Instrumente lassen sich auch aus dem Browser hierher ziehen.';
 
 function Tip({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
@@ -48,8 +52,10 @@ export default function ChannelRack() {
   const [graph, setGraph] = useState<GraphParam | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const pointer = useLastPointer();
+  const menuAt = useRef<Point | null>(null);
   const stepCount = pattern?.stepCount ?? 16;
 
   usePlayHighlight(root, stepCount);
@@ -82,6 +88,7 @@ export default function ChannelRack() {
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.defaultPrevented) return;
     if (isAiShortcut(e) && !isTyping(e.target) && pattern) {
       e.preventDefault();
       e.stopPropagation();
@@ -90,31 +97,56 @@ export default function ChannelRack() {
       else openInlineAt({ kind: 'pattern', patternId: pattern.id }, pattern.name, pointer.last.current);
       return;
     }
-    if (!selected || e.target !== e.currentTarget) return;
+    if (!selected || isTyping(e.target) || !e.currentTarget.contains(e.target as Node)) return;
     const i = channels.findIndex((c) => c.id === selected);
     if (i < 0) return;
-    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    const a = useStudio.getState();
+    const step = e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 1;
+    if (matches(e, 'cr:select') || matches(e, 'cr:move')) {
       e.preventDefault();
-      const j = Math.max(0, Math.min(channels.length - 1, i + (e.key === 'ArrowUp' ? -1 : 1)));
-      if (e.altKey) useStudio.getState().moveChannel(selected, j);
+      const j = Math.max(0, Math.min(channels.length - 1, i + step));
+      if (e.altKey) a.moveChannel(selected, j);
       else useSession.getState().selectChannel(channels[j].id);
-    } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.shiftKey) {
+    } else if (matches(e, 'cr:rotate')) {
       e.preventDefault();
-      useStudio.getState().rotateSteps(patternId, selected, e.key === 'ArrowLeft' ? -1 : 1);
-    } else if (e.key === 'Delete' && e.altKey) {
+      a.rotateSteps(patternId, selected, step);
+    } else if (matches(e, 'cr:clear')) {
       e.preventDefault();
-      useStudio.getState().clearChannelInPattern(patternId, selected);
-    } else if (e.key === 'Delete') {
+      a.clearChannelInPattern(patternId, selected);
+    } else if (matches(e, 'cr:clone')) {
       e.preventDefault();
-      removeChannelWithUndo(selected);
+      const nid = a.cloneChannel(selected);
+      if (nid) useSession.getState().selectChannel(nid);
+    } else if (matches(e, 'cr:delete')) {
+      e.preventDefault();
+      const id = selected;
+      const neighbour = (channels[i + 1] ?? channels[i - 1])?.id;
+      void confirmAction({
+        title: `„${channels[i].name}“ löschen?`,
+        description: `Der Channel verschwindet mit seinen Steps und Noten aus allen Patterns. ${kbd('undo')} holt ihn zurück.`,
+        confirmLabel: 'Löschen',
+        destructive: true,
+      }).then((ok) => {
+        if (ok) {
+          removeChannelWithUndo(id);
+          if (neighbour) useSession.getState().selectChannel(neighbour);
+        }
+        root.current?.focus();
+      });
+    } else if (matches(e, 'cr:pianoRoll') && e.target === e.currentTarget) {
+      e.preventDefault();
+      openInPianoRoll(selected);
     }
   };
+
+  const openAddChannel = () => requestAnimationFrame(() => setAddOpen(true));
 
   if (!pattern) return null;
 
   return (
     <div
-      ref={root} className="@container flex h-full flex-col text-xs outline-none" tabIndex={0} onKeyDown={onKeyDown} onDragLeave={() => setDropIndex(null)}
+      ref={root} data-editor="channelRack" className="@container flex h-full flex-col text-xs outline-none" tabIndex={0} onKeyDown={onKeyDown} onDragLeave={() => setDropIndex(null)}
+      onPointerDownCapture={() => { if (!root.current?.contains(document.activeElement)) root.current?.focus({ preventScroll: true }); }}
       onPointerMove={pointer.onPointerMove} onPointerLeave={pointer.onPointerLeave}
     >
       <PatternBar pattern={pattern} />
@@ -138,53 +170,73 @@ export default function ChannelRack() {
           <Tip label={HINT}>
             <Button variant="ghost" size="icon-sm" aria-label="Hinweise zum Channel Rack"><Info /></Button>
           </Tip>
-          <AddChannel />
+          <AddChannel open={addOpen} onOpenChange={setAddOpen} />
         </div>
       </div>
 
-      <div
-        className="min-h-0 flex-1 overflow-auto pb-2" style={{ paddingLeft: ROW_PAD }}
-        onDragOver={(e) => onDragOver(e, channels.length)} onDrop={(e) => onDrop(e, dropIndex ?? undefined)}
-      >
-        {channels.length > 0 && <ColumnHeader stepCount={pattern.stepCount} />}
-        {channels.map((ch, i) => {
-          const d = pattern.data[ch.id];
-          return (
-            <div key={ch.id} onDragOver={(e) => { e.stopPropagation(); onDragOver(e, i); }} onDrop={(e) => { e.stopPropagation(); onDrop(e, i); }}>
-              {dropIndex === i && <div className="h-0.5 rounded bg-primary" />}
-              <ChannelRow
-                channel={ch}
-                steps={d?.steps}
-                stepCount={pattern.stepCount}
-                patternId={pattern.id}
-                noteCount={d?.notes.length ?? 0}
-                selected={selected === ch.id}
-                renaming={renaming === ch.id}
-                optionsOpen={expanded === ch.id}
-                onRenamed={() => setRenaming(null)}
-                onOptions={(open) => setExpanded(open ? ch.id : null)}
-                onRename={(id) => setRenaming(id)}
-              />
-              {graph && selected === ch.id && (
-                <StepGraph
-                  channel={ch}
-                  patternId={pattern.id}
-                  steps={d?.steps ?? Array.from({ length: pattern.stepCount }, () => ({ on: false, velocity: 0.8 }))}
-                  param={graph}
-                  offsetLeft={HEAD_W}
-                />
-              )}
-            </div>
-          );
-        })}
-        {dropIndex === channels.length && <div className="h-0.5 rounded bg-primary" />}
-        {channels.length === 0 && (
-          <div className="mt-2 mr-2 flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-6 text-center">
-            <p className="text-xs text-muted-foreground">Noch keine Channels. Füge ein Instrument hinzu oder ziehe eins aus dem Browser hierher.</p>
-            <AddChannel />
+      <ContextMenu modal={false}>
+        <ContextMenuTrigger
+          asChild
+          onContextMenu={(e) => {
+            // Rows and the graph editor have their own menus or gestures.
+            if ((e.target as HTMLElement).closest('[data-channel-row]')) { e.preventDefault(); return; }
+            menuAt.current = { x: e.clientX, y: e.clientY };
+          }}
+        >
+          <div
+            className="min-h-0 flex-1 overflow-auto pb-2" style={{ paddingLeft: ROW_PAD }}
+            onDragOver={(e) => onDragOver(e, channels.length)} onDrop={(e) => onDrop(e, dropIndex ?? undefined)}
+          >
+            {channels.length > 0 && <ColumnHeader stepCount={pattern.stepCount} />}
+            {channels.map((ch, i) => {
+              const d = pattern.data[ch.id];
+              return (
+                <div key={ch.id} data-channel-row onDragOver={(e) => { e.stopPropagation(); onDragOver(e, i); }} onDrop={(e) => { e.stopPropagation(); onDrop(e, i); }}>
+                  {dropIndex === i && <div className="h-0.5 rounded bg-primary" />}
+                  <ChannelRow
+                    channel={ch}
+                    steps={d?.steps}
+                    stepCount={pattern.stepCount}
+                    patternId={pattern.id}
+                    noteCount={d?.notes.length ?? 0}
+                    selected={selected === ch.id}
+                    renaming={renaming === ch.id}
+                    optionsOpen={expanded === ch.id}
+                    onRenamed={() => setRenaming(null)}
+                    onOptions={(open) => setExpanded(open ? ch.id : null)}
+                    onRename={(id) => setRenaming(id)}
+                  />
+                  {graph && selected === ch.id && (
+                    <StepGraph
+                      channel={ch}
+                      patternId={pattern.id}
+                      steps={d?.steps ?? Array.from({ length: pattern.stepCount }, () => ({ on: false, velocity: 0.8 }))}
+                      param={graph}
+                      offsetLeft={HEAD_W}
+                    />
+                  )}
+                </div>
+              );
+            })}
+            {dropIndex === channels.length && <div className="h-0.5 rounded bg-primary" />}
+            {channels.length === 0 && (
+              <div className="mt-2 mr-2 flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-6 text-center">
+                <p className="text-xs text-muted-foreground">Noch keine Channels. Füge ein Instrument hinzu oder ziehe eins aus dem Browser hierher.</p>
+                <AddChannel />
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </ContextMenuTrigger>
+        <ContextMenuContent className="min-w-52" onCloseAutoFocus={(e) => e.preventDefault()}>
+          <ContextMenuItem className="h-7 text-xs" onSelect={openAddChannel}>
+            <Plus /> Channel hinzufügen …
+          </ContextMenuItem>
+          <ContextMenuItem className="h-7 text-xs" onSelect={() => openInlineAt({ kind: 'pattern', patternId: pattern.id }, pattern.name, menuAt.current)}>
+            <Sparkles className="text-primary" /> Pattern mit KI …
+            <ContextMenuShortcut className="text-2xs">{aiKeyHint()}</ContextMenuShortcut>
+          </ContextMenuItem>
+        </ContextMenuContent>
+      </ContextMenu>
     </div>
   );
 }
@@ -281,14 +333,18 @@ const ChannelRow = memo(function ChannelRow(props: RowProps) {
   const inst = getInstrument(ch.instrumentId);
   const missing = !inst || !inst.available;
   // Paint gesture: steps change locally and commit as one undo step on release.
-  const [paint, setPaint] = useState<{ value: boolean; idx: Set<number> } | null>(null);
+  // A right press that stays on one step opens the step menu instead of deleting (`menu`).
+  const [paint, setPaint] = useState<{ value: boolean; idx: Set<number>; menu?: StepMenuAt } | null>(null);
+  const [menu, setMenu] = useState<StepMenuAt | null>(null);
 
   useEffect(() => {
     if (!paint) return;
     const up = () => {
       const a = useStudio.getState();
       const base = steps ?? [];
-      if (paint.idx.size === 1) {
+      if (paint.menu && paint.idx.size === 1) {
+        setMenu(paint.menu);
+      } else if (paint.idx.size === 1) {
         const [i] = paint.idx;
         a.setStep(patternId, ch.id, i, paint.value);
       } else if (paint.idx.size > 1) {
@@ -307,8 +363,9 @@ const ChannelRow = memo(function ChannelRow(props: RowProps) {
   const down = (i: number, e: React.MouseEvent) => {
     e.preventDefault();
     useSession.getState().selectChannel(ch.id);
-    const value = e.button === 2 ? false : !steps?.[i]?.on;
-    setPaint({ value, idx: new Set([i]) });
+    const right = e.button === 2;
+    const value = right ? false : !steps?.[i]?.on;
+    setPaint({ value, idx: new Set([i]), menu: right ? { x: e.clientX, y: e.clientY, step: i } : undefined });
     if (value) void getEngine().previewChannel(ch.id, steps?.[i]?.midi, steps?.[i]?.velocity ?? 0.8).catch(() => {});
   };
   const enter = (i: number) => {
@@ -316,14 +373,22 @@ const ChannelRow = memo(function ChannelRow(props: RowProps) {
     setPaint({ ...paint, idx: new Set(paint.idx).add(i) });
   };
 
-  const stepOn = (i: number) => (paint?.idx.has(i) ? paint.value : !!steps?.[i]?.on);
+  const painting = paint && !(paint.menu && paint.idx.size === 1);
+  const stepOn = (i: number) => (painting && paint.idx.has(i) ? paint.value : !!steps?.[i]?.on);
   const trackIndex = mixerTracks.findIndex((t) => t.id === ch.mixerTrack);
   const trackLabel = (id: string, i: number) => (id === MASTER_ID ? 'M' : String(i));
 
   return (
     <div
       className={cn('group/row mb-1 flex h-7 items-center rounded-md', selected && 'bg-accent/50')}
-      onContextMenu={(e) => e.preventDefault()}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        const t = e.target as HTMLElement;
+        if (t === e.currentTarget || t.hasAttribute('data-steps')) {
+          useSession.getState().selectChannel(ch.id);
+          setMenu({ x: e.clientX, y: e.clientY });
+        }
+      }}
     >
       <div className="flex shrink-0 items-center gap-1 pl-1" style={{ width: HEAD_W }}>
         <Tip label="Stumm, Rechtsklick: Solo">
@@ -452,6 +517,7 @@ const ChannelRow = memo(function ChannelRow(props: RowProps) {
           </Button>
         </Tip>
       )}
+      {menu && <StepMenu at={menu} channelId={ch.id} patternId={patternId} onClose={() => setMenu(null)} />}
     </div>
   );
 });

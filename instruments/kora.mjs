@@ -8,7 +8,7 @@ import { headModes } from './banjo/head.mjs';
 
 // 21 nylon strings from F2 to E5; the keyboard allows every semitone, as if the strings were retuned.
 const LOW = 41, HIGH = 76;
-const OUT_GAIN = 1;
+const OUT_GAIN = 1.78;
 // Head acceleration (m/s^2) per unit of radiated signal, for the rattle.
 const ACCEL = 800;
 // Level of the ring modes per unit of impact speed (m/s).
@@ -97,8 +97,10 @@ export function render({
   const length = Math.round((duration + 0.35) * SR);
   const c = 2 * L * f0;
   const widthSec = P.contact * (1 + (1 - v)) * (0.85 + 0.3 * r()) / c + 0.00002;
-  const excite = pluckExcitation({ f0, beta, widthSec, noise: P.noise * v, rand: r });
-  const amp = v ** 1.3;
+  const excite = pluckExcitation({ f0, beta, widthSec, noise: P.noise * v ** 1.3, rand: r });
+  const velCut = Math.min(8200, f0 * (1.08 + 14 * v ** 2.7));
+  design('lp', velCut, 0.7).run(excite);
+  const amp = v ** 1.28;
   for (let i = 0; i < excite.length; i++) excite[i] *= amp;
 
   const damp = new Float64Array(length).fill(1);
@@ -108,12 +110,12 @@ export function render({
   const jitter = 0.92 + 0.16 * r();
   const { out } = renderTwoPolarisations({
     f0, B: 0, nDisp: 0, t60lo: interp(f0, 110, 3.2, 660, 1.6) * jitter, t60hi: interp(f0, 110, 0.45, 660, 0.3) * jitter, fh: 3000,
-    excite, length, damp, angle: Math.PI * (0.15 + 0.15 * r()), detuneCents: 0.3 + 0.4 * r(), decayRatio: 0.6, weakGain: 0.6,
+    excite, length, damp, angle: Math.PI * (0.2 + 0.14 * r()), detuneCents: 0.75 + 0.8 * r(), decayRatio: 0.45, weakGain: 0.58,
   });
 
   if (P.click > 0) {
     const bp = design('bp', 3000 + 1200 * r(), 1.2), m = Math.round(0.003 * SR);
-    for (let i = 0; i < m; i++) out[i] += P.click * v * bp.step(r() * 2 - 1) * Math.sin(Math.PI * i / m) ** 2;
+    for (let i = 0; i < m; i++) out[i] += P.click * v ** 1.5 * bp.step(r() * 2 - 1) * Math.sin(Math.PI * i / m) ** 2;
   }
 
   const y = applyBody(out, bodyList(), 0.3);
@@ -128,6 +130,9 @@ export function render({
     for (let i = 0; i < y.length; i++) y[i] += b[i];
   }
   const g = OUT_GAIN * P.out;
-  for (let i = 0; i < y.length; i++) y[i] *= g;
+  for (let i = 0; i < y.length; i++) {
+    const sOut = y[i] * g;
+    y[i] = Math.abs(sOut) > 0.85 ? Math.sign(sOut) * (0.85 + 0.1 * Math.tanh((Math.abs(sOut) - 0.85) / 0.1)) : sOut;
+  }
   return edges(y, 0.0005, 0.02);
 }

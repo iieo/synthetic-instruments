@@ -41,8 +41,8 @@ const STROKE = {
 
 // Per-pad gains: the loudest of several seeds over all tunings at velocity 1 peaks near -3 dBFS.
 const GAIN = {
-  bass: 0.001629, tone: 0.002598, slap: 0.001511, 'muted-slap': 0.001055,
-  flam: 0.001848,
+  bass: 0.00205, tone: 0.00315, slap: 0.00195, 'muted-slap': 0.0014,
+  flam: 0.00225,
 };
 
 function one(kind, vel, r, tune) {
@@ -69,5 +69,5 @@ export function render(args = {}) {
     const gap = Math.round((0.018 + 0.012 * r()) * SR);
     y = layer([{ y: one('tone', vel * 0.55, r, tune), at: 0 }, { y: one('tone', vel, r, tune), at: gap }]);
   } else y = one(voice, vel, r, tune);
-  return ceilPeak([finish(y, GAIN[voice])], -0.5)[0];
+  return ceilPeak([finish(y, GAIN[voice], 6, vel)], -0.9)[0];
 }

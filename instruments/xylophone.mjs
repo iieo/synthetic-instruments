@@ -14,8 +14,8 @@ const MALLETS = {
   yarn: { t0: 0.85e-3, p: 2.3, tick: 0.025 },
 };
 
-// Fixed output scale: the loudest note of the range at velocity 1 peaks near -3 dBFS over all options.
-const OUT_GAIN = 0.6;
+// Fixed output scale: balanced around -22 dBFS at velocity 0.85 with soft-ceiling headroom at 1.0.
+const OUT_GAIN = 0.4;
 
 // Fundamental T60 of a rosewood bar over its resonator (seconds): much shorter than on the marimba,
 // because the bars are thicker, narrower and pitched an octave or two higher.
@@ -51,22 +51,30 @@ export function render({ midi, velocity = 0.8, seed = 1, preset = 'hard', positi
   const ratios = [1, lerp(3.0, 2.88, hi), lerp(6.15, 5.7, hi), lerp(9.9, 8.9, hi), lerp(14.4, 12.8, hi)];
   const xs = clamp(pos + (rand() - 0.5) * 0.03, 0.02, 0.5);
 
+  const upperVel = 0.25 + 1.35 * vel ** 1.45;
+  const rollHz = 4500 + 8500 * vel;
   const modes = ratios.map((r, n) => {
     const f = f1 * r * (n === 0 ? 1 : n === 1 ? jitter(rand, 0.0015) : jitter(rand, 0.005));
-    const tau = n === 0 ? logInterp(FUND_T60, f1) / 6.91 : (180 * (f / 1000) ** -0.2) / (Math.PI * f);
-    const amp = (freeFreeShape(n, xs) / 2) * WEIGHTS[n] * jitter(rand, 0.06) * airRolloff(f, 7000, 2);
+    const tau = n === 0
+      ? logInterp(FUND_T60, f1) / 6.91
+      : n === 1
+        ? (920 * (f / 1000) ** -0.2) / (Math.PI * f)
+        : (320 * (f / 1000) ** -0.2) / (Math.PI * f);
+    const amp = (freeFreeShape(n, xs) / 2) * WEIGHTS[n] * (n === 0 ? 1 : upperVel) * jitter(rand, 0.06) * airRolloff(f, rollHz, 2);
     return { f, tau, amp };
   });
-  for (const [r, a] of [[2.3, 0.03], [4.6, 0.02]]) {
+  // Secondary torsional/lateral bar modes and a subtle coupled doublet for organic wood resonance.
+  for (const [r, a] of [[2.3, 0.055], [4.6, 0.035]]) {
     const f = f1 * r * jitter(rand, 0.02);
-    modes.push({ f, tau: 50 / (Math.PI * f), amp: a * jitter(rand, 0.3) * airRolloff(f, 7000, 2) });
+    modes.push({ f, tau: 160 / (Math.PI * f), amp: a * upperVel * jitter(rand, 0.3) * airRolloff(f, rollHz, 2) });
   }
+  modes.push({ f: f1 * (1 + 0.0032 + 0.0022 * rand()), tau: modes[0].tau * 0.78, amp: 0.3 * modes[0].amp });
 
-  const speed = 0.15 + 0.85 * vel;
-  const hard = clamp(0.5 + (hardAdj - 0.5) + 0.25 * (vel - 0.5), 0, 1);
+  const speed = 0.08 + 0.92 * vel ** 1.12;
+  const hard = clamp(0.5 + (hardAdj - 0.5) + 0.3 * (vel - 0.5), 0, 1);
   const p = clamp(M.p + (0.5 - hard) * 0.4, 1.5, 2.6);
-  const t0 = M.t0 * lerp(1.4, 0.7, hard) * (523 / f1) ** 0.2;
-  const contact = Math.max(0.08e-3, contactTime(t0, p, speed));
+  const t0 = M.t0 * lerp(1.5, 0.65, hard) * (523 / f1) ** 0.2;
+  const contact = Math.max(0.06e-3, contactTime(t0, p, speed));
   const force = hertzPulse(contact, p, speed);
 
   const len = Math.ceil(decayLength(modes.map((m) => m.tau), 70, 4) * SR);
@@ -81,11 +89,14 @@ export function render({ midi, velocity = 0.8, seed = 1, preset = 'hard', positi
   const tube1 = resonate(fund, f1 * 1.002, 24, 1);
   const tube3 = resonate(second, f1 * 3 * 1.002, 40, 1);
   const out = new Float64Array(len);
-  for (let i = 0; i < len; i++) out[i] = bar[i] + second[i] + 0.55 * fund[i] + 0.9 * tube1[i] + 0.35 * tube3[i];
+  for (let i = 0; i < len; i++) out[i] = bar[i] + 1.15 * second[i] + 0.55 * fund[i] + 0.85 * tube1[i] + 0.55 * tube3[i];
 
-  const tick = contactNoise(len, contact, M.tick * speed * (0.4 + hard), rand);
+  const tick = contactNoise(len, contact, M.tick * 1.25 * speed * (0.35 + hard), rand);
   for (let i = 0; i < tick.length; i++) out[i] += tick[i];
   const gain = OUT_GAIN * strikeGain(WEIGHTS, xs) * (f1 / 262) ** 0.12;
-  for (let i = 0; i < len; i++) out[i] *= gain;
+  for (let i = 0; i < len; i++) {
+    const s = out[i] * gain;
+    out[i] = Math.abs(s) > 0.84 ? Math.sign(s) * (0.84 + 0.1 * Math.tanh((Math.abs(s) - 0.84) / 0.1)) : s;
+  }
   return fadeTail(out, 0.03);
 }

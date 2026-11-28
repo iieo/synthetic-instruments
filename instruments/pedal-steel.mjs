@@ -23,7 +23,7 @@ const PRESETS = {
 
 // pickup distance from the bridge as a fraction of the 24.5 inch scale
 const PICKUP = 0.075;
-const AMP_IN = 1.1, OUT_GAIN = 0.4;
+const AMP_IN = 1.15, OUT_GAIN = 0.56;
 
 function num(name, v, def, lo, hi) {
   if (v === undefined || v === null) return def;
@@ -81,9 +81,11 @@ export function render({ midi = 64, velocity = 0.8, duration = 1.5, seed = 1, pr
   // Steel string plucked with a metal fingerpick about 12 % of the open length from the bridge.
   const fStart = f0 * 2 ** (P.from / 12);
   const beta = clamp((0.12 + 0.02 * r()) * (SR / fStart) / Popen, 0.05, 0.45);
-  const excite = pluckExcitation({ f0: fStart, beta, widthSec: 0.00018 + 0.00025 * (1 - vel), noise: 0.015 * vel, rand: r });
+  const excite = pluckExcitation({ f0: fStart, beta, widthSec: 0.00018 + 0.00025 * (1 - vel), noise: 0.018 * vel ** 1.3, rand: r });
+  const velCut = Math.min(7200, (360 + 7000 * vel ** 2.1) * (0.75 + fStart / 340));
+  lowpass(velCut, 0.7).run(excite);
   // treble strings are thinner and their sustain lower; even out the register a little
-  const amp = vel ** 1.3 * clamp((f0 / 165) ** 0.5, 1, 3);
+  const amp = vel ** 1.35 * clamp((f0 / 165) ** 0.5, 1, 3);
   for (let i = 0; i < excite.length; i++) excite[i] *= amp;
 
   // Bar and steel strings: long sustain, treble dies sooner. Two polarisations slightly apart.

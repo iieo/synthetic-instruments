@@ -98,7 +98,7 @@ export function render({ midi = 60, velocity = 0.8, duration = 1, seed = 1, pres
   for (let k = 1; k <= 4; k++) {
     const o = P.ops[k];
     const f = f0 * o.ratio * 2 ** ((o.detune || 0) / 1200);
-    const velGain = 1 - (o.vs || 0) + (o.vs || 0) * vel;
+    const velGain = isCarrier(k) ? 1 : 1 - (o.vs || 0) + (o.vs || 0) * vel;
     let level = o.level * velGain * kf ** -(o.ks || 0);
     if (!isCarrier(k)) level *= 2 ** ((bright - 0.5) * 2);
     // A carrier far up (an operator meant as a modulator, wired as a carrier) is tamed above 6 kHz.
@@ -163,7 +163,7 @@ export function render({ midi = 60, velocity = 0.8, duration = 1, seed = 1, pres
   }
   const res = decimate(out, OS);
   dcBlock(res, 8);
-  const g = OUT_GAIN * PRESET_GAIN[pid];
+  const g = OUT_GAIN * PRESET_GAIN[pid] * (0.05 + 0.95 * vel ** 1.35);
   for (let i = 0; i < res.length; i++) res[i] *= g;
   fadeIn([res], 0.001);
   fadeOut([res], 0.003);

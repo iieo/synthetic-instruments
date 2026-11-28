@@ -35,7 +35,7 @@ export function render({ preset = 'pluck', midi = 72, velocity = 0.8, duration =
   const pm = pitchCurve(n, FS, { bend, glide, extra });
   const [L, R] = P.voice({ fs: FS, f0, pm, r, v, n });
   const env = adsr({ a: P.a, d: decay, s: P.s, r: P.r, gate: ring });
-  const g = P.gain * (0.35 + 0.65 * v);
+  const g = P.gain * 1.55 * (0.05 + 0.95 * v ** 1.3);
   for (let i = 0; i < n; i++) {
     const e = env(i / FS) * g;
     L[i] *= e; R[i] *= e;

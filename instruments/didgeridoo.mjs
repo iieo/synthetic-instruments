@@ -28,7 +28,7 @@ const PRESETS = {
 };
 // One output scale for all presets and options: the loudest case found (top note, velocity 1, toots)
 // peaks near -3 dBFS.
-const GAIN = 1.74e-8;
+const GAIN = 3.5e-8;
 
 const num = (name, x, lo, hi, def) => {
   if (x === undefined || x === null) return def;
@@ -92,11 +92,15 @@ export function render({ preset = 'drone', midi = 38, velocity = 0.8, duration =
   const form = new SVF(RS);
   let corrNow = NaN;
 
+  const vtRate = 1.15 + 0.55 * rand(), vtPhase = 2 * Math.PI * rand();
   const vowelAt = (t) => {
     let v = Math.min(1, Math.max(0, vBase(t)));
     if (wowHz > 0) {
       const w = 0.5 - 0.5 * Math.cos(2 * Math.PI * wowHz * t);
       v += ((v <= 0.5 ? 1 : 0) - v) * 0.85 * w;
+    } else {
+      // Subtle organic tongue/cheek movement keeps even a held drone alive.
+      v = Math.min(1, Math.max(0, v + 0.065 * Math.sin(2 * Math.PI * vtRate * t + vtPhase)));
     }
     return v;
   };
@@ -141,7 +145,7 @@ export function render({ preset = 'drone', midi = 38, velocity = 0.8, duration =
     if ((i & 31) === 0) {
       const v = vowelAt(t);
       vocalTract(v).forEach((m, k) => vt[k].set(m.f, m.q, m.z * T.zVt * ZC));
-      form.set(600 + 1400 * v, T.formQ);
+      form.set(520 + 1450 * v + 240 * velocity, T.formQ);
       tootW = tootAt(t);
       const c = T.correct ? tuningCents(midi, velocity * accent(t) + (accent(t) - 1) * T.p0 / T.p1, v) : 0;
       const back = since < 0.4 ? T.reLift * Math.exp(-since / 0.06) : 0;
@@ -175,7 +179,18 @@ export function render({ preset = 'drone', midi = 38, velocity = 0.8, duration =
     out[i] = lp.lp(d + T.form * form.bp);
   }
   const y48 = decimate(out, OS);
-  for (let i = 0; i < y48.length; i++) y48[i] *= GAIN;
+  const vScale = GAIN * (0.48 + 0.52 * velocity ** 1.35);
+  for (let i = 0; i < y48.length; i++) y48[i] *= vScale;
+  const erD1 = Math.round(0.011 * SR), erD2 = Math.round(0.021 * SR), erD3 = Math.round(0.034 * SR);
+  const erLp = new OnePole(1400, SR);
+  const dry = Float64Array.from(y48);
+  for (let i = 0; i < y48.length; i++) {
+    const r1 = i >= erD1 ? dry[i - erD1] : 0;
+    const r2 = i >= erD2 ? dry[i - erD2] : 0;
+    const r3 = i >= erD3 ? dry[i - erD3] : 0;
+    const s = dry[i] + 0.16 * erLp.lp(0.55 * r1 - 0.42 * r2 + 0.32 * r3);
+    y48[i] = Math.abs(s) > 0.82 ? Math.sign(s) * (0.82 + 0.14 * Math.tanh((Math.abs(s) - 0.82) / 0.14)) : s;
+  }
   fadeIn([y48], 0.004);
   fadeOut([y48], 0.06);
   return y48;

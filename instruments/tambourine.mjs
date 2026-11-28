@@ -1,7 +1,7 @@
 import { SR, rng } from '../lib/audio.mjs';
-import { clamp, noteSeed } from './synth/dsp.mjs';
+import { clamp, noteSeed, ceilPeak } from './synth/dsp.mjs';
 import { addMode, hertzPulse } from './mallets/core.mjs';
-import { biquad, edges } from './drums/dsp.mjs';
+import { biquad, edges, trimTail } from './drums/dsp.mjs';
 import { membraneModes, besselJ } from './drums/membrane.mjs';
 import { jinglePair } from './tambourine/jingles.mjs';
 
@@ -28,9 +28,8 @@ const F_TOP = 16000;
 // Cupped disc: mode ratios and weights of what reaches the listener.
 const DISC = { ratios: [1, 1.52, 2.07, 2.71, 3.38, 4.18], w: [1, 0.85, 0.75, 0.6, 0.5, 0.4] };
 const LEN = { hit: 0.95, shake: 1.25, 'thumb-roll': 1.9, headless: 0.85 };
-// Jingles relative to the head, and the fixed output scale: the loudest stroke (hit, steel,
-// velocity 1) peaks near -3 dBFS.
-const G_JINGLE = 0.12, OUT_GAIN = 0.0085;
+// Jingles relative to the head, and the fixed output scale with transparent ceiling protection.
+const G_JINGLE = 0.16, OUT_GAIN = 0.024;
 
 function num(name, v, def, lo, hi) {
   if (v === undefined || v === null) return def;
@@ -87,23 +86,23 @@ export function render({ voice = 'hit', velocity = 0.8, seed = 1, jingles = 'ste
   let X = null;                       // prescribed frame displacement (shake)
 
   if (voice === 'hit') {
-    halfSine(F, at(0.004), 0.0028 * vel ** -0.15, 0.25 + 1.6 * vel ** 1.3);
+    halfSine(F, at(0.004), 0.003 * (1.3 - 0.35 * vel) * vel ** -0.15, 0.1 + 1.75 * vel ** 1.48);
   } else if (voice === 'headless') {
-    halfSine(Ff, at(0.004), 0.002 * vel ** -0.15, 0.4 + 2.2 * vel ** 1.3);
+    halfSine(Ff, at(0.004), 0.0022 * (1.3 - 0.35 * vel) * vel ** -0.15, 0.14 + 2.46 * vel ** 1.48);
   } else if (voice === 'thumb-roll') {
     // A moist thumb slides along the head near the rim and sticks and slips 30 to 45 times a second.
     let t = 0.004;
     const rate = 30 + 15 * vel;
     while (t < 1.45) {
       const env = Math.sin(Math.PI * Math.min(1, (t + 0.05) / 1.5)) ** 0.7;
-      halfSine(F, at(t), 0.0012, (0.06 + 0.2 * vel) * env * (0.7 + 0.6 * rand()));
+      halfSine(F, at(t), 0.0012, (0.02 + 0.24 * vel ** 1.4) * env * (0.7 + 0.6 * rand()));
       t += (1 / rate) * (0.8 + 0.4 * rand());
     }
   } else {
     // Shaking: the hand moves the frame back and forth along the drum axis and turns round
     // abruptly at both ends, harder the stronger the shake.
     X = new Float64Array(n);
-    const fs = 7.5 + 1.5 * vel, A = 0.006 + 0.014 * vel, k = 1 + 3 * vel, span = 0.75, ph = 0.2 * rand();
+    const fs = 7.5 + 1.5 * vel, A = 0.004 + 0.016 * vel ** 1.35, k = 1 + 3 * vel, span = 0.75, ph = 0.2 * rand();
     for (let i = 0; i < n; i++) {
       const t = i / SR;
       const e = t < span ? Math.sin((Math.PI * t) / span) ** 2 : 0;
@@ -131,6 +130,7 @@ export function render({ voice = 'hit', velocity = 0.8, seed = 1, jingles = 'ste
 
   const J = JINGLES[jingles];
   const disc = new Float64Array(n);
+  const shimmerEnv = new Float64Array(n);
   for (let p = 0; p < PAIRS; p++) {
     const forces = [new Float64Array(n), new Float64Array(n)];
     jinglePair({ accel, play: J.play * (0.85 + 0.3 * rand()), mass: J.m, eW: J.eW, eD: J.eD, mu: J.mu, rand, forces });
@@ -141,17 +141,50 @@ export function render({ voice = 'hit', velocity = 0.8, seed = 1, jingles = 'ste
         if (f > F_TOP) return;
         addMode(disc, fb, { f, tau: (J.t60 / 6.91) / r ** 0.6, amp: (J.g * DISC.w[k] * (f / f1)) / J.m });
       });
+      for (let i = 0; i < n; i++) shimmerEnv[i] += Math.abs(fb[i]);
     }
+  }
+  // Broadband metallic jingle sizzle/shimmer driven by actual disc-to-disc impacts.
+  const shimDec = Math.exp(-1 / (0.018 * SR));
+  let sEnv = 0, sPk = 0, dPk = 0;
+  for (let i = 0; i < n; i++) {
+    sEnv = Math.max(shimmerEnv[i], sEnv * shimDec);
+    shimmerEnv[i] = sEnv * (2 * rand() - 1);
+    if (sEnv > sPk) sPk = sEnv;
+    const da = Math.abs(disc[i]);
+    if (da > dPk) dPk = da;
+  }
+  const shimmer = biquad(biquad(shimmerEnv, 'hp', 6200, 0.7), 'lp', 15500, 0.7);
+  if (sPk > 0 && dPk > 0) {
+    const sg = (0.35 + 0.45 * vel) * (dPk / sPk);
+    for (let i = 0; i < n; i++) disc[i] += sg * shimmer[i];
   }
 
   const out = new Float64Array(n);
-  if (hd) for (let i = 0; i < n; i++) out[i] += hd.out[i];
-  for (let i = 0; i < n; i++) out[i] += G_JINGLE * disc[i];
+  if (hd) {
+    for (let i = 0; i < n; i++) out[i] += hd.out[i];
+    if (voice === 'hit') {
+      // Crisp skin contact slap transient scaled with velocity.
+      const nSlap = Math.min(n, at(0.024));
+      const sl = new Float64Array(nSlap);
+      const i0 = at(0.004), kDec = Math.exp(-1 / (0.0022 * SR));
+      let e = 1;
+      for (let i = i0; i < nSlap; i++) { sl[i] = (2 * rand() - 1) * e; e *= kDec; }
+      const slBp = biquad(sl, 'bp', 2200 + 1800 * vel, 0.9);
+      let hPk = 0;
+      for (let i = 0; i < nSlap; i++) hPk = Math.max(hPk, Math.abs(hd.out[i]));
+      const gSl = hPk * (0.18 + 0.32 * vel);
+      for (let i = 0; i < nSlap; i++) out[i] += gSl * slBp[i];
+    }
+  }
+  const jGain = G_JINGLE * (0.65 + 0.55 * vel);
+  for (let i = 0; i < n; i++) out[i] += jGain * disc[i];
   if (voice === 'headless') {
     for (const [f, t60] of FRAME.modes) addMode(out, Ff, { f: f * (1 + 0.02 * (2 * rand() - 1)), tau: t60 / 6.91, amp: 15 });
   }
   let y = biquad(out, 'hp', 70, 0.7);
-  y = biquad(y, 'lp', 15000, 0.6);
+  y = biquad(y, 'lp', clamp(6000 + 9500 * vel, 5500, 15500), 0.6);
   for (let i = 0; i < n; i++) y[i] *= OUT_GAIN;
-  return edges(y, 6, Math.min(0.05 * SR, n * 0.2));
+  const trimmed = trimTail(y, -60);
+  return ceilPeak([edges(trimmed, 6, Math.min(0.05 * SR, trimmed.length * 0.2))], -0.9)[0];
 }

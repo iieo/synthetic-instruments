@@ -41,6 +41,7 @@ export function ParamControl({ spec: p, value, trackId, slotId }: { spec: ParamS
           min={p.min} max={p.max} scale={p.scale} step={p.step} value={value} defaultValue={p.default} size={30}
           bipolar={p.min < 0 && p.max > 0}
           label={p.name}
+          automation={`mixer/${trackId}/fx/${slotId}/${p.id}`}
           format={(v) => formatParam(p, v)}
           onChange={(v) => setParam(trackId, slotId, p.id, v)}
         />

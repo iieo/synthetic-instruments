@@ -8,6 +8,7 @@ import type { Id } from '../model/types';
 import { useStudio } from '../store';
 import { useSession } from '../store/session';
 import { GENRE_PROFILES } from './genres';
+import { keyToPc } from './theory';
 import type { ApplyOptions, ApplyResult, BeatPlan, MixSuggestion, PlanChannel, SectionId } from './types';
 
 type Group = NonNullable<PlanChannel['mixGroup']>;
@@ -53,6 +54,7 @@ export function applyBeatPlan(plan: BeatPlan, opts: ApplyOptions = {}): ApplyRes
       s().setSwing(plan.swing);
       s().setTimeSig(plan.timeSig.num, plan.timeSig.den);
     }
+    try { s().setProjectKey({ root: keyToPc(plan.key), scale: plan.scale }); } catch { /* unknown key name: keep the old key */ }
 
     // Channels
     const channelIds: Record<string, Id> = {};

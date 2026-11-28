@@ -17,9 +17,12 @@ const BASE = {
   p0: 600, p1: 4200, pSlope: 0.015, fRef: 185,
   kick: 1.3, over: 0.3, attack: 0.02,
   noise: 0.03, noiseLo: 200, noiseHi: 2400,
-  vib: 0, vibRate: 4.8,
+  vib: 0.4, vibRate: 4.6,
+  wanderP: 0.055, wanderL: 0.0055, boreDrift: 0.0014, breathMod: 0.055,
   // Wood walls damp the upper partials more than brass does.
   rad: [['lp', 1800, 0.6], ['peak', 350, 0.8, 3]],
+  dynLp: [380, 2300], dynLpTrack: 1.9,
+  roomWet: 0.28, roomDamp: 1500,
   outLp: 6000,
   gain: 1, tilt: 0.25,
 };
@@ -27,14 +30,14 @@ const BASE = {
 const PRESETS = {
   soft: BASE,
   // A call across the valley: stronger breath, the bell lets more of the upper partials out.
-  call: { ...BASE, p0: 900, p1: 5200, pSlope: 0.004, nlLen: 0.9, rad: [['lp', 2800, 0.6], ['peak', 900, 1, 3]], outLp: 8000 },
+  call: { ...BASE, p0: 900, p1: 5200, pSlope: 0.004, nlLen: 0.9, rad: [['lp', 2800, 0.6], ['peak', 900, 1, 3]], dynLp: [650, 3400], outLp: 8000 },
 };
 
 export const meta = { name: 'Alphorn', range: [40, 80], presets: Object.keys(PRESETS), key: Object.keys(KEYS) };
 
 // Output scale outside the feedback loop (does not change tuning), per preset, so the loudest note
 // of each preset peaks near -3 dBFS.
-const OUT_GAIN = { soft: 0.86, call: 0.61 };
+const OUT_GAIN = { soft: 0.56, call: 0.42 };
 const lookup = tableLookup(TABLE, VS);
 // Model switches for calibration: `correct` applies the tuning table, `cents` forces a fixed
 // correction, `over` overrides preset fields.

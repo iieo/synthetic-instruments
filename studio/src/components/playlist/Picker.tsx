@@ -1,17 +1,21 @@
 'use client';
 
 import { useState } from 'react';
-import { Copy, FileAudio, Paintbrush, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Check, Copy, FileAudio, Grid3x3, Paintbrush, Palette, Pencil, Piano, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
-  ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger,
+  ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent,
+  ContextMenuSubTrigger, ContextMenuTrigger,
 } from '@/components/ui/context-menu';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useStudio } from '@/lib/store';
 import { useCurrentPatternId, useSession } from '@/lib/store/session';
+import { PALETTE } from '@/lib/model/defaults';
 import { cn } from '@/lib/utils';
+import { confirmAction } from '../shell/ConfirmDialog';
+import { openPattern, patternUses } from './edit';
 import { AUDIO_DRAG_TYPE, PATTERN_DRAG_TYPE, usePlaylistView } from './view';
 
 const row = 'mx-1 flex h-7 cursor-pointer items-center gap-2 rounded-md px-1.5 text-xs';
@@ -33,9 +37,18 @@ export default function Picker() {
     const copy = useStudio.getState().clonePattern(id);
     if (copy) choosePattern(copy);
   };
-  const removePattern = (id: string) => {
+  const removePattern = async (id: string) => {
     const st = useStudio.getState();
     if (st.project.patterns.length <= 1) return;
+    const uses = patternUses(id);
+    const name = st.project.patterns.find((p) => p.id === id)?.name ?? '';
+    if (uses && !(await confirmAction({
+      title: `Pattern „${name}“ löschen?`,
+      description: `${uses} ${uses === 1 ? 'Clip spielt' : 'Clips spielen'} es in der Playlist und ${uses === 1 ? 'wird' : 'werden'} mit gelöscht.`,
+      confirmLabel: 'Löschen',
+      destructive: true,
+    }))) return;
+    if (!useStudio.getState().project.patterns.some((p) => p.id === id)) return;
     const next = st.project.patterns.find((p) => p.id !== id)!.id;
     st.removePattern(id);
     if (id === currentId) choosePattern(next);
@@ -100,6 +113,22 @@ export default function Picker() {
                 <ContextMenuContent className="min-w-44">
                   <ContextMenuItem className="h-7 text-xs" onSelect={() => setEditing(p.id)}><Pencil /> Umbenennen</ContextMenuItem>
                   <ContextMenuItem className="h-7 text-xs" onSelect={() => clonePattern(p.id)}><Copy /> Klonen</ContextMenuItem>
+                  <ContextMenuSub>
+                    <ContextMenuSubTrigger className="h-7 text-xs"><Palette /> Farbe</ContextMenuSubTrigger>
+                    <ContextMenuSubContent className="grid grid-cols-5 gap-1 p-1.5">
+                      {PALETTE.map((c) => (
+                        <ContextMenuItem
+                          key={c} aria-label={`Farbe ${c}`} className="grid size-6 place-items-center p-0" style={{ background: c }}
+                          onSelect={() => useStudio.getState().updatePattern(p.id, { color: c })}
+                        >
+                          {c === p.color && <Check className="size-3.5 text-black" />}
+                        </ContextMenuItem>
+                      ))}
+                    </ContextMenuSubContent>
+                  </ContextMenuSub>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem className="h-7 text-xs" onSelect={() => openPattern(p.id, 'pianoRoll')}><Piano /> In Piano Roll öffnen</ContextMenuItem>
+                  <ContextMenuItem className="h-7 text-xs" onSelect={() => openPattern(p.id, 'channelRack')}><Grid3x3 /> Im Channel Rack öffnen</ContextMenuItem>
                   <ContextMenuSeparator />
                   <ContextMenuItem
                     variant="destructive"

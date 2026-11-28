@@ -26,10 +26,11 @@ export function sawPluck({ fs, f0, pm, r, v, n }) {
     L[i] += y; R[i] += y;
   }
   const f = [[new SVF(fs), new SVF(fs)], [new SVF(fs), new SVF(fs)]];
-  const env = (2500 + 9500 * v * v), base = 150 + 1.3 * f0;
+  const env = (1200 + 11000 * v * v), base = (90 + 300 * v * v) + (0.7 + 1.0 * v) * f0;
+  const tau = 0.04 + 0.05 * v;
   for (let i = 0; i < n; i++) {
     if (i % 8 === 0) {
-      const fc = Math.min(base + env * Math.exp(-i / fs / 0.05), 18000);
+      const fc = Math.min(base + env * Math.exp(-i / fs / tau), 18000);
       for (const [a, b] of f) { a.set(fc, 1.4); b.set(fc, 0.54); }
     }
     L[i] = f[0][1].tick(f[0][0].tick(L[i]));

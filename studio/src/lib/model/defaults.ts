@@ -67,6 +67,7 @@ export function createEmptyProject(): Project {
     },
     automations: [],
     audioAssets: {},
+    key: null,
   };
 }
 

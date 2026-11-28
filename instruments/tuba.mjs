@@ -98,10 +98,14 @@ export function render({ midi, velocity = 0.8, duration = 1, seed = 1, preset = 
   const vibDelay = Math.min(0.6, duration * 0.4);
 
   const hp1 = new OnePoleHP(14, RS), hp2 = new OnePoleHP(14, RS), outLp = new OnePoleLP(9000, RS);
+  const bloomLp = new OnePoleLP(600, RS);
+  const warmPk = Biquad.peak(preset === 'euphonium' ? 320 : 190, 0.85, 1.5, RS);
+  const breathRate = 1.5 + 0.6 * rand(), breathPhase = 2 * Math.PI * rand();
   const out = new Float64Array(total);
 
-  let pm = 0, damp = 1;
+  let pm = 0, damp = 1, envBloom = 0;
   const attackTc = 0.01 + 0.03 * (1 - tg);
+  const bloomAlpha = 1 - Math.exp(-1 / (Math.max(0.06, attackTc * 2.2) * RS));
   y = (0.5 + (TONGUE_KICK - 0.5) * tg) * pressure(v0) / P.stiff;
   // The simple complementary bell filter radiates the deepest notes about 13 dB weaker than the
   // top of the range, while players push far more air into low notes. A per-note gain outside the
@@ -114,9 +118,12 @@ export function render({ midi, velocity = 0.8, duration = 1, seed = 1, preset = 
     const sounding = i < noteEnd;
     const target = sounding ? pTarget * (1 + tg * TONGUE_OVER * Math.exp(-t / 0.03)) : 0;
     const vib = vibDepth ? vibDepth * smooth((t - vibDelay) / 0.5) * Math.sin(2 * Math.PI * vibRate * t) : 0;
+    const breath = 0.024 * Math.sin(2 * Math.PI * breathRate * t + breathPhase) * smooth(t / 0.25);
+    const wp = wanderP.tick();
     const corr = tune.correct ? tuningCents(preset, midi, vNow) : 0;
     const scale = 2 ** (-corr / 1200);
-    pm += (target * (1 + 0.01 * wanderP.tick() + 0.03 * vib) - pm) * (1 - Math.exp(-1 / ((sounding ? attackTc : release) * RS)));
+    pm += (target * (1 + 0.014 * wp + 0.03 * vib + breath) - pm) * (1 - Math.exp(-1 / ((sounding ? attackTc : release) * RS)));
+    envBloom += ((sounding ? 1 : 0.45) - envBloom) * bloomAlpha;
     // After the release the closed, relaxed lips absorb part of each returning wave.
     if (!sounding) damp += (0.6 - damp) * (1 - Math.exp(-1 / (0.05 * RS)));
 
@@ -133,7 +140,7 @@ export function render({ midi, velocity = 0.8, duration = 1, seed = 1, preset = 
     const p = 2 * pminus + ZC * u;
     const pplus = pminus + ZC * u;
 
-    const wl = wl0 * scale * (1 + 0.0012 * wanderL.tick() + 0.05 * vib);
+    const wl = wl0 * scale * (1 + 0.0014 * wanderL.tick() + 0.05 * vib);
     yv += ((pm - p) / mu - (wl / P.qLip) * yv - wl * wl * y) / RS;
     y += yv / RS;
 
@@ -141,9 +148,26 @@ export function render({ midi, velocity = 0.8, duration = 1, seed = 1, preset = 
     for (let j = 0; j < SLICES; j++) s = slices[j].tick(s);
     const lp = bellLp.tick(s);
     ret.write(P.gR * pedalHp.tick(lp));
-    out[i] = outLp.tick(hp2.tick(hp1.tick(s - lp + P.lowRad * lp))) * kOut;
+    let o = warmPk.tick(hp2.tick(hp1.tick(s - lp + P.lowRad * lp)));
+    if ((i & 31) === 0) {
+      const loFc = preset === 'euphonium' ? 420 : 280;
+      const hiFc = preset === 'euphonium' ? 3400 : 2500;
+      const fc = Math.max(220, (loFc + (hiFc + 2.0 * f - loFc) * vNow ** 1.65) * (0.64 + 0.36 * envBloom) * (1 + 0.12 * wp + 0.1 * breath));
+      bloomLp.set(fc);
+    }
+    o = bloomLp.tick(o) * (1 + 0.9 * breath + 0.025 * wp);
+    out[i] = outLp.tick(o) * kOut;
   }
   const y48 = decimate(out, OS);
+  const erD1 = Math.round(0.015 * SR), erD2 = Math.round(0.026 * SR), erD3 = Math.round(0.041 * SR);
+  const erLp = new OnePoleLP(1200, SR);
+  const dryCopy = Float64Array.from(y48);
+  for (let i = 0; i < y48.length; i++) {
+    const r1 = i >= erD1 ? dryCopy[i - erD1] : 0;
+    const r2 = i >= erD2 ? dryCopy[i - erD2] : 0;
+    const r3 = i >= erD3 ? dryCopy[i - erD3] : 0;
+    y48[i] = dryCopy[i] + 0.2 * erLp.tick(0.55 * r1 - 0.42 * r2 + 0.32 * r3);
+  }
   const fin = Math.min(y48.length, 24), fout = Math.min(y48.length, Math.round(0.006 * SR));
   for (let i = 0; i < fin; i++) y48[i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / fin);
   for (let i = 0; i < fout; i++) y48[y48.length - 1 - i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / fout);

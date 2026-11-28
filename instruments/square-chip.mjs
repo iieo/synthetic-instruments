@@ -65,9 +65,9 @@ export function render({
     pad: PAD, tail: Math.round(0.12 * SR),
   });
 
-  // Analog output: coupling capacitor (high-pass 12 Hz) and an RC low-pass at 14 kHz.
-  const hp = new OnePole(12), lp = new OnePole(14000);
-  const g = GAIN[preset] * (P.post ? VOL[V] : 1);
+  // Analog output: coupling capacitor (high-pass 12 Hz) and an RC low-pass.
+  const hp = new OnePole(12), lp = new OnePole(2400 + 11800 * vel * vel);
+  const g = GAIN[preset] * 0.82 * (P.post ? VOL[V] : 1);
   for (let i = 0; i < y.length; i++) y[i] = lp.lp(hp.hp(y[i])) * g;
   fadeIn([y], PAD / SR);
   fadeOut([y], 0.003);

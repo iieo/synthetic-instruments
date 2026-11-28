@@ -1,6 +1,6 @@
 'use client';
 
-import { FilePlusIcon, FolderOpenIcon, PlayIcon, SparklesIcon, WandSparklesIcon } from 'lucide-react';
+import { Dices, FilePlusIcon, FolderOpenIcon, MicIcon, PlayIcon, SparklesIcon, WandSparklesIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -13,9 +13,11 @@ import { applyBeatPlan, generateBeat, GENRES, randomSeed, SCALES, type GenreId, 
 import { useManifest } from '@/lib/engine/useManifest';
 import { useStudio } from '@/lib/store';
 import { useSession } from '@/lib/store/session';
-import { openNewBeat, openProject } from '../shell/commands';
+import { quickVocals } from '../recording/vocalCommand';
+import { newProject, openNewBeat, openProject } from '../shell/commands';
 import { useWindows } from '../shell/windows';
-import Composer, { MOD } from './Composer';
+import Composer from './Composer';
+import { kbd } from '../shell/shortcuts';
 import { isProjectEmpty } from './context';
 import { focusComposer, openAiSettings, usePanelState } from './panelState';
 
@@ -27,6 +29,8 @@ const keyLabel = (key: string, scale: string) => {
 
 const prompt = (g: GenreInfo) =>
   `Bau mir einen ${g.name}-Beat mit ${Math.round((g.bpmRange[0] + g.bpmRange[1]) / 2)} BPM in ${keyLabel(g.defaultKey, g.defaultScale)}: ${g.description}`;
+
+const SURPRISE = 'Überrasch mich: Plane mit plan_song (seed "random", apply true) einen eigenen Song und setz ihn um. Nimm die ungewöhnlichere passende Option.';
 
 /** Centered start card over the workspace while the project is empty. */
 export default function StartScreen() {
@@ -135,13 +139,15 @@ function Card({ projectId }: { projectId: string }) {
         {error && <p className="text-xs text-destructive">{error}</p>}
 
         <div className="flex flex-wrap items-center gap-1.5 border-t pt-3">
+          {!noKey && <Button size="sm" variant="outline" onClick={() => ask(SURPRISE)}><Dices />Überrasch mich</Button>}
           <Button size="sm" variant="outline" onClick={() => void openProject()}><FolderOpenIcon />Projekt öffnen</Button>
-          <Button size="sm" variant="outline" onClick={() => useStudio.getState().newProject(true)}><PlayIcon />Demo laden</Button>
+          <Button size="sm" variant="outline" onClick={() => void newProject(true)}><PlayIcon />Demo laden</Button>
           <Button size="sm" variant="outline" onClick={() => { dismiss(); openNewBeat(); }}><WandSparklesIcon />Neuer Beat …</Button>
+          <Button size="sm" variant="outline" onClick={() => { dismiss(); quickVocals(); }}><MicIcon />Gesang aufnehmen</Button>
           <Button size="sm" variant="ghost" onClick={dismiss}><FilePlusIcon />Leer starten</Button>
           <span className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
             <span className="flex items-center gap-1"><Kbd>Leertaste</Kbd>spielt ab</span>
-            <span className="flex items-center gap-1"><Kbd>{MOD}K</Kbd>Befehle</span>
+            <span className="flex items-center gap-1"><Kbd>{kbd('ai:command')}</Kbd>Befehle</span>
           </span>
         </div>
       </div>

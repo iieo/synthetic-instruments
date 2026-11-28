@@ -9,7 +9,7 @@ export const meta = { name: 'French Horn', range: [35, 77], presets: Object.keys
 
 // Output scale outside the feedback loop (does not change tuning), per preset, so the loudest note
 // of each preset peaks near -3 dBFS.
-const OUT_GAIN = { open: 0.46, stopped: 0.215, cuivre: 0.4 };
+const OUT_GAIN = { open: 0.34, stopped: 0.215, cuivre: 0.4 };
 const lookup = tableLookup(TABLE, VS);
 // Model switches for calibration: `correct` applies the tuning table, `cents` forces a fixed
 // correction, `over` overrides preset fields.

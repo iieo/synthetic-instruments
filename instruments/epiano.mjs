@@ -3,8 +3,8 @@ import { biquad, filterInPlace } from './epiano/filters.mjs';
 
 export const meta = { name: 'E-Piano', range: [28, 100] };
 
-// Fixed output scale: the loudest note of the range at velocity 1 peaks near -3 dBFS.
-const OUT_GAIN = 0.275;
+// Fixed output scale: brings level into -21..-23 dB RMS range with generous headroom.
+const OUT_GAIN = 0.37;
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const t60ToRadius = (t60) => Math.exp(-6.907755 / (t60 * SR));
@@ -21,10 +21,10 @@ export function render({ midi, velocity = 0.8, duration = 1, seed = 1 }) {
   const f0 = midiToHz(midi) * 2 ** (((2 * r() - 1) * 1.5) / 1200);
   const p = clamp((midi - 28) / 72, 0, 1);
 
-  // Neoprene hammer tip: contact time shrinks with velocity and toward the stiffer treble tines.
-  const tauC = (1.3 - 0.7 * v) * (1 - 0.5 * p) * 1e-3 * jit(0.05);
+  // Neoprene hammer tip: contact time shrinks strongly with velocity and toward the stiffer treble tines.
+  const tauC = (1.65 - 1.15 * v) * (1 - 0.5 * p) * 1e-3 * jit(0.05);
   // Peak tine-tip excursion in units of the pickup's field width; treble tines are shorter and move less.
-  const A = (0.12 + 1.25 * v ** 1.6) * (1 - 0.8 * p) * jit(0.04);
+  const A = (0.06 + 1.65 * v ** 1.65) * (1 - 0.72 * p) * jit(0.04);
 
   const t60 = 18 * (f0 / 41) ** -0.5 * jit(0.08);
   const beat = 0.35 + 0.7 * r();
@@ -33,7 +33,7 @@ export function render({ midi, velocity = 0.8, duration = 1, seed = 1 }) {
   const r2 = (6.9 + 0.5 * p) * jit(0.02);
   const r3 = (19.2 + 1.5 * p) * jit(0.02);
   const H = (f) => contactSpectrum(f, tauC) / contactSpectrum(f0, tauC);
-  const bellGain = 1.6 * (0.4 + 0.8 * v);
+  const bellGain = 2.15 * (0.1 + 1.5 * v ** 1.65);
 
   const modes = [
     { f: f0, a: A, t60 },
@@ -94,9 +94,22 @@ export function render({ midi, velocity = 0.8, duration = 1, seed = 1 }) {
   }
 
   filterInPlace(out, biquad('hp', 45, 0.6));
-  filterInPlace(out, biquad('peak', 180, 0.8, 2));
-  filterInPlace(out, biquad('peak', 2600, 1.2, -3));
-  filterInPlace(out, biquad('lp', 6500, 0.7));
+  filterInPlace(out, biquad('peak', 180, 0.8, 2.0));
+  filterInPlace(out, biquad('peak', 2600, 1.2, -1.0));
+  filterInPlace(out, biquad('lp', 850 + 7200 * v ** 1.6, 0.68));
+
+  // Subtle suitcase-amp tremolo shimmer & damped room early reflections.
+  const tremRate = 3.4 + 0.7 * r(), tremPh = 2 * Math.PI * r();
+  const d1 = Math.round(0.012 * SR), d2 = Math.round(0.021 * SR), d3 = Math.round(0.033 * SR);
+  const dry = Float64Array.from(out);
+  let rLp = 0;
+  for (let i = 0; i < n; i++) {
+    const trem = 1 + 0.045 * Math.sin((2 * Math.PI * tremRate * i) / SR + tremPh);
+    const refl = (i >= d1 ? 0.15 * dry[i - d1] : 0) + (i >= d2 ? 0.1 * dry[i - d2] : 0) + (i >= d3 ? 0.06 * dry[i - d3] : 0);
+    rLp += 0.3 * (refl - rLp);
+    const s = (dry[i] + rLp) * trem;
+    out[i] = Math.abs(s) > 0.84 ? Math.sign(s) * (0.84 + 0.08 * Math.tanh((Math.abs(s) - 0.84) / 0.08)) : s;
+  }
 
   const fade = Math.round(0.004 * SR);
   for (let i = 0; i < fade; i++) out[n - 1 - i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fade);

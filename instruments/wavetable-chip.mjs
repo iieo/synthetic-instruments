@@ -88,10 +88,10 @@ export function render({
   const y = st.finish();
 
   // Output stage: coupling capacitor (38 Hz, already charged to the channel's mean level),
-  // the thin small-speaker high-pass (70 Hz) and the amplifier's low-pass (12 kHz).
-  const cap = new OnePole(38), thin = new OnePole(70), lp = new OnePole(12000);
+  // the thin small-speaker high-pass (70 Hz) and the amplifier's low-pass.
+  const cap = new OnePole(38), thin = new OnePole(70), lp = new OnePole(1400 + 10600 * vel * vel);
   cap.x1 = dc;
-  const g = P.gain * master;
+  const g = P.gain * 0.38 * master * (0.72 + 0.38 * vel);
   for (let i = 0; i < n; i++) {
     let w = 1;
     if (i < PAD) w = 0;

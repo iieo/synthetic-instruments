@@ -10,6 +10,7 @@ import { importAudioFile } from '@/lib/audio/recording';
 import { MASTER_ID } from '@/lib/model/types';
 import { useStudio } from '@/lib/store';
 import { AiMenuButton, isAiShortcut, useLastPointer } from '../pianoroll/AiMenu';
+import { isTextInput, matches } from '../shell/shortcuts';
 import RecordingBar from '../recording/RecordingBar';
 import { mixerAiItems, trackLabel } from './ai';
 import FxPanel from './FxPanel';
@@ -44,10 +45,28 @@ export default function Mixer() {
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const t = e.target;
-    if (!isAiShortcut(e) || (t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)))) return;
-    e.preventDefault();
-    e.stopPropagation();
-    mixerAiItems(selected)[0].run(pointer.last.current);
+    if (e.defaultPrevented || isTextInput(t) || (t instanceof HTMLElement && (t.tagName === 'SELECT' || t.getAttribute('role') === 'combobox'))) return;
+    if (isAiShortcut(e)) {
+      e.preventDefault();
+      e.stopPropagation();
+      mixerAiItems(selected)[0].run(pointer.last.current);
+      return;
+    }
+    // Keys from portaled menus bubble through React but are not inside the mixer's DOM.
+    if (!(t instanceof Node) || !e.currentTarget.contains(t)) return;
+    const a = useStudio.getState();
+    if (matches(e, 'mx:select') && t === e.currentTarget) {
+      e.preventDefault();
+      const i = tracks.indexOf(selected);
+      const next = tracks[Math.max(0, Math.min(tracks.length - 1, i + (e.key === 'ArrowLeft' ? -1 : 1)))];
+      if (next) useMixerUi.getState().select(next.id);
+    } else if (matches(e, 'mx:mute')) {
+      e.preventDefault();
+      a.updateMixerTrack(selected.id, { mute: !selected.mute });
+    } else if (matches(e, 'mx:solo') && selected.id !== MASTER_ID) {
+      e.preventDefault();
+      a.updateMixerTrack(selected.id, { solo: !selected.solo });
+    }
   };
 
   const outputs = tracks.map((t, i) => ({ id: t.id, label: t.id === MASTER_ID ? 'Master' : `${i} ${t.name}` }));
@@ -65,7 +84,7 @@ export default function Mixer() {
 
   return (
     <div
-      className="@container flex h-full flex-col bg-background outline-none" tabIndex={0} onKeyDown={onKeyDown}
+      data-editor="mixer" className="@container flex h-full flex-col bg-background outline-none" tabIndex={0} onKeyDown={onKeyDown}
       onPointerMove={pointer.onPointerMove} onPointerLeave={pointer.onPointerLeave}
     >
       <div className={`${TOOLBAR_ROW} h-9 border-b px-2`} onWheel={onToolbarWheel}>

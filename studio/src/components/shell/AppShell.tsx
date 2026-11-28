@@ -3,7 +3,10 @@
 import { useEffect } from 'react';
 import { getEngine } from '@/lib/audio/engine';
 import { exportWav } from '@/lib/audio/export';
+import * as recording from '@/lib/audio/recording';
+import * as vocals from '@/lib/audio/vocals';
 import { useAiUi } from '@/lib/ai/ui';
+import { isTauri } from '@/lib/platform';
 import { useStudio } from '@/lib/store';
 import { getAiContext } from '../ai/context';
 import InlinePrompt from '../ai/InlinePrompt';
@@ -14,17 +17,30 @@ import TransportBar from '../transport/TransportBar';
 import AiSidebar from './AiSidebar';
 import BeatDialog from './BeatDialog';
 import CommandPalette from './CommandPalette';
-import { toggleMixerDock } from './commands';
+import { buildCommands } from './commands';
+import ConfirmDialog from './ConfirmDialog';
 import { PANELS } from './panels';
 import Rail from './Rail';
 import { installRangeFill } from './rangeFill';
-import { useWindows, type MainTab } from './windows';
+import LicensesDialog from './LicensesDialog';
+import ShortcutsDialog from './ShortcutsDialog';
+import { findShortcut, focusedEditor, isTextInput, matches, zoomEditor } from './shortcuts';
+import { useWindows } from './windows';
 import Workspace from './Workspace';
 
-const MAIN_KEYS: Record<string, MainTab> = { F5: 'playlist', F6: 'channelRack', F7: 'pianoRoll' };
+const isTyping = (t: EventTarget | null) => isTextInput(t) || (t instanceof HTMLElement && t.tagName === 'SELECT');
 
-const isTyping = (t: EventTarget | null) =>
-  t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
+const TEXT_FIELDS = 'textarea, [contenteditable="true"], input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit])';
+
+/** An open dialog or popover with a text field keeps Space for itself. */
+const textDialogOpen = () =>
+  [...document.querySelectorAll('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')].some((d) => d.querySelector(TEXT_FIELDS));
+
+/** Single letters stay with open menus and lists (type-ahead) and dialogs. */
+const inMenu = (t: EventTarget | null) =>
+  t instanceof HTMLElement && !!t.closest('[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]');
+
+const ZOOM: Record<string, 1 | -1 | 0> = { 'view:zoomIn': 1, 'view:zoomOut': -1, 'view:zoomReset': 0 };
 
 export default function AppShell() {
   useEffect(() => installRangeFill(), []);
@@ -33,21 +49,30 @@ export default function AppShell() {
     const engine = getEngine();
     if (process.env.NODE_ENV !== 'production') {
       // Console access for debugging: __studio.store.getState().addChannel(...)
-      (window as unknown as { __studio: unknown }).__studio = { store: useStudio, engine, windows: useWindows, exportWav, aiUi: useAiUi };
+      (window as unknown as { __studio: unknown }).__studio = { store: useStudio, engine, windows: useWindows, exportWav, aiUi: useAiUi, recording, vocals };
     }
     const { ensure } = useWindows.getState();
     for (const p of PANELS) ensure(p.id, p.defaultRect);
 
     const mouse = { x: -1, y: -1 };
     const onMove = (e: PointerEvent) => { mouse.x = e.clientX; mouse.y = e.clientY; };
+    const commands = new Map(buildCommands().map((c) => [c.id, c]));
+
+    // Capture phase: Space plays and stops everywhere except in text fields, before a focused button,
+    // toggle, tab, slider or menu item can take it (buttons click on keyup, so that is caught too).
+    const onSpace = (e: KeyboardEvent) => {
+      if (e.key !== ' ' || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (isTyping(e.target) || textDialogOpen()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.type === 'keydown' && !e.repeat) getEngine().transport.togglePlay();
+    };
 
     // Bubble phase: editors handle their own shortcuts (e.g. Cmd+I at the selection) and call preventDefault.
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
-      const mod = e.metaKey || e.ctrlKey;
-      const k = e.key.toLowerCase();
       const ai = useAiUi.getState();
-      if (mod && !e.shiftKey && !e.altKey && k === 'k') {
+      if (matches(e, 'ai:command')) {
         e.preventDefault();
         ai.closeInline();
         ai.setCommandOpen(!ai.commandOpen);
@@ -57,13 +82,16 @@ export default function AppShell() {
         if (ai.commandOpen) { ai.setCommandOpen(false); return; }
         if (ai.inline) { ai.closeInline(); return; }
       }
-      if (isTyping(e.target)) return;
-      if (mod && !e.shiftKey && !e.altKey && k === 'l') {
+      const sc = findShortcut(e, 'global');
+      if (!sc || sc.id === 'play') return;
+      if (isTyping(e.target) && !sc.whileTyping) return;
+      if (!e.metaKey && !e.ctrlKey && !/^F\d+$/.test(e.key) && inMenu(e.target)) return;
+      if (sc.id in ZOOM) {
         e.preventDefault();
-        focusComposer();
+        zoomEditor(focusedEditor() ?? useWindows.getState().active, ZOOM[sc.id]);
         return;
       }
-      if (mod && !e.shiftKey && !e.altKey && k === 'i') {
+      if (sc.id === 'ai:inline') {
         e.preventDefault();
         const ctx = getAiContext();
         const inside = mouse.x >= 0 && mouse.x < window.innerWidth && mouse.y >= 0 && mouse.y < window.innerHeight;
@@ -75,45 +103,42 @@ export default function AppShell() {
         });
         return;
       }
-      if (e.key === 'F8') {
+      if (sc.id === 'ai:focus') {
         e.preventDefault();
-        ai.toggleSidebar();
+        focusComposer();
         return;
       }
-      if (e.code === 'Space' && !mod) {
-        e.preventDefault();
-        getEngine().transport.togglePlay();
-        return;
-      }
-      if (mod && k === 'z') {
-        e.preventDefault();
-        if (e.shiftKey) useStudio.getState().redo();
-        else useStudio.getState().undo();
-        return;
-      }
-      if (mod && k === 'y') {
-        e.preventDefault();
-        useStudio.getState().redo();
-        return;
-      }
-      if (mod || e.altKey) return;
-      const tab = MAIN_KEYS[e.key];
-      if (tab) {
-        e.preventDefault();
-        useWindows.getState().showMain(tab);
-        return;
-      }
-      if (e.key === 'F9') {
-        e.preventDefault();
-        toggleMixerDock();
-      }
+      const cmd = commands.get(sc.id);
+      if (!cmd) return;
+      e.preventDefault();
+      cmd.run();
     };
+    window.addEventListener('keydown', onSpace, true);
+    window.addEventListener('keyup', onSpace, true);
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointermove', onMove);
     return () => {
+      window.removeEventListener('keydown', onSpace, true);
+      window.removeEventListener('keyup', onSpace, true);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointermove', onMove);
     };
+  }, []);
+
+  // Window title follows the project name.
+  useEffect(() => {
+    let last = '';
+    const apply = (name: string) => {
+      const title = `${name || 'Unbenannt'} · Synth Studio`;
+      if (title === last) return;
+      last = title;
+      document.title = title;
+      if (isTauri()) {
+        void import('@tauri-apps/api/window').then(({ getCurrentWindow }) => getCurrentWindow().setTitle(title)).catch(() => {});
+      }
+    };
+    apply(useStudio.getState().project.name);
+    return useStudio.subscribe((s) => apply(s.project.name));
   }, []);
 
   return (
@@ -131,6 +156,9 @@ export default function AppShell() {
       <BeatDialog />
       <CommandPalette />
       <InlinePrompt />
+      <ShortcutsDialog />
+      <LicensesDialog />
+      <ConfirmDialog />
     </div>
   );
 }

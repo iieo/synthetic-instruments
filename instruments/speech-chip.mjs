@@ -131,7 +131,7 @@ export function render({
   // Output stage: RC low-pass after the DAC, coupling capacitor, speaker amplifier.
   const g = GAIN[preset];
   for (const x of [L, R]) {
-    const lp = new OnePole(6000), hp = new OnePole(40);
+    const lp = new OnePole(1800 + 4800 * vel * vel), hp = new OnePole(40);
     for (let n = 0; n < len; n++) x[n] = hp.hp(lp.lp(x[n])) * g;
   }
   fadeOut([L, R], 0.004);

@@ -4,10 +4,10 @@ import { besselJ } from '../drums/membrane.mjs';
 // Bessel zeros j_mn by bisection on J_m, bracketed by sign changes on a fine grid.
 const ZEROS = (() => {
   const z = [];
-  for (let m = 0; m <= 12; m++) {
+  for (let m = 0; m <= 20; m++) {
     const row = [];
     let x = m + 0.5, prev = besselJ(m, x);
-    while (row.length < 3 && x < 20) {
+    while (row.length < 4 && x < 36) {
       const x2 = x + 0.05, v = besselJ(m, x2);
       if (prev !== 0 && Math.sign(v) !== Math.sign(prev)) {
         let lo = x, hi = x2;
@@ -42,7 +42,7 @@ export function headModes(midi, a) {
   for (let m = 0; m < ZEROS.length; m++) {
     for (let n = 1; n <= ZEROS[m].length; n++) {
       const j = ZEROS[m][n - 1];
-      if (j / j11 > 4.6) continue;
+      if (j / j11 > 9.0) continue;
       let r2 = (j * j / loadFactor(j)) / w11sq;
       if (m === 0) r2 += AIR_K01 * (ZEROS[0][0] / j) ** 2;
       const f = f11 * Math.sqrt(r2);

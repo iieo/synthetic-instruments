@@ -6,9 +6,9 @@ import { bodyGain, bridgeLossMod, bridgePull, knock } from './piano/soundboard.m
 
 export const meta = { name: 'Piano', range: [21, 108] };
 
-const OUT_GAIN = 2.2e-3;
-const KNOCK_GAIN = 2.5e-7;
-const AFTER_RATIO = 0.28; // aftersound loss / prompt loss (antisymmetric vs symmetric unison motion)
+const OUT_GAIN = 9.0e-3;
+const KNOCK_GAIN = 3.2e-7;
+const AFTER_RATIO = 0.22; // aftersound loss / prompt loss (antisymmetric vs symmetric unison motion)
 
 function gauss(r) {
   return Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
@@ -49,13 +49,17 @@ export function render({ midi = 60, velocity = 0.8, duration = 1, seed = 1 } = {
   // Unison string detuning (cents) and small differences in stiffness and hammer contact.
   const detune = [];
   if (Ns === 1) detune.push(0);
-  else if (Ns === 2) { const d = 0.25 + 0.8 * r(); detune.push(-d / 2, d / 2); }
-  else { detune.push(-(0.2 + 0.7 * r()), 0.25 * gauss(r), 0.2 + 0.7 * r()); }
-  const Bk = detune.map(() => P.B * (1 + 0.015 * gauss(r)));
-  const share = detune.map(() => { const m = 1 + 0.05 * gauss(r), ph = 0.04 * gauss(r); return [m * Math.cos(ph), m * Math.sin(ph)]; });
+  else if (Ns === 2) { const d = 0.6 + 1.1 * r(); detune.push(-d / 2, d / 2); }
+  else {
+    // Mid-register trichords beat audibly (~1.2–2.4c spread); treble unisons are tighter (~0.5–1.0c).
+    const spread = midi < 74 ? 1.0 + 1.1 * r() : 0.45 + 0.45 * r();
+    detune.push(-spread, 0.35 * gauss(r), spread * (0.85 + 0.3 * r()));
+  }
+  const Bk = detune.map(() => P.B * (1 + 0.02 * gauss(r)));
+  const share = detune.map(() => { const m = 1 + 0.12 * gauss(r), ph = 0.08 * gauss(r); return [m * Math.cos(ph), m * Math.sin(ph)]; });
   const shareSum = share.reduce((a, b) => [a[0] + b[0], a[1] + b[1]], [0, 0]);
-  const polAmp = detune.map(() => 0.03 + 0.06 * r());
-  const polShift = detune.map(() => (r() < 0.5 ? -1 : 1) * 2 * Math.PI * (0.05 + 0.3 * r()));
+  const polAmp = detune.map(() => 0.07 + 0.09 * r());
+  const polShift = detune.map(() => (r() < 0.5 ? -1 : 1) * 2 * Math.PI * (0.25 + 0.85 * r()));
   const polPhase = detune.map(() => 2 * Math.PI * r());
 
   const comps = [];
@@ -138,7 +142,8 @@ export function render({ midi = 60, velocity = 0.8, duration = 1, seed = 1 } = {
     }
   }
 
-  const kn = knock(hit.force, Math.min(len, Math.round(1.5 * SR)), KNOCK_GAIN * OUT_GAIN * 1e3);
+  const knockReg = midi < 72 ? 1 : Math.max(0.3, 1 - (midi - 72) / 24);
+  const kn = knock(hit.force, Math.min(len, Math.round(1.5 * SR)), KNOCK_GAIN * knockReg * OUT_GAIN * 1e3);
   for (let i = 0; i + 1 < len && i < kn.length; i++) out[i + 1] += kn[i];
 
   for (let k = 0; k < fadeN; k++) out[len - fadeN + k] *= 0.5 + 0.5 * Math.cos(Math.PI * (k + 1) / fadeN);

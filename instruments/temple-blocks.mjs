@@ -34,8 +34,8 @@ const MALLETS = {
   rubber: { m: 0.03, Tc: 5e-4, e: 0.7 },
   yarn: { m: 0.03, Tc: 1.4e-3, e: 0.3 },
 };
-// Fixed output scale: the loudest stroke (block 2, velocity 1) peaks near -3 dBFS.
-const OUT_GAIN = 2.9e-5;
+// Fixed output scale: balanced around -23 dBFS at velocity 0.85 with soft-ceiling headroom at 1.0.
+const OUT_GAIN = 4.6e-5;
 
 function num(name, v, def, lo, hi) {
   if (v === undefined || v === null) return def;
@@ -88,8 +88,8 @@ export function render({ voice = 'block3', velocity = 0.8, seed = 1, tuning = 'p
   });
 
   const M = MALLETS[mallet];
-  const v = 0.4 + 3.2 * vel ** 1.2;
-  const T = contactTime(M.Tc, 1.5, v);
+  const v = 0.18 + 3.42 * vel ** 1.12;
+  const T = contactTime(M.Tc * (1.35 - 0.65 * vel), 1.5, v);
   const J = M.m * v * (1 + M.e);
   const tail = Math.min(1.4, Math.max(...modes.map((m) => m.tau)) * 6.91 + 0.03);
   const n = Math.round((tail + 0.004) * SR);
@@ -97,13 +97,21 @@ export function render({ voice = 'block3', velocity = 0.8, seed = 1, tuning = 'p
   const pulse = hertzPulse(T, 1.5, J);
   const t0 = Math.round(0.002 * SR);
   for (let i = 0; i < pulse.length && t0 + i < n; i++) force[t0 + i] = pulse[i];
+  const fPitch = pitchMode(modes).f;
+  const upperVel = 0.16 + 2.4 * vel ** 1.7;
   const out = new Float64Array(n);
   for (const md of modes) {
     if (md.f > 0.42 * SR) continue;
-    addMode(out, force, { f: md.f * (1 + 0.003 * (2 * rand() - 1)), tau: md.tau, amp: md.amp });
+    const isUpper = md.f > fPitch * 1.12;
+    const bright = isUpper ? upperVel : 1;
+    const tau = isUpper ? md.tau * 2.8 : md.tau;
+    addMode(out, force, { f: md.f * (1 + 0.003 * (2 * rand() - 1)), tau, amp: md.amp * bright });
   }
   let y = biquad(out, 'hp', 60, 0.7);
-  y = biquad(y, 'lp', 12000, 0.6);
-  for (let i = 0; i < n; i++) y[i] *= OUT_GAIN;
+  y = biquad(y, 'lp', 2800 + 10200 * vel ** 1.35, 0.65);
+  for (let i = 0; i < n; i++) {
+    const s = y[i] * OUT_GAIN;
+    y[i] = Math.abs(s) > 0.84 ? Math.sign(s) * (0.84 + 0.1 * Math.tanh((Math.abs(s) - 0.84) / 0.1)) : s;
+  }
   return edges(y, 6, Math.min(0.04 * SR, n * 0.25));
 }

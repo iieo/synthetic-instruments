@@ -75,7 +75,7 @@ function renderCore(events, nSamples, opts, stepSec) {
 
   let ev = 0, phase = r(), cv = events.length ? events[0].midi : 48, target = cv;
   let gate = false, amp = 0, sus = 1, fEnv = 0, fAttack = false, fTau = 0.1;
-  let acc = 0, accAttack = false, accCap = 0, accOn = false, noteGain = 1;
+  let acc = 0, accAttack = false, accCap = 0, accOn = false, noteGain = 1, noteVel = 0.8;
   let prevLogFc = null, prevAmp = 0;
 
   for (let n = 0; n < nSamples; n++) {
@@ -86,6 +86,7 @@ function renderCore(events, nSamples, opts, stepSec) {
       if (e.type === 'slide') continue;
       cv = target; gate = true; sus = 1; fAttack = true;
       noteGain = e.gain ?? 1;
+      noteVel = e.vel ?? 0.8;
       accOn = !!e.accent;
       if (accOn) accAttack = true;
       const decayT = accOn ? 0.2 : 0.2 * 10 ** clamp(P.decay(n / SR), 0, 1);
@@ -111,7 +112,9 @@ function renderCore(events, nSamples, opts, stepSec) {
     const dt = f0 / FSO;
 
     const accOct = accAmt * 3 * ((1 - 0.7 * res) * acc + res * 1.5 * accCap);
-    const logFc = clamp(Math.log2(cutoffHz(P.cutoff(t))) + 5 * clamp(P.envMod(t), 0, 1) * fEnv + accOct
+    const velOct = 0.75 * (noteVel - 0.6);
+    const velEnvScale = 0.6 + 0.5 * noteVel;
+    const logFc = clamp(Math.log2(cutoffHz(P.cutoff(t))) + velOct + 5 * clamp(P.envMod(t), 0, 1) * velEnvScale * fEnv + accOct
       + 0.03 * Math.sin(2 * Math.PI * cutDrift.f * t + cutDrift.p), Math.log2(20), Math.log2(20000));
     const ampNow = amp * (0.35 + 0.65 * sus) * (1 + accAmt * 1.2 * acc) * noteGain;
     if (prevLogFc === null) prevLogFc = logFc;
@@ -161,8 +164,9 @@ export function renderSequence({ steps, bpm = 140, tail = 0.4, ...opts }) {
 
 export function render({ midi, velocity = 0.8, duration = 0.5, seed = 1, ...opts }) {
   const off = Math.max(1, Math.round(duration * SR));
+  const v = clamp(velocity, 0.05, 1);
   const events = [
-    { n: 0, type: 'trig', midi, accent: velocity >= 0.85, gain: 0.4 + 0.6 * clamp(velocity, 0, 1) },
+    { n: 0, type: 'trig', midi, accent: velocity >= 0.85, vel: v, gain: 1.25 * (0.03 + 0.97 * v ** 1.7) },
     { n: off, type: 'off' },
   ];
   return renderCore(events, off + Math.round(0.25 * SR), { seed, ...opts }, Math.max(duration, 1e-3));

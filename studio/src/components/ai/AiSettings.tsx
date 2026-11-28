@@ -16,6 +16,7 @@ import { credentialProblem, type CredentialKind } from '@/lib/ai/credentials';
 import { APPROVAL_MODES, EFFORTS, MODELS, useAiSettings, type ApprovalMode, type Effort, type ModelId } from '@/lib/ai/settings';
 import { useAiUi } from '@/lib/ai/ui';
 import { isTauri } from '@/lib/platform';
+import CreativeSettings from './CreativeSettings';
 import { usePanelState } from './panelState';
 
 const KEY_URL = 'https://console.anthropic.com/settings/keys';
@@ -259,6 +260,8 @@ function Body({ onClose }: { onClose: () => void }) {
           </p>
         )}
       </section>
+
+      <CreativeSettings />
 
       <DialogFooter>
         <Button size="sm" variant="outline" onClick={onClose}>Fertig</Button>

@@ -7,8 +7,9 @@ import { TUNING } from './piccolo/tuning.mjs';
 export const meta = { name: 'Piccolo', range: [74, 108], presets: ['concert', 'wood', 'fife'], articulation: ['tongue', 'legato'] };
 
 const BASE = {
-  release: 0.05, ring: 0.25, attack: 0.015, vibDelay: 0.2, vibRise: 0.3, wander: 0.015,
-  p0: 0.5, p1: 0.5, kickT: 0.025, chiffT: 0.012, puffT: 0.0025, yuriRate: 0,
+  release: 0.05, ring: 0.25, attack: 0.018, vibDelay: 0.18, vibRise: 0.28, wander: 0.018,
+  vibAmp: 0.075, breathMod: 0.026, pitchWander: 0.001, roomWet: 0.18, roomDamp: 2600,
+  p0: 0.5, p1: 0.5, kickT: 0.025, chiffT: 0.014, puffT: 0.0025, yuriRate: 0,
 };
 const PRESETS = {
   // Metal tube, thin wall: bright, fast vibrato.
@@ -48,12 +49,14 @@ export function render({ midi = 86, velocity = 0.8, duration = 1, seed = 1, pres
   const engine = {
     loopFc: Math.max(P.loopFc + 60 * (midi - 74), 2.5 * f), loopGain: 0.92, tauRatio: mode === 3 ? 0.45 : 0.55,
     jetGain: 0.4, jetSlope: 1.5, jetBias: 0.8, dqAmt: 0.3, jetLpMul: 3,
-    turbFc: 2500 + 2 * f, turbQ: 0.6, noiseAmt: P.noise, breathAmt: P.breath, breathFc: 4500, breathQ: 0.5, outFc: P.outFc,
+    turbFc: 2500 + 2 * f, turbQ: 0.6, noiseAmt: P.noise,
+    breathAmt: P.breath * (0.45 + 0.95 * v ** 1.3), breathFc: 4500, breathQ: 0.5, outFc: P.outFc,
   };
   const cents = tune.correct ? -tableCents(TUNING[preset], midi, v) : 0;
   // Scaled so that the loudest note over all presets peaks near -3 dBFS.
-  const gain = 0.87 * P.gain * (587 / f) ** 0.25 * (0.4 + 0.6 * v);
+  const gain = 0.82 * P.gain * (587 / f) ** 0.25 * (0.12 + 0.88 * v ** 1.4);
+  const dynLp = [Math.min(P.outFc, 1.35 * f), Math.min(P.outFc, 3.0 * f)];
   return jetNote('piccolo-' + preset, P, {
-    midi, v, duration: dur, seed, mode, cents, vibrato: vib, tongued: articulation === 'tongue', engine, gain,
+    midi, v, duration: dur, seed, mode, cents, vibrato: vib, tongued: articulation === 'tongue', engine, dynLp, gain,
   });
 }

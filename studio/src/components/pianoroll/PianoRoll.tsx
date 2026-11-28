@@ -30,6 +30,8 @@ import {
   type DNote, type Ghost, type LaneMode, type MoveDrag, type RollState, type Tool,
 } from './state';
 import ToolsMenu from './ToolsMenu';
+import NoteMenu, { type NoteMenuActions, type NoteMenuState } from './NoteMenu';
+import { kbd, matches, registerEditorZoom } from '../shell/shortcuts';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Label } from '@/components/ui/label';
@@ -42,16 +44,18 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 
 const EMPTY: Note[] = [];
 
-const TOOLS: { id: Tool; label: string; key: string; icon: LucideIcon; title: string }[] = [
-  { id: 'draw', label: 'Stift', key: 'P', icon: Pencil, title: 'Klick setzt eine Note, Ziehen verschiebt, rechter Rand ändert die Länge, Rechtsklick löscht' },
-  { id: 'paint', label: 'Pinsel', key: 'B', icon: Brush, title: 'Ziehen malt mehrere Noten' },
-  { id: 'select', label: 'Auswahl', key: 'E', icon: MousePointer2, title: 'Rechteck ziehen, Strg+Klick schaltet einzelne Noten um' },
-  { id: 'delete', label: 'Löschen', key: 'D', icon: Eraser, title: 'Klicken oder über Noten ziehen' },
-  { id: 'mute', label: 'Stumm', key: 'T', icon: VolumeX, title: 'Klicken oder Ziehen schaltet Noten stumm und wieder ein' },
-  { id: 'slice', label: 'Schneiden', key: 'C', icon: Scissors, title: 'Senkrecht über Noten ziehen' },
+const TOOLS: { id: Tool; label: string; icon: LucideIcon; title: string }[] = [
+  { id: 'draw', label: 'Stift', icon: Pencil, title: 'Klick setzt eine Note, Ziehen verschiebt, rechter Rand ändert die Länge. Rechtsklick öffnet das Menü, Rechtsklick und Ziehen löscht.' },
+  { id: 'paint', label: 'Pinsel', icon: Brush, title: 'Ziehen malt mehrere Noten' },
+  { id: 'select', label: 'Auswahl', icon: MousePointer2, title: 'Rechteck ziehen, Strg+Klick schaltet einzelne Noten um' },
+  { id: 'delete', label: 'Löschen', icon: Eraser, title: 'Klicken oder über Noten ziehen' },
+  { id: 'mute', label: 'Stumm', icon: VolumeX, title: 'Klicken oder Ziehen schaltet Noten stumm und wieder ein' },
+  { id: 'slice', label: 'Schneiden', icon: Scissors, title: 'Senkrecht über Noten ziehen' },
 ];
 
-const TOOL_KEYS: Record<string, Tool> = { p: 'draw', b: 'paint', e: 'select', d: 'delete', t: 'mute', c: 'slice' };
+/** A right-click that has not moved yet: on release it opens the menu instead of erasing. */
+interface RightClick { x: number; y: number; cx: number; cy: number; tick: number; hit: string | null; moved: boolean }
+const MENU_SLOP = 4;
 
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
@@ -107,6 +111,8 @@ export default function PianoRoll() {
   const [laneMode, setLaneMode] = useState<LaneMode>('velocity');
   const [selInfo, setSelInfo] = useState<{ count: number; chord: string | null }>({ count: 0, chord: null });
   const [aiMenu, setAiMenu] = useState<{ x: number; y: number; items: AiItem[]; header: string } | null>(null);
+  const [noteMenu, setNoteMenu] = useState<(NoteMenuState & { pasteAt: number }) | null>(null);
+  const rightClick = useRef<RightClick | null>(null);
   const pointer = useLastPointer();
   /** Last selection this editor wrote to the session, to tell it apart from one set from outside. */
   const published = useRef<string[] | null>(null);
@@ -175,7 +181,8 @@ export default function PianoRoll() {
     raf.current = requestAnimationFrame(() => { raf.current = 0; paint(); });
   }, [paint]);
 
-  useEffect(() => () => cancelAnimationFrame(raf.current), []);
+  // Reset the id too: under StrictMode the cleanup runs once on mount, and a stale id would block requestDraw for good.
+  useEffect(() => () => { cancelAnimationFrame(raf.current); raf.current = 0; }, []);
 
   // ---------- selection ----------
 
@@ -456,13 +463,14 @@ export default function PianoRoll() {
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const s = S.current;
+    rightClick.current = null;
     containerRef.current?.focus({ preventScroll: true });
     if (!s.cid || !s.pid) return;
     const { x, y } = local(e);
     const region = regionAt(s, x, y);
     const tick = xToTick(s, x), rawRow = yToRow(s, y);
 
-    // Alt+right-click opens the AI menu; a plain right-click keeps deleting.
+    // Alt+right-click opens the AI menu; a plain right-click opens the note menu, right-click and drag deletes.
     if (e.button === 2 && e.altKey) {
       const hit = region === 'grid' ? hitNote(s, x, y) : null;
       if (hit && !s.sel.has(hit.note.id)) setSelection([hit.note.id]);
@@ -505,7 +513,8 @@ export default function PianoRoll() {
     e.currentTarget.setPointerCapture(e.pointerId);
 
     if (e.button === 2) {
-      s.drag = { kind: 'erase', ids: new Set(hit ? [hit.note.id] : []) };
+      rightClick.current = { x, y, cx: e.clientX, cy: e.clientY, tick, hit: hit?.note.id ?? null, moved: false };
+      s.drag = { kind: 'erase', ids: new Set() };
       requestDraw();
       return;
     }
@@ -644,8 +653,15 @@ export default function PianoRoll() {
       case 'erase':
       case 'mute': {
         const hit = hitNote(s, x, y);
-        if (!hit || d.ids.has(hit.note.id)) return;
-        d.ids.add(hit.note.id);
+        const rc = d.kind === 'erase' ? rightClick.current : null;
+        let changed = false;
+        if (rc && !rc.moved) {
+          if (Math.hypot(x - rc.x, y - rc.y) <= MENU_SLOP && (!hit || hit.note.id === rc.hit)) return;
+          rc.moved = true;
+          if (rc.hit) { d.ids.add(rc.hit); changed = true; }
+        }
+        if (hit && !d.ids.has(hit.note.id)) { d.ids.add(hit.note.id); changed = true; }
+        if (!changed) return;
         break;
       }
       case 'slice':
@@ -659,8 +675,9 @@ export default function PianoRoll() {
   };
 
   const onPointerUp = () => {
-    const s = S.current, d = s.drag;
+    const s = S.current, d = s.drag, rc = rightClick.current;
     s.drag = null;
+    rightClick.current = null;
     if (!d || !s.pid || !s.cid) { requestDraw(); return; }
     const st = useStudio.getState(), pid = s.pid, cid = s.cid;
 
@@ -703,6 +720,7 @@ export default function PianoRoll() {
         setSelection([...s.sel]);
         break;
       case 'erase':
+        if (rc && !rc.moved) { openGridMenu(rc); break; }
         if (d.ids.size) {
           st.removeNotes(pid, cid, [...d.ids]);
           refreshNotes();
@@ -738,17 +756,30 @@ export default function PianoRoll() {
     requestDraw();
   };
 
-  const onPointerCancel = () => { S.current.drag = null; requestDraw(); };
+  const onPointerCancel = () => { S.current.drag = null; rightClick.current = null; requestDraw(); };
+
+  const openGridMenu = (rc: RightClick) => {
+    const s = S.current;
+    if (rc.hit) {
+      if (!s.sel.has(rc.hit)) setSelection([rc.hit]);
+      setNoteMenu({ x: rc.cx, y: rc.cy, mode: 'notes', header: noteLabel(s.sel.size), ai: aiItems(), pasteAt: s.pasteTick });
+    } else {
+      const header = s.sel.size ? noteLabel(s.sel.size) : ch && pattern ? `${ch.name} · ${pattern.name}` : pattern?.name ?? 'Piano Roll';
+      setNoteMenu({ x: rc.cx, y: rc.cy, mode: 'empty', header, ai: aiItems(), pasteAt: startTick(s, rc.tick, false) });
+    }
+  };
 
   // ---------- keyboard ----------
 
-  const paste = () => {
+  /** `pos`: an explicit tick (menu on free space); otherwise playhead, end of the selection or the ruler click. */
+  const paste = (pos?: number) => {
     const s = S.current, clip = clipboardNotes();
     if (!clip.length || !s.pid || !s.cid) return;
     const t = useTransport.getState();
     let at = s.pasteTick;
     const sel = selectedNotes();
-    if (t.playing && t.mode === 'pattern' && s.playTick !== null) at = floorTick(s.playTick, s.snap);
+    if (pos !== undefined) at = pos;
+    else if (t.playing && t.mode === 'pattern' && s.playTick !== null) at = floorTick(s.playTick, s.snap);
     else if (sel.length) {
       const end = Math.max(...sel.map((n) => n.start + n.length));
       at = s.snap ? Math.ceil(end / s.snap) * s.snap : end;
@@ -764,11 +795,60 @@ export default function PianoRoll() {
     setSelection(ids);
   };
 
+  const removeSelected = () => {
+    const s = S.current, ids = selectedNotes().map((n) => n.id);
+    if (!ids.length || !s.pid || !s.cid) return;
+    useStudio.getState().removeNotes(s.pid, s.cid, ids);
+    refreshNotes();
+    setSelection([]);
+  };
+
+  const cutSelected = () => {
+    const sel = selectedNotes();
+    if (!sel.length) return;
+    copyToClipboard(sel);
+    removeSelected();
+  };
+
+  const duplicateNotes = () => {
+    const s = S.current, src = targetNotes();
+    if (!src.length || !s.pid || !s.cid) return;
+    const added = useStudio.getState().addNotes(s.pid, s.cid, duplicate(src, s.beat).map(stripId));
+    refreshNotes();
+    setSelection(added);
+  };
+
+  /** Semitones for melodic notes; pad instruments move one pad per step in the given direction. */
+  const transposeBy = (semitones: number) => {
+    const s = S.current;
+    if (!s.pid || !s.cid || !semitones) return;
+    const st = useStudio.getState(), sel = selectedNotes(), ids = sel.map((n) => n.id);
+    if (s.pads) {
+      const pads = s.pads, dir = Math.sign(semitones);
+      const patches = targetNotes().map((n) => ({ id: n.id, pad: pads[clampRow(s, padIndex(s, n.pad) - dir)].id }));
+      if (patches.length) { st.updateNotes(s.pid, s.cid, patches); refreshNotes(); }
+    } else if (s.notes.length) {
+      st.applyNoteOp(s.pid, s.cid, { type: 'transpose', semitones }, ids.length ? ids : undefined);
+      refreshNotes();
+      if (sel.length === 1) { const n = s.notes.find((x) => x.id === ids[0]); if (n) preview(n); }
+    }
+    requestDraw();
+  };
+
+  const shiftBy = (ticks: number) => {
+    const s = S.current;
+    if (!s.pid || !s.cid || !s.notes.length) return;
+    const ids = selectedNotes().map((n) => n.id);
+    useStudio.getState().applyNoteOp(s.pid, s.cid, { type: 'shift', ticks }, ids.length ? ids : undefined);
+    refreshNotes();
+    requestDraw();
+  };
+
+  const quantizeNotes = () => applyOp({ type: 'quantize', grid: S.current.snap || PPQ / 4 });
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (isTyping(e.target)) return;
     const s = S.current;
-    const mod = e.ctrlKey || e.metaKey;
-    const k = e.key.toLowerCase();
     if (isAiShortcut(e)) {
       // Handled here with the editor's scope; the shell's global handler skips prevented events.
       e.preventDefault();
@@ -776,90 +856,34 @@ export default function PianoRoll() {
       aiItems()[0]?.run(pointer.last.current);
       return;
     }
-    // Space, undo and redo belong to the shell.
-    if (e.code === 'Space' || (mod && (k === 'z' || k === 'y'))) return;
+    // Space, undo, redo, save and the rest of the global shortcuts fall through to the shell: nothing below matches them.
     if (!s.pid || !s.cid) return;
-    const st = useStudio.getState(), pid = s.pid, cid = s.cid;
     const sel = selectedNotes();
-    const ids = sel.map((n) => n.id);
+    const up = e.key === 'ArrowUp' || e.key === 'ArrowRight';
+    const run = (fn: () => void) => { e.preventDefault(); fn(); };
 
-    if (e.key === 'Delete' || e.key === 'Backspace') {
-      e.preventDefault();
-      if (ids.length) { st.removeNotes(pid, cid, ids); refreshNotes(); setSelection([]); }
-      return;
+    if (matches(e, 'pr:delete')) return run(removeSelected);
+    if (matches(e, 'pr:selectAll')) return run(() => setSelection(s.notes.map((n) => n.id)));
+    if (matches(e, 'pr:copy')) return run(() => copyToClipboard(targetNotes()));
+    if (matches(e, 'pr:cut')) return run(cutSelected);
+    if (matches(e, 'pr:paste')) return run(() => paste());
+    if (matches(e, 'pr:duplicate')) return run(duplicateNotes);
+    if (matches(e, 'pr:quantize')) return run(quantizeNotes);
+    if (matches(e, 'pr:deselect')) return run(() => setSelection([]));
+    if (matches(e, 'pr:octave')) return run(() => transposeBy(up ? 12 : -12));
+    if (matches(e, 'pr:transpose')) return run(() => transposeBy(up ? 1 : -1));
+    if (matches(e, 'pr:shiftBar')) return run(() => shiftBy(s.bar * (up ? 1 : -1)));
+    if (matches(e, 'pr:shift')) return run(() => shiftBy((s.snap || 1) * (up ? 1 : -1)));
+    if (matches(e, 'pr:mute')) return run(() => applyOp({ type: 'mute', mute: !targetNotes().every((n) => n.mute) }));
+    if (matches(e, 'pr:slide')) {
+      return run(() => {
+        if (s.pads) return;
+        if (sel.length) applyOp({ type: 'slide', slide: !sel.every((n) => n.slide) });
+        else setSlideMode((v) => !v);
+      });
     }
-    if (mod) {
-      switch (k) {
-        case 'a': setSelection(s.notes.map((n) => n.id)); break;
-        case 'd': setSelection([]); break;
-        case 'c': copyToClipboard(targetNotes()); break;
-        case 'x':
-          if (!ids.length) return;
-          copyToClipboard(sel);
-          st.removeNotes(pid, cid, ids);
-          refreshNotes();
-          setSelection([]);
-          break;
-        case 'v': paste(); break;
-        case 'b': {
-          const src = targetNotes();
-          if (!src.length) break;
-          const added = st.addNotes(pid, cid, duplicate(src, s.beat).map(stripId));
-          refreshNotes();
-          setSelection(added);
-          break;
-        }
-        case 'q':
-          if (!e.ctrlKey) return; // Cmd+Q quits the app on macOS
-          applyOp({ type: 'quantize', grid: s.snap || PPQ / 4 });
-          break;
-        default: return;
-      }
-      e.preventDefault();
-      return;
-    }
-    if (e.altKey) return;
-
-    switch (e.key) {
-      case 'ArrowUp':
-      case 'ArrowDown': {
-        e.preventDefault();
-        const dir = e.key === 'ArrowUp' ? 1 : -1;
-        if (s.pads) {
-          const pads = s.pads;
-          const patches = targetNotes().map((n) => ({ id: n.id, pad: pads[clampRow(s, padIndex(s, n.pad) - dir)].id }));
-          if (patches.length) { st.updateNotes(pid, cid, patches); refreshNotes(); }
-        } else if (s.notes.length) {
-          st.applyNoteOp(pid, cid, { type: 'transpose', semitones: dir * (e.shiftKey ? 12 : 1) }, ids.length ? ids : undefined);
-          refreshNotes();
-          if (sel.length === 1) { const n = s.notes.find((x) => x.id === ids[0]); if (n) preview(n); }
-        }
-        requestDraw();
-        return;
-      }
-      case 'ArrowLeft':
-      case 'ArrowRight': {
-        e.preventDefault();
-        if (!s.notes.length) return;
-        const step = (s.snap || 1) * (e.key === 'ArrowLeft' ? -1 : 1);
-        st.applyNoteOp(pid, cid, { type: 'shift', ticks: step }, ids.length ? ids : undefined);
-        refreshNotes();
-        requestDraw();
-        return;
-      }
-      case 'Escape':
-        setSelection([]);
-        return;
-    }
-    if (k === 's') {
-      e.preventDefault();
-      if (s.pads) return;
-      if (ids.length) applyOp({ type: 'slide', slide: !sel.every((n) => n.slide) });
-      else setSlideMode((v) => !v);
-      return;
-    }
-    const t = TOOL_KEYS[k];
-    if (t) { e.preventDefault(); setTool(t); }
+    const t = TOOLS.find((x) => matches(e, `pr:tool:${x.id}`));
+    if (t) run(() => setTool(t.id));
   };
 
   // ---------- toolbar ----------
@@ -867,6 +891,32 @@ export default function PianoRoll() {
   const refocus = () => containerRef.current?.focus({ preventScroll: true });
   const zoomXBy = (f: number) => { const s = S.current; zoomX(s, f, KEYS_W + (s.w - KEYS_W) / 2); requestDraw(); };
   const zoomYTo = (h: number) => { const s = S.current; setRowHeight(s, h, gridH(s) / 2 + 20); requestDraw(); };
+
+  useEffect(() => registerEditorZoom('pianoRoll', (dir) => {
+    const s = S.current;
+    if (dir === 0) {
+      // Same as opening the view: fit the pattern into the width and scroll to the notes.
+      s.fitted = false;
+      s.needCenter = true;
+    } else zoomX(s, dir > 0 ? 1.4 : 1 / 1.4, KEYS_W + (s.w - KEYS_W) / 2);
+    requestDraw();
+  }), [requestDraw]);
+
+  const noteMenuActions: NoteMenuActions = {
+    copy: () => copyToClipboard(targetNotes()),
+    cut: cutSelected,
+    duplicate: duplicateNotes,
+    paste: () => paste(noteMenu?.mode === 'empty' ? noteMenu.pasteAt : undefined),
+    quantize: quantizeNotes,
+    velocity: (v) => applyOp({ type: 'setVelocity', velocity: v }),
+    mute: (on) => applyOp({ type: 'mute', mute: on }),
+    slide: (on) => applyOp({ type: 'slide', slide: on }),
+    transpose: transposeBy,
+    remove: removeSelected,
+    selectAll: () => setSelection(S.current.notes.map((n) => n.id)),
+    setTool,
+  };
+  const menuSel = noteMenu ? selectedNotes() : [];
 
   const chData = ch && pattern ? pattern.data[ch.id] : undefined;
   const usesSteps = !!chData?.steps.some((st) => st.on);
@@ -913,7 +963,7 @@ export default function PianoRoll() {
       {!padMode && (
         <>
           <div className={row}>
-            <Label htmlFor="pr-slide" className="text-xs">Slide-Modus <Kbd>S</Kbd></Label>
+            <Label htmlFor="pr-slide" className="text-xs">Slide-Modus <Kbd>{kbd('pr:slide')}</Kbd></Label>
             <Switch id="pr-slide" size="sm" checked={slideMode} onCheckedChange={setSlideMode} />
           </div>
           <Separator />
@@ -958,7 +1008,7 @@ export default function PianoRoll() {
 
   return (
     <div
-      ref={containerRef} tabIndex={0} onKeyDown={onKeyDown} className="@container flex h-full flex-col outline-none"
+      ref={containerRef} tabIndex={0} onKeyDown={onKeyDown} data-editor="pianoRoll" className="@container flex h-full flex-col outline-none"
       onPointerMove={pointer.onPointerMove} onPointerLeave={pointer.onPointerLeave}
     >
       <div className="flex shrink-0 items-center gap-1 border-b px-2 py-1 text-xs whitespace-nowrap">
@@ -977,7 +1027,7 @@ export default function PianoRoll() {
                   </ToggleGroupItem>
                 </TooltipTrigger>
                 <TooltipContent className="max-w-64">
-                  <span className="font-medium">{t.label}</span> <Kbd>{t.key}</Kbd>
+                  <span className="font-medium">{t.label}</span> <Kbd>{kbd(`pr:tool:${t.id}`)}</Kbd>
                   <div className="mt-0.5 opacity-80">{t.title}</div>
                 </TooltipContent>
               </Tooltip>
@@ -990,10 +1040,10 @@ export default function PianoRoll() {
             </div>
           </Tip>
           <div className="flex shrink-0 items-center @max-[560px]:hidden">
-            <Tip tip="Horizontal verkleinern (Strg+Mausrad)">
+            <Tip tip={<>Horizontal verkleinern <Kbd>{kbd('view:zoomOut')}</Kbd> oder Strg+Mausrad</>}>
               <Button variant="ghost" size="icon-sm" aria-label="Horizontal verkleinern" onClick={() => zoomXBy(1 / 1.4)}><ZoomOut /></Button>
             </Tip>
-            <Tip tip="Horizontal vergrößern (Strg+Mausrad)">
+            <Tip tip={<>Horizontal vergrößern <Kbd>{kbd('view:zoomIn')}</Kbd> oder Strg+Mausrad</>}>
               <Button variant="ghost" size="icon-sm" aria-label="Horizontal vergrößern" onClick={() => zoomXBy(1.4)}><ZoomIn /></Button>
             </Tip>
             <Tip tip="Zeilenhöhe (Umschalt+Mausrad)">
@@ -1065,6 +1115,14 @@ export default function PianoRoll() {
         )}
       </div>
       {aiMenu && <AiMenu x={aiMenu.x} y={aiMenu.y} header={aiMenu.header} items={aiMenu.items} onClose={() => setAiMenu(null)} />}
+      {noteMenu && (
+        <NoteMenu
+          menu={noteMenu} actions={noteMenuActions} padMode={padMode} canPaste={clipboardNotes().length > 0}
+          hasNotes={notes.length > 0} allMuted={menuSel.length > 0 && menuSel.every((n) => n.mute)}
+          allSlide={menuSel.length > 0 && menuSel.every((n) => n.slide)} tool={tool} tools={TOOLS}
+          onClose={() => setNoteMenu(null)} onRefocus={refocus}
+        />
+      )}
     </div>
   );
 }

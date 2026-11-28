@@ -26,13 +26,13 @@ const DRUMS = {
     head: { a: 0.24, sigma: 3.0, E: 3e8, h: 0.0025, nu: 0.4, f01: 96, sides: 2, eta: [0.004, 0.006], jMax: 50, fMax: 3000 },
     back: { a: 0.24, sigma: 3.0, E: 3e8, h: 0.0025, nu: 0.4, f01: 100, sides: 2, eta: [0.004, 0.006], jMax: 14, fMax: 1200 },
     cavity: { type: 'closed', V: 0.1, L: 0.5, Q: 30, count: 2 },
-    sides: 1, backGain: 0.4, fCouple: 1200, glide: 2, maxLen: 4, split: 0.003,
+    sides: 1, backGain: 0.4, fCouple: 1200, glide: 3.2, maxLen: 4, split: 0.003,
   },
   shime: {
     head: { a: 0.135, sigma: 1.3, E: 3e8, h: 0.001, nu: 0.4, f01: 330, sides: 2, eta: [0.006, 0.008], jMax: 44, fMax: 7000 },
     back: { a: 0.135, sigma: 1.3, E: 3e8, h: 0.001, nu: 0.4, f01: 338, sides: 2, eta: [0.006, 0.008], jMax: 14, fMax: 3000 },
     cavity: { type: 'closed', V: 0.0074, L: 0.14, Q: 25, count: 1 },
-    sides: 1, backGain: 0.4, fCouple: 2500, glide: 1, maxLen: 1.6, split: 0.003,
+    sides: 1, backGain: 0.4, fCouple: 2500, glide: 1.6, maxLen: 1.6, split: 0.003,
   },
 };
 
@@ -46,8 +46,8 @@ const ROLL_RATE = { nagado: 13, shime: 17 };
 // Per-pad gains: the loudest of several seeds over all tunings at velocity 1 peaks near -3 dBFS,
 // the rim clicks near -5 dBFS.
 const GAIN = {
-  'nagado-don': 0.001087, 'nagado-ka': 0.002194, 'nagado-roll': 0.000492, 'shime-don': 0.001443,
-  'shime-ka': 0.002491, 'shime-roll': 0.0009678,
+  'nagado-don': 0.00172, 'nagado-ka': 0.0031, 'nagado-roll': 0.00075, 'shime-don': 0.00215,
+  'shime-ka': 0.0034, 'shime-roll': 0.00135,
 };
 
 function don(drum, vel, r, tune, rsOff = 0, ring = null) {
@@ -82,7 +82,8 @@ function roll(drum, vel, r, tune, len) {
     k++;
   }
   const y = layer(parts);
-  for (let i = 0; i < y.length; i++) y[i] *= vel / 0.7;
+  const vScale = (0.04 + 0.96 * vel ** 1.38) / 0.7;
+  for (let i = 0; i < y.length; i++) y[i] *= vScale;
   return y;
 }
 
@@ -101,5 +102,5 @@ export function render(args = {}) {
   if (kind === 'don') y = don(drum, vel * (0.97 + 0.06 * r()), r, tune);
   else if (kind === 'ka') y = ka(drum, vel, r, tune);
   else y = roll(drum, vel, r, tune, len);
-  return ceilPeak([finish(y, GAIN[voice], 8)], -0.5)[0];
+  return ceilPeak([finish(y, GAIN[voice], 8, vel)], -0.9)[0];
 }

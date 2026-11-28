@@ -58,18 +58,32 @@ export function makeErhu(cfg) {
     for (let i = endPlay; i < n; i++) { midiArr[i] = last ?? lowest; rates[i] = 6; }
 
     const aDyn = Math.exp(-1 / (0.025 * SR));
-    let ds = 0;
+    let ds = notes[0]?.midi != null ? (notes[0].vel ?? 0.7) : 0;
     for (let i = 0; i < n; i++) { ds = (1 - aDyn) * dyn[i] + aDyn * ds; dyn[i] = ds; }
 
     // Pressing vibrato (rou xian): without a fingerboard the finger changes the string tension by
     // pressing harder and softer, so the swing is wider than on the violin.
     const wp = [r() * 6.28, r() * 6.28];
+    const bp = [r() * 6.28, r() * 6.28, r() * 6.28];
+    const bf = [0.85 + 0.35 * r(), 2.1 + 0.6 * r(), 4.2 + 0.8 * r()];
+    const bowMod = cfg.bowMod ?? 0.16;
+    const velExp = cfg.velExp ?? 1.55;
+    const velHfLoss = cfg.velHfLoss ?? 0.40;
+    const catchTime = cfg.catchTime ?? 0.012;
+    const catchRatio = cfg.catchRatio ?? 0.30;
+    const rosinAir = cfg.rosinAir ?? 0.012;
+    const rosinCatch = cfg.rosinCatch ?? 0.028;
+    const swellArr = new Float64Array(n);
+    const catchEnv = new Float64Array(n);
+    const vibSin = new Float64Array(n);
     let ph = 0;
     for (let i = 0; i < n; i++) {
       const t = i / SR;
       ph += (2 * Math.PI * rates[i] * (1 + 0.04 * Math.sin(0.8 * t + wp[0]))) / SR;
+      const vs = Math.sin(ph);
+      vibSin[i] = vs;
       const dep = vibArr[i] * (1 + 0.12 * Math.sin(1.3 * t + wp[1]));
-      const vib = dep * Math.sin(ph);
+      const vib = dep * vs;
       const drift = 0.8 * Math.sin(0.37 * t + wp[1]);
       f0[i] = midiToHz(midiArr[i] + (vib + drift + cfg.ear(midiArr[i])) / 100);
     }
@@ -89,22 +103,37 @@ export function makeErhu(cfg) {
       const joinedBefore = prev && prev.s1 === st.s0;
       const joinedAfter = next && next.s0 === st.s1;
       const fStart = midiToHz(notes[st.j0].midi);
-      const base = st.short ? 0.03 : joinedBefore ? 0.045 : cfg.attack;
-      const attack = Math.round(Math.max(base, (st.short ? 5 : 12) / fStart) * SR);
+      const strokeLen = (st.s1 - st.s0) / SR;
+      const base = st.short ? 0.03 : joinedBefore ? 0.045 : Math.min(cfg.attack, Math.max(0.05, strokeLen * 0.45));
+      const attack = Math.round(Math.max(base, (st.short ? 5 : 10) / fStart) * SR);
+      const catchS = Math.max(1, Math.round(Math.min(catchTime, (attack / SR) * 0.35) * SR));
       const release = Math.round((joinedAfter ? 0.03 : 0.05) * SR);
       const lift = joinedAfter ? 0 : Math.round(0.03 * SR);
       for (let i = st.s0; i < st.s1 + lift && i < n; i++) {
         const tin = i - st.s0, tout = st.s1 - i;
-        const envIn = smooth(tin / attack);
+        const tSec = tin / SR;
+        // Two-stage bow onset: fast initial hair catch into Helmholtz motion, then expressive swell.
+        const envCatch = smooth(tin / catchS);
+        const envSwell = catchRatio + (1 - catchRatio) * smooth(tin / attack);
+        const envIn = envCatch * envSwell;
         const envOut = joinedAfter ? smooth(tout / release) * 0.85 + 0.15 * smooth(tout / (release * 0.4)) : 1;
         const d = dyn[Math.min(i, n - 1)];
-        const speed = cfg.vMin + (cfg.vMax - cfg.vMin) * d ** 1.4;
-        vb[i] = dir * speed * envIn * envOut;
-        v0s[i] = cfg.v0 * speed;
-        const press = cfg.pressure * cfg.relief(fStart) * (1 + (st.short ? 0.5 : 0.3) * (1 - smooth(tin / (attack * 2))));
-        const fIn = smooth(tin / Math.max(1, Math.round(attack * (joinedBefore ? 0.2 : 0.3))));
+        const baseSpeed = cfg.vMin + (cfg.vMax - cfg.vMin) * d ** velExp;
+        const modRamp = smooth(tSec / 0.14);
+        const armWave = 0.55 * Math.sin(2 * Math.PI * bf[0] * tSec + bp[0])
+          + 0.30 * Math.sin(2 * Math.PI * bf[1] * tSec + bp[1])
+          + 0.15 * Math.sin(2 * Math.PI * bf[2] * tSec + bp[2]);
+        const vibAmp = vibArr[i] > 0 ? 0.05 * vibSin[i] : 0;
+        const modFactor = 1 + modRamp * (bowMod * armWave + vibAmp);
+        const instSpeed = Math.max(cfg.vMin * 0.5, baseSpeed * envIn * envOut * modFactor);
+        vb[i] = dir * instSpeed;
+        swellArr[i] = envSwell * modFactor;
+        catchEnv[i] = Math.exp(-tSec / 0.022) * (1 - Math.exp(-tSec / 0.002));
+        v0s[i] = cfg.v0 * Math.max(cfg.vMin * 0.8, instSpeed);
+        const press = cfg.pressure * cfg.relief(fStart) * (1 + (st.short ? 0.4 : 0.18) * (1 - smooth(tin / (attack * 1.5))));
+        const fIn = smooth(tin / Math.max(1, Math.round(catchS * 1.15)));
         const fOut = joinedAfter ? 1 : smooth((st.s1 + lift - i) / lift);
-        k[i] = (press * speed / cfg.beta) * fIn * fOut;
+        k[i] = (press * Math.max(cfg.vMin * 0.6, instSpeed) / cfg.beta) * fIn * fOut;
       }
       dir = -dir;
     }
@@ -113,7 +142,9 @@ export function makeErhu(cfg) {
     const loss = (f, i) => {
       const g = 10 ** (-3 / (cfg.t60 * f));
       const gd = damp[i] > 0 ? 10 ** ((-3 / (cfg.t60Release * f)) * damp[i]) : 1;
-      return { g, a: cfg.hfLoss, gN: 0.9995 * gd, aN: 0.02 };
+      const dEff = Math.min(1.15, dyn[i] * Math.max(0.3, swellArr[i]));
+      const aB = Math.min(0.88, Math.max(0.08, cfg.hfLoss + velHfLoss * (0.78 - dEff)));
+      return { g, a: aB, gN: 0.9995 * gd, aN: 0.02 };
     };
     const force = bowString({ f0, vb, k, v0s }, {
       beta: cfg.beta, noise: cfg.bowNoise, rnd: r, loss,
@@ -121,7 +152,38 @@ export function makeErhu(cfg) {
       torsion: cfg.torsion, torsionSpeed: cfg.torsionSpeed, torsionLoss: cfg.torsionLoss,
     });
 
+    // Subtle bow-hair rosin air & initial catch transient injected into bridge force before body
+    if (rosinAir > 0 || rosinCatch > 0) {
+      let hp = 0, lp = 0, prevN = 0;
+      const aHp = Math.exp((-2 * Math.PI * 1500) / SR);
+      const aLp = Math.exp((-2 * Math.PI * 6800) / SR);
+      for (let i = 0; i < n; i++) {
+        const av = Math.abs(vb[i]);
+        if (av <= 1e-6 && catchEnv[i] <= 1e-5) continue;
+        const wn = (r() - 0.5) * 2;
+        hp = aHp * (hp + wn - prevN);
+        prevN = wn;
+        lp = (1 - aLp) * hp + aLp * lp;
+        const d = dyn[i];
+        const env = rosinAir * av * (0.15 + 0.95 * d * d) + rosinCatch * catchEnv[i] * (cfg.vMin + (cfg.vMax - cfg.vMin) * d) * (0.3 + 0.7 * d);
+        force[i] += lp * env;
+      }
+    }
+
     const y = body(force);
+
+    // Dynamic velocity-to-brightness filter tracking instantaneous bow energy
+    const lpMax = cfg.velLpMax ?? cfg.body.lowpassHz ?? 6500;
+    const lpMin = cfg.velLpMin ?? Math.max(900, lpMax * 0.25);
+    let vLp = 0;
+    for (let i = 0; i < n; i++) {
+      const dEff = Math.min(1, Math.max(0, dyn[i] * (0.55 + 0.45 * swellArr[i])));
+      const fc = lpMin * (lpMax / lpMin) ** dEff;
+      const a = Math.exp((-2 * Math.PI * fc) / SR);
+      vLp = (1 - a) * y[i] + a * vLp;
+      y[i] = vLp;
+    }
+
     // the small resonator radiates little below its first membrane mode
     const w = (2 * Math.PI * cfg.highpassHz) / SR, al = Math.sin(w) / (2 * 0.707), cw = Math.cos(w);
     const a0 = 1 + al;
@@ -135,9 +197,30 @@ export function makeErhu(cfg) {
         y[i] = v;
       }
     }
+
+    // Subtle early-reflection room warmth (4 damped taps, ~10-29ms)
+    const roomMix = cfg.roomMix ?? 0.14;
+    if (roomMix > 0) {
+      const d1 = Math.round(0.0107 * SR), d2 = Math.round(0.0171 * SR);
+      const d3 = Math.round(0.0229 * SR), d4 = Math.round(0.0297 * SR);
+      const dry = Float64Array.from(y);
+      const aRoom = Math.exp((-2 * Math.PI * 3800) / SR);
+      let rLp = 0;
+      for (let i = 0; i < n; i++) {
+        let er = 0;
+        if (i >= d1) er += 0.48 * dry[i - d1];
+        if (i >= d2) er -= 0.36 * dry[i - d2];
+        if (i >= d3) er += 0.28 * dry[i - d3];
+        if (i >= d4) er -= 0.22 * dry[i - d4];
+        rLp = (1 - aRoom) * er + aRoom * rLp;
+        y[i] = dry[i] + roomMix * rLp;
+      }
+    }
+
     for (let i = 0; i < n; i++) y[i] *= cfg.gain;
     const fade = Math.round(0.03 * SR);
     for (let i = 0; i < fade; i++) y[n - 1 - i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fade);
+    y[0] = 0;
     y[n - 1] = 0;
     return y;
   }

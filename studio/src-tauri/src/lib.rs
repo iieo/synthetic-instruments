@@ -194,6 +194,13 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .manage(Fetches::default())
+        // Recording needs the microphone. Pinned explicitly instead of relying on the runtime default;
+        // macOS still asks once per app (TCC, NSMicrophoneUsageDescription). The camera is never needed.
+        .on_permission_request(|_, kind| match kind {
+            tauri::webview::PermissionKind::Microphone => tauri::webview::PermissionResponse::Allow,
+            tauri::webview::PermissionKind::Camera => tauri::webview::PermissionResponse::Deny,
+            _ => tauri::webview::PermissionResponse::Default,
+        })
         .invoke_handler(tauri::generate_handler![
             get_credential,
             set_api_key,

@@ -30,17 +30,19 @@ const body = {
 
 export const config = {
   beta: 0.09,
-  vMin: 0.07, vMax: 0.33,
+  vMin: 0.025, vMax: 0.35, velExp: 1.55,
   pressure: 0.62,
-  attack: 0.1,
+  attack: 0.12, catchTime: 0.012, catchRatio: 0.30,
   muS: 0.85, muD: 0.3, v0: 0.22,
-  hfLoss: 0.5,
+  hfLoss: 0.36, velHfLoss: 0.42,
+  velLpMin: 1200, velLpMax: 8500,
   t60: 1.4, t60Release: 0.3,
   bowNoise: 0.06,
+  bowMod: 0.16, rosinAir: 0.012, rosinCatch: 0.028, roomMix: 0.14,
   torsion: 0.4, torsionSpeed: 5, torsionLoss: 0.6,
   body,
   highpassHz: 300,
-  gain: 0.25,
+  gain: 0.26,
   tail: 0.45,
   // the player's ear: close to the skin the friction flattens the pitch by a few cents
   ear: () => 2.5,

@@ -1,5 +1,5 @@
 import { SR, rng } from '../lib/audio.mjs';
-import { clamp, noteSeed } from './synth/dsp.mjs';
+import { clamp, noteSeed, ceilPeak } from './synth/dsp.mjs';
 import { addMode } from './mallets/core.mjs';
 import { biquad } from './drums/dsp.mjs';
 import { simulate } from './rainstick/particles.mjs';
@@ -19,8 +19,8 @@ const WALL = [[420, 0.06], [760, 0.05], [1130, 0.045], [1580, 0.04], [2050, 0.03
 // Thorns are short cantilevers of different length; eight length classes stand in for all of them.
 const THORNS = 8, CANT2 = 6.267;
 const MAXLEN = { 'tilt-short': 8, 'tilt-long': 15, shake: 1.8 };
-// Fixed output scale: the loudest gesture (shake, full, velocity 1) peaks near -3 dBFS.
-const OUT_GAIN = 380;
+// Fixed output scale with transparent ceiling protection across fills and gestures.
+const OUT_GAIN = 960;
 
 function num(name, v, def, lo, hi) {
   if (v === undefined || v === null) return def;
@@ -50,10 +50,14 @@ export function render({ voice = 'tilt-short', velocity = 0.8, seed = 1, fill = 
     theta = () => 2 * DEG;
     tubeAcc = (t) => (X(t + dt) - 2 * X(t) + X(t - dt)) / (dt * dt);
   } else {
-    // Turned over within a quarter second, to a steeper angle the harder the gesture.
-    const top = voice === 'tilt-short' ? (45 + 35 * vel) * DEG : (25.5 + 9 * vel) * DEG;
-    theta = (t) => top * Math.min(1, t / 0.25) ** 2 * (3 - 2 * Math.min(1, t / 0.25));
-    pile = { repose: 22 * DEG, rate: 18 * (0.5 + 1.5 * vel), u0: 0.8 * vel };
+    // Begins right past the angle of repose so pebbles start cascading immediately, then tilts steeper.
+    const base = 24 * DEG;
+    const top = voice === 'tilt-short' ? (46 + 34 * vel) * DEG : (28 + 10 * vel) * DEG;
+    theta = (t) => {
+      const u = Math.min(1, t / 0.14);
+      return base + (top - base) * u * u * (3 - 2 * u);
+    };
+    pile = { repose: 16 * DEG, rate: 26 * (0.45 + 1.55 * vel), u0: 0.35 + 0.9 * vel };
   }
   const simLen = MAXLEN[voice];
   const events = simulate({ ...TUBE, N, theta, tubeAcc, pile, len: simLen, rand });
@@ -105,14 +109,18 @@ export function render({ voice = 'tilt-short', velocity = 0.8, seed = 1, fill = 
     for (let i = 0; i < n; i++) out[i] += 0.5 * hiss[i];
   });
 
-  return outs.map((x) => {
+  const velGain = 0.06 + 0.94 * vel ** 1.45;
+  const lpHz = clamp(3600 + 10400 * vel ** 1.15, 3000, 14000);
+  const res = outs.map((x) => {
     let y = biquad(x, 'hp', 80, 0.7);
-    y = biquad(y, 'lp', 14000, 0.6);
+    y = biquad(y, 'lp', lpHz, 0.6);
     const fi = Math.round(0.004 * SR), fo = Math.min(n, Math.round((tEnd + 0.35 > simLen ? 0.8 : 0.3) * SR));
-    for (let i = 0; i < n; i++) y[i] *= OUT_GAIN;
+    const gTot = OUT_GAIN * velGain;
+    for (let i = 0; i < n; i++) y[i] *= gTot;
     for (let i = 0; i < fi; i++) y[i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fi);
     for (let i = 0; i < fo; i++) y[n - 1 - i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fo);
     y[0] = 0; y[n - 1] = 0;
     return y;
   });
+  return ceilPeak(res, -0.9);
 }

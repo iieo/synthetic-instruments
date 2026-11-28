@@ -15,17 +15,17 @@ const PRESETS = {
   // Polyester strings plucked with a pick on the thumb and two fingers.
   pick: {
     t60: (f) => ({ lo: interp(f, 147, 4.5, 880, 2.2), hi: interp(f, 147, 0.55, 880, 0.45) }), fh: 3000,
-    contact: 0.003, noise: 0.04, click: 0.35, from: 0.075, back: 0.1, out: 0.83,
+    contact: 0.003, noise: 0.04, click: 0.35, from: 0.075, back: 0.1, out: 1.08,
   },
   // Silk: more internal friction, the highs die quickly and the note is shorter.
   silk: {
     t60: (f) => ({ lo: interp(f, 147, 3.0, 880, 1.5), hi: interp(f, 147, 0.3, 880, 0.25) }), fh: 2500,
-    contact: 0.0035, noise: 0.05, click: 0.3, from: 0.075, back: 0.08, out: 0.86,
+    contact: 0.0035, noise: 0.05, click: 0.3, from: 0.075, back: 0.08, out: 1.12,
   },
   // Bare fingertip instead of the pick: wide soft contact, no click.
   finger: {
     t60: (f) => ({ lo: interp(f, 147, 4.5, 880, 2.2), hi: interp(f, 147, 0.55, 880, 0.45) }), fh: 3000,
-    contact: 0.02, noise: 0.015, click: 0, from: 0.11, back: 0.1, out: 0.85,
+    contact: 0.02, noise: 0.015, click: 0, from: 0.11, back: 0.1, out: 1.10,
   },
 };
 
@@ -83,8 +83,10 @@ export function render({
   const ratio = pressCurve(n, FS, press, pressAt, pressTime);
   // pluckExcitation works at SR; asking for f0 / OS and OS times the widths gives the same shape at FS.
   const widthSec = (P.contact * (1 + 1.2 * (1 - v))) * (0.85 + 0.3 * r()) / C;
-  const excite = pluckExcitation({ f0: f0 / OS, beta, widthSec: widthSec * OS, noise: P.noise * v, noiseSec: 0.003 * OS, rand: r });
-  const amp = v ** 1.3;
+  const excite = pluckExcitation({ f0: f0 / OS, beta, widthSec: widthSec * OS, noise: P.noise * v ** 1.3, noiseSec: 0.003 * OS, rand: r });
+  const velCut = Math.min(6800, f0 * (1.08 + 14 * v ** 2.7));
+  design('lp', velCut, 0.7, 0, FS).run(excite);
+  const amp = v ** 1.28;
   for (let i = 0; i < excite.length; i++) excite[i] *= amp;
 
   // The player's hand stops the string after `duration`.
@@ -107,13 +109,16 @@ export function render({
   // The pick hitting the string: a few milliseconds of band-passed noise straight into the body.
   if (P.click > 0) {
     const bp = design('bp', 3200 + 1500 * r(), 1.2), m = Math.round(0.004 * SR);
-    for (let i = 0; i < m; i++) y[i] += P.click * v * bp.step(r() * 2 - 1) * Math.sin(Math.PI * i / m) ** 2;
+    for (let i = 0; i < m; i++) y[i] += P.click * v ** 1.5 * bp.step(r() * 2 - 1) * Math.sin(Math.PI * i / m) ** 2;
   }
   y = applyBody(y, BODY, 0.6);
   design('hp', 70, 0.8).run(y);
   design('lp', 7000, 0.7).run(y);
   // Hollow box radiating like a monopole: pressure rises with frequency below a few hundred hertz.
   design('hp', 260, 0.5).run(y);
-  for (let i = 0; i < y.length; i++) y[i] *= P.out;
+  for (let i = 0; i < y.length; i++) {
+    const sOut = y[i] * P.out;
+    y[i] = Math.abs(sOut) > 0.85 ? Math.sign(sOut) * (0.85 + 0.1 * Math.tanh((Math.abs(sOut) - 0.85) / 0.1)) : sOut;
+  }
   return edges(y, 0.0005, 0.02);
 }

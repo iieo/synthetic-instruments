@@ -52,7 +52,7 @@ const generateBeatTool = defineTool<BeatIn>({
     bars: nullable(int('Länge eines Patterns in Takten: 1, 2, 4 oder 8')),
     sections: nullable(bool('Abschnitte (Intro, Verse, Drop …) statt eines Patterns')),
     mode: oneOf(['pattern', 'song']),
-    seed: nullable(int('Zufallsstartwert; null: neuer Zufall')),
+    seed: nullable(int('Zufallsstartwert; null: Seed des Song-Briefs, ohne Brief neuer Zufall')),
     parts: nullable(obj({ drums: bool(), bass: bool(), chords: bool(), melody: bool() }, 'Welche Teile; null: alle')),
   }),
   describe: (i) => [
@@ -74,7 +74,7 @@ const generateBeatTool = defineTool<BeatIn>({
     if (i.bars !== null) spec.bars = i.bars;
     if (i.sections !== null) spec.sections = i.sections;
     if (i.parts) spec.parts = i.parts;
-    const seed = i.seed ?? Math.floor(Math.random() * 1_000_000);
+    const seed = i.seed ?? getProject().songBrief?.seed ?? Math.floor(Math.random() * 1_000_000);
     const plan = generateBeat(spec, seed, getManifest() ?? undefined);
     const res = applyBeatPlan(plan, { mode: i.mode });
     const p = getProject();

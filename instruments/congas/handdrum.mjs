@@ -394,7 +394,7 @@ export function strike(drum, stroke, opts) {
   const split = drum.split ?? 0.004, splitJ = drum.splitJ ?? 16;
   const thS = stroke.th ?? 0;
   const rs = clamp(stroke.rs, 0, 0.985);
-  const sigP = stroke.patch;
+  const sigP = stroke.patch * (1.35 - 0.35 * vel);
   const press = opts.press || null;
   const pressK = opts.pressK || 0;
   const pRest = opts.pressRest || null;
@@ -433,7 +433,10 @@ export function strike(drum, stroke, opts) {
     // Listener in the room rather than at one point: modes with nodal diameters reach it with their
     // rms directivity and a fixed sign per mode, so the level does not hinge on the strike angle.
     const ang = md.m ? (((md.m * 7 + md.n * 13 + (th0 > 0 ? 5 : 0)) % 3 === 0 ? -1 : 1) * Math.SQRT1_2) : 1;
-    W[i] = (md.m ? md.A * ang : -md.nu) * eff * radSat(ka);
+    // Harder strikes excite upper membrane modes more strongly than soft strikes (velocity-to-timbre).
+    const fRatio = Math.max(1, f / (drum.head.f01 * tune));
+    const vTilt = fRatio ** (-0.75 * (1 - vel));
+    W[i] = (md.m ? md.A * ang : -md.nu) * eff * radSat(ka) * vTilt;
     const cRad = (sides * RHO_AIR * C_AIR * (w / C_AIR) ** 2 * (md.A * eff) ** 2) / (4 * Math.PI) * radSat(ka) ** 2;
     let al = (w * etaOf(drum.head.eta, f)) / 2 + cRad / (2 * md.M);
     let alA = 0;
@@ -464,8 +467,10 @@ export function strike(drum, stroke, opts) {
   } else B = { om: new Float64Array(0), M: new Float64Array(0), nu: new Float64Array(0), alpha: new Float64Array(0), W: new Float64Array(0) };
 
   // ---- phase A: contact, at OS times the sample rate ----
-  const v0 = Math.max(0.05, stroke.vmax * vel ** 0.8);
-  const Tc = stroke.T0 * v0 ** -0.2;
+  const velCurve = 0.04 + 0.96 * vel ** 1.38;
+  const v0 = Math.max(0.05, stroke.vmax * velCurve);
+  const T0eff = stroke.T0 * (1.42 - 0.42 * vel);
+  const Tc = T0eff * v0 ** -0.2;
   const OS = clamp(Math.ceil(48 / (Tc * SR)), 2, 16);
   const dt = 1 / (SR * OS);
   const zr = new Float64Array(K), zi = new Float64Array(K), cr = new Float64Array(K), ci = new Float64Array(K), bk = new Float64Array(K);
@@ -483,7 +488,7 @@ export function strike(drum, stroke, opts) {
   };
   const A = contact({
     K, pc, om, zr, zi, cr, ci, bk, nu, W, back, air, OS, dt, v0, mh: stroke.mass,
-    Kh: stroke.mass * (3.2145 / stroke.T0) ** 2.5, lam: (1.5 * (1 - (stroke.e ?? 0.4))) / v0,
+    Kh: stroke.mass * (3.2145 / T0eff) ** 2.5, lam: (1.5 * (1 - (stroke.e ?? 0.4))) / v0,
     aUp: stroke.lift ? v0 / stroke.lift : 0, maxA: Math.round(0.03 * SR),
   });
   const nA = A.nA;
@@ -546,18 +551,17 @@ export function strike(drum, stroke, opts) {
       e = Math.max(f, e * dk);
       z[n] = (2 * r() - 1) * e;
     }
-    const zb = biquad(biquad(z, 'bp', fc * (0.92 + 0.16 * r()), q), 'lp', 9000, 0.7);
-    const gz = gn * pk * vel ** 0.5;
+    const zb = biquad(biquad(z, 'bp', fc * (0.68 + 0.48 * vel) * (0.92 + 0.16 * r()), q), 'lp', 5000 + 5500 * vel, 0.7);
+    const gz = gn * pk * (0.18 + 1.05 * vel ** 1.35);
     for (let n = 0; n < nN; n++) y[n] += gz * zb[n];
   }
   return { y, nA, Tc, v0 };
 }
 
-// In place: fourth-order Butterworth high-pass at 18 Hz against DC, and a second-order low-pass at
-// 12 kHz. No mode lies that high, but an impact shorter than a sample would otherwise reach the
-// output as a one-sample spike.
-function sections(x) {
-  const secs = [['hp', 18, 0.5412], ['hp', 18, 1.3066], ['lp', 12000, 0.7071]];
+// In place: fourth-order Butterworth high-pass at 18 Hz against DC, and a velocity-responsive low-pass
+// so soft hits stay warm and hard hits open up cleanly.
+function sections(x, lpHz = 12000) {
+  const secs = [['hp', 18, 0.5412], ['hp', 18, 1.3066], ['lp', lpHz, 0.7071]];
   for (const [type, f, q] of secs) {
     const w = (2 * Math.PI * f) / SR, c = Math.cos(w), al = Math.sin(w) / (2 * q), a0 = 1 + al;
     const b0 = (type === 'hp' ? (1 + c) / 2 : (1 - c) / 2) / a0, b1 = (type === 'hp' ? -(1 + c) : 1 - c) / a0;
@@ -571,11 +575,40 @@ function sections(x) {
   return x;
 }
 
-// Final shaping of a stroke: DC-free, smooth onset, tail trimmed to the audible part.
-export function finish(y, gain, attack = 6) {
-  const z = trimTail(y, -72);
-  for (let i = 0; i < z.length; i++) z[i] *= gain;
-  sections(z);
+// Subtle warm room early reflections (3 taps) to soften direct-line dryness.
+function earlyRoom(x, wet = 0.14) {
+  const n = x.length;
+  const taps = [
+    [Math.round(0.0085 * SR), 0.52],
+    [Math.round(0.0173 * SR), 0.32],
+    [Math.round(0.0281 * SR), 0.18],
+  ];
+  const r = new Float64Array(n);
+  for (const [d, g] of taps) {
+    for (let i = d; i < n; i++) r[i] += g * x[i - d];
+  }
+  // Gently damp reflections with a 1-pole low-pass (~3.2 kHz).
+  const a = Math.exp((-2 * Math.PI * 3200) / SR);
+  let lp = 0;
+  for (let i = 0; i < n; i++) {
+    lp = r[i] + a * (lp - r[i]);
+    x[i] += wet * lp;
+  }
+  return x;
+}
+
+// Final shaping of a stroke: DC-free, subtle room air, smooth onset, tail trimmed to the audible part.
+export function finish(y, gain, attack = 6, vel = 1, { tame = 0 } = {}) {
+  const z = trimTail(y, -58);
+  const vRef = Math.max(0.15, 0.04 + 0.96 * vel ** 1.38);
+  for (let i = 0; i < z.length; i++) {
+    let s = z[i] * gain;
+    if (tame > 0) s = s / (1 + (tame * Math.abs(s)) / vRef);
+    z[i] = s;
+  }
+  const lpHz = clamp(2000 + 10000 * vel ** 1.35, 1600, 12000);
+  sections(z, lpHz);
+  earlyRoom(z, 0.14);
   return edges(z, attack, Math.min(0.03 * SR, z.length * 0.2));
 }
 
@@ -604,8 +637,9 @@ export function shellClick({ R, h, E = 1e10, rho = 650, eta = 0.012, T, vel, r, 
     if (f > fMax) break;
     for (const [ff, ga] of [[f, 1], [f * (1.35 + 0.1 * r()), 0.5]]) {
       if (ff > fMax) continue;
+      const vAmp = 0.04 + 0.96 * vel ** 1.38;
       // Every ring mode takes the same velocity from a point impulse; radiated pressure grows with f.
-      const A = vel * ga * (0.6 + 0.8 * r()) * (ff / 1000);
+      const A = vAmp * ga * (0.6 + 0.8 * r()) * (ff / 1000);
       const al = (TAU * ff * (eta + 0.004 * Math.sqrt(ff / 1000))) / 2;
       const lim = Math.min(len, Math.ceil((Math.log(1e5) * SR) / al));
       const c1 = Math.exp(-al / SR) * Math.cos((TAU * ff) / SR), s1 = Math.exp(-al / SR) * Math.sin((TAU * ff) / SR);

@@ -18,6 +18,7 @@ const INTERVAL = 25; // ms between scheduler runs
 const START_DELAY = 0.06;
 /** Fade when a loop jump cuts an audio clip. */
 const AUDIO_CUT = 0.004;
+const RECORD_SONG_TICKS = 1000 * 4 * PPQ;
 
 export interface TransportState {
   playing: boolean;
@@ -88,6 +89,9 @@ export class Transport {
   }
 
   get state() { return useTransport.getState(); }
+
+  /** Loop region [from, to) in timeline ticks while playing; playback wraps at `to`. */
+  get playRange(): [number, number] { return [this.range[0], this.range[1]]; }
 
   setMode(mode: PlayMode) {
     if (mode === this.state.mode) return;
@@ -258,6 +262,8 @@ export class Transport {
     const { mode, loop } = this.state;
     if (mode === 'song' && loop && loop[1] > loop[0]) return loop;
     const r = loopRange(project, mode, this.patternId);
+    // Recording in song mode without a loop runs on past the song end instead of wrapping to bar 1.
+    if (mode === 'song' && this.state.recording) return [r[0], Math.max(r[1], RECORD_SONG_TICKS)];
     return [r[0], Math.max(r[0] + 1, r[1])];
   }
 
@@ -352,6 +358,8 @@ export class Transport {
   }
 
   private click(time: number, accent: boolean) {
+    // The click bypasses the mixer, so it waits for the latency compensation like the music does.
+    time += this.graph.latency;
     const osc = new OscillatorNode(this.ctx, { frequency: accent ? 1760 : 1320 });
     const g = new GainNode(this.ctx, { gain: 0 });
     g.gain.setValueAtTime(0, time);

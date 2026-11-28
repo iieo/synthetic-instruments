@@ -58,16 +58,17 @@ function synth(p, notes, v, gate, r) {
   }
   const env = envelope({ ...p.amp, gate });
   const fl = new Ladder(FS), fr = new Ladder(FS);
-  const base = p.cutoff + 0.6 * midiToHz(Math.min(...notes));
+  const base = p.cutoff * (0.45 + 0.75 * v) + 0.6 * midiToHz(Math.min(...notes));
+  const velAmp = 0.05 + 0.95 * v ** 1.25;
   for (let i = 0; i < n; i++) {
     const t = i / FS;
-    const fc = base + p.envAmt * (0.25 + 0.75 * v * v) * Math.exp(-t / p.envTau);
+    const fc = base + p.envAmt * (0.18 + 0.92 * v * v) * Math.exp(-t / p.envTau);
     fl.set(fc, p.res); fr.set(fc, p.res);
-    const g = env(t) * (0.55 + 0.45 * v);
+    const g = env(t) * velAmp;
     L[i] = fl.tick(L[i], p.drive) * g;
     R[i] = fr.tick(R[i], p.drive) * g;
   }
-  return finish([L, R], OS, { gain: p.gain });
+  return finish([L, R], OS, { gain: p.gain * 1.15 });
 }
 
 function additive(p, notes, v, gate, r) {
@@ -87,8 +88,8 @@ function additive(p, notes, v, gate, r) {
     }
   }
   const env = envelope({ ...p.amp, gate });
-  const g0 = 0.6 + 0.4 * v;
-  for (let i = 0; i < n; i++) { const g = env(i / SR) * g0 * p.gain; L[i] *= g; R[i] *= g; }
+  const g0 = 0.05 + 0.95 * v ** 1.3;
+  for (let i = 0; i < n; i++) { const g = env(i / SR) * g0 * p.gain * 1.12; L[i] *= g; R[i] *= g; }
   return finish([L, R], 1, {});
 }
 

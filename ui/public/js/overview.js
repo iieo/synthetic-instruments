@@ -78,16 +78,52 @@ function docToggle(inst, card) {
   return [btn, box];
 }
 
+// Library, author and license of a recorded instrument; the attribution when the license requires it.
+function originInfo(inst) {
+  const o = inst.origin;
+  if (!o || o.kind !== 'open-source') return null;
+  const box = el('p', { class: 'origin' },
+    el('span', { text: `Aufnahme: ${o.library}, ${o.author}. Lizenz: ` }),
+    el('a', { href: o.licenseUrl, target: '_blank', rel: 'noopener', text: o.licenseName || o.license }));
+  if (o.attributionRequired && o.attribution) box.append(el('span', { class: 'credit', text: `Namensnennung: ${o.attribution}` }));
+  return box;
+}
+
+function noticesToggle(root) {
+  const box = el('div', { class: 'doc notices', hidden: true });
+  const btn = el('button', { class: 'btn ghost', type: 'button', 'aria-expanded': 'false', text: 'Lizenzen und Quellen' });
+  btn.addEventListener('click', async () => {
+    const open = box.hidden;
+    box.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    if (!open || box.dataset.loaded) return;
+    box.textContent = 'Lade …';
+    try {
+      const res = await fetch('/api/notices');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      box.innerHTML = markdown(await res.text());
+      box.dataset.loaded = '1';
+    } catch (e) {
+      box.textContent = `Lizenzangaben konnten nicht geladen werden: ${e.message}`;
+    }
+  });
+  return [btn, box];
+}
+
 export function renderOverview(root, { onPlay }) {
   stopDemo();
   root.replaceChildren();
   const refresh = async () => { await loadInstruments(); renderOverview(root, { onPlay }); };
+  const available = store.instruments.filter((i) => i.available);
+  const recorded = available.filter((i) => i.origin && i.origin.kind === 'open-source').length;
+  const [noticesBtn, noticesBox] = noticesToggle(root);
   const head = el('div', { class: 'view-head' },
     el('div', {},
       el('h1', { text: 'Instrumente' }),
-      el('p', { class: 'muted', text: `${store.instruments.filter((i) => i.available).length} Instrumente, jeder Ton wird beim Spielen neu aus Physik berechnet. Keine Samples.` })),
-    el('button', { class: 'btn ghost', type: 'button', text: 'Liste aktualisieren', onclick: () => refresh().catch(() => {}) }));
-  root.append(head);
+      el('p', { class: 'muted', text: `${available.length} Instrumente. ${available.length - recorded} rechnen jeden Ton beim Spielen neu aus Physik, ${recorded} sind Aufnahmen aus freien Sample-Bibliotheken.` })),
+    el('div', { class: 'actions' }, noticesBtn,
+      el('button', { class: 'btn ghost', type: 'button', text: 'Liste aktualisieren', onclick: () => refresh().catch(() => {}) })));
+  root.append(head, noticesBox);
 
   const byCat = new Map();
   for (const inst of store.instruments) {
@@ -116,6 +152,7 @@ export function renderOverview(root, { onPlay }) {
           el('span', { class: 'tag', text: inst.category })),
         el('p', { class: 'meta', text: inst.available ? rangeText(inst) : 'Nicht verfügbar' }),
         inst.available ? desc : el('p', { class: 'error', text: `Lässt sich gerade nicht laden: ${inst.error || 'unbekannter Fehler'}` }),
+        originInfo(inst),
         actions,
         docParts[1] || null,
       );

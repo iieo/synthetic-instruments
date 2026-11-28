@@ -47,12 +47,12 @@ export function loadedModes(rho, { mMax = 10, kMax = 40, N = 1200, G = 200 } = {
   const modes = [];
   for (let m = 0; m <= mMax; m++) {
     let n = 0, kPrev = 0.05, uPrev = shoot(m, kPrev * kPrev, rho, N);
-    const dk = 0.04;
+    const dk = 0.08;
     for (let k = kPrev + dk; k <= kMax; k += dk) {
       const u = shoot(m, k * k, rho, N);
       if (uPrev * u < 0) {
         let a = kPrev, b = k, ua = uPrev;
-        for (let it = 0; it < 50; it++) {
+        for (let it = 0; it < 30; it++) {
           const c = 0.5 * (a + b), uc = shoot(m, c * c, rho, N);
           if (ua * uc <= 0) b = c; else { a = c; ua = uc; }
         }

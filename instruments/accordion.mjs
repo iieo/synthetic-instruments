@@ -8,7 +8,7 @@ export const meta = { name: 'Accordion', range: [40, 93] };
 
 const OS = 4;
 // Fixed output scale: the loudest musette note at velocity 1 peaks near -3 dBFS.
-const OUT_GAIN = 0.47;
+const OUT_GAIN = 0.52;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 // Steel reeds on thick plates: longer and set wider than harmonica reeds; each reed has its own
@@ -68,7 +68,7 @@ export function render({
     const rr = i < nHold ? 1 : Math.max(0, 1 - (i - nHold) / (tRel * SR));
     const shake = vib ? 1 + 0.25 * vib.depth * Math.sin(2 * Math.PI * vib.rate * t) : 1;
     pallet[i] = 0.5 - 0.5 * Math.cos(Math.PI * rr);
-    P[i] = Pnom * a * pallet[i] * (1 + 0.015 * drift[i]) * shake;
+    P[i] = Pnom * a * pallet[i] * (1 + 0.025 * drift[i]) * shake;
   }
 
   const kAt = bend ? (t) => 2 ** ((bend * Math.min(1, t / 0.15)) / 6) : null;
@@ -84,11 +84,12 @@ export function render({
   for (let i = 1; i < flow.length; i++) dU[i] = (flow[i] - flow[i - 1]) * SR * OS;
   const x = decimator(OS)(dU);
 
-  // Reed block, pallet holes and grille: a low-mid cavity bump and a soft treble roll-off.
-  const grille = new Svf(), grille2 = new Svf(), cavity = new Svf(), dc = new DcBlock(40);
-  grille.set(voice === 'musette' ? 5000 : 3200, 0.6);
-  grille2.set(8000, 0.6);
+  // Reed block, pallet holes and grille: a low-mid cavity bump and velocity-coupled treble roll-off.
+  const grille = new Svf(), grille2 = new Svf(), cavity = new Svf(), airBp = new Svf(), dc = new DcBlock(40);
+  grille.set(voice === 'musette' ? 3600 + 2200 * v : 2400 + 1300 * v, 0.6);
+  grille2.set(7600, 0.6);
   cavity.set(voice === 'musette' ? 900 : 450, 1.4);
+  airBp.set(2200, 0.8);
   const y = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     let s = grille2.tick(grille.tick(x[i]));
@@ -102,8 +103,25 @@ export function render({
   // Floored against the peak so that a weak sustain cannot inflate the attack: no note peaks
   // above 5 * OUT_GAIN * level.
   rms = Math.max(Math.sqrt(rms / nHold), pk / 5) || 1;
+  // Subtle bellows air turbulence around the reed slots, scaled to the normalized signal.
+  const airAmt = 0.012 * (0.3 + 0.7 * v) * rms;
+  for (let i = 0; i < n; i++) {
+    const t = i / SR;
+    const a = t < tAtk ? 0.5 - 0.5 * Math.cos((Math.PI * t) / tAtk) : 1;
+    airBp.tick((2 * r() - 1) * a * pallet[i]);
+    y[i] += airAmt * airBp.bp * airBp.k;
+  }
+  // Subtle room early reflections (damped 3-tap) for natural acoustic depth.
+  const d1 = Math.round(0.011 * SR), d2 = Math.round(0.019 * SR), d3 = Math.round(0.029 * SR);
+  const dry = Float64Array.from(y);
+  let rLp = 0;
+  for (let i = 0; i < n; i++) {
+    const refl = (i >= d1 ? 0.14 * dry[i - d1] : 0) + (i >= d2 ? 0.09 * dry[i - d2] : 0) + (i >= d3 ? 0.06 * dry[i - d3] : 0);
+    rLp += 0.32 * (refl - rLp);
+    y[i] = dry[i] + rLp;
+  }
   const level = { musette: 0.3, bass: 0.32, chord: 0.2 }[voice] ?? 0.3;
-  const gain = (OUT_GAIN * level * (0.35 + 0.65 * v)) / rms;
+  const gain = (OUT_GAIN * level * (0.03 + 0.97 * v ** 1.5)) / rms;
   const fade = Math.round(0.004 * SR);
   for (let i = 0; i < n; i++) y[i] *= gain;
   for (let i = 0; i < fade; i++) { y[n - 1 - i] *= i / fade; y[i] *= i / fade; }

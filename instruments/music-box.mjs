@@ -9,8 +9,8 @@ export const meta = { name: 'Music Box', range: [53, 100] };
 // touches the tooth in the milliseconds before that.
 export const PLUCK_AT = 0.012;
 
-// Fixed output scale: the loudest tooth at velocity 1 over all options peaks near -3 dBFS.
-const OUT_GAIN = 0.76;
+// Fixed output scale: balanced around -23 dBFS at velocity 0.85 with soft-ceiling headroom at 1.0.
+const OUT_GAIN = 0.95;
 // The tune sums many teeth; its fixed gain keeps the loudest of many seeds near -3 dBFS.
 const TUNE_GAIN = 0.53;
 
@@ -65,19 +65,22 @@ export function render({ midi = 72, velocity = 0.8, seed = 1, ring, damper = 0.1
   const input = new Float64Array(at + L);
   input.set(pulse, at);
   // Bass teeth are wider and get longer pins, so they swing further.
-  const lift = (0.25 + 0.75 * vel) * clamp((523 / f1) ** 0.3, 0.8, 1.6);
+  const lift = (0.05 + 0.95 * vel ** 1.48) * clamp((523 / f1) ** 0.3, 0.8, 1.6);
+  const upperVel = 0.14 + 2.4 * vel ** 1.8;
   // Mode amplitudes as root bending moment: a tip deflection puts 1/beta^4 into each mode, the
-  // moment at the clamp weighs it by beta^2, so the overtones enter with (beta1/beta_n)^2; all overtones get an extra tonal factor 1.6.
+  // moment at the clamp weighs it by beta^2, so the overtones enter with (beta1/beta_n)^2; all overtones get an extra tonal factor 1.8.
   betas.forEach((b, n) => {
     const f = f1 * (b / betas[0]) ** 2 * (n ? jit(0.004) : 1);
     if (f > 0.42 * SR) return;
-    const tau = Math.min(tau1, 900 / (Math.PI * f));
-    const amp = lift * (n % 2 ? -1 : 1) * (betas[0] / b) ** 2 * (n ? 1.6 : 1);
+    const tau = n === 0 ? tau1 : Math.min(tau1 * 0.85, 3600 / (Math.PI * f));
+    const amp = lift * (n % 2 ? -1 : 1) * (betas[0] / b) ** 2 * (n ? 2.4 * upperVel : 1);
     addMode(tooth, input, { f, tau, amp, tauDamped: 0.015, dampAt: ringN });
   });
+  // Comb-base sympathetic doublet adds delicate shimmer to the ringing tooth.
+  addMode(tooth, input, { f: f1 * (1 + 0.0032 + 0.0024 * rand()), tau: tau1 * 0.82, amp: 0.34 * lift, tauDamped: 0.015, dampAt: ringN });
   // Twisting of the tooth when the pin catches it off centre: a weak torsional mode.
   const ft = f1 * 4.1 * jit(0.03);
-  if (ft < 0.4 * SR) addMode(tooth, input, { f: ft, tau: 300 / (Math.PI * ft), amp: 0.03 * lift * jit(0.3), tauDamped: 0.01, dampAt: ringN });
+  if (ft < 0.4 * SR) addMode(tooth, input, { f: ft, tau: 1100 / (Math.PI * ft), amp: 0.11 * lift * upperVel * jit(0.3), tauDamped: 0.01, dampAt: ringN });
 
   // Damper buzz: a thin wire spring rattles against a tooth that is still moving, until the tooth
   // is quiet. Rendered before the pluck.
@@ -95,7 +98,7 @@ export function render({ midi = 72, velocity = 0.8, seed = 1, ring, damper = 0.1
     }
   }
   // The tick of the pin leaving the tooth tip.
-  const tick = contactNoise(len - at, T, 0.05 * lift, rand);
+  const tick = contactNoise(len - at, T, 0.095 * lift * (0.35 + 0.85 * vel), rand);
 
   const out = new Float64Array(len);
   for (let i = 0; i < len; i++) out[i] = 0.2 * tooth[i] + pre[i] + (i >= at ? tick[i - at] : 0);
@@ -105,7 +108,12 @@ export function render({ midi = 72, velocity = 0.8, seed = 1, ring, damper = 0.1
   }
   let x1 = 0, y1 = 0;
   const a = Math.exp(-2 * Math.PI * 120 / SR);
-  for (let i = 0; i < len; i++) { const y = a * (y1 + out[i] - x1); x1 = out[i]; y1 = y; out[i] = y * OUT_GAIN; }
+  for (let i = 0; i < len; i++) {
+    const y = a * (y1 + out[i] - x1);
+    x1 = out[i]; y1 = y;
+    const s = y * OUT_GAIN;
+    out[i] = Math.abs(s) > 0.84 ? Math.sign(s) * (0.84 + 0.1 * Math.tanh((Math.abs(s) - 0.84) / 0.1)) : s;
+  }
   out[0] = 0;
   return fadeTail(out, 0.05);
 }

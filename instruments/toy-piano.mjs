@@ -42,7 +42,7 @@ const PRESETS = {
   },
 };
 
-const OUT_GAIN = 1.05;
+const OUT_GAIN = 1.85;
 const FUND_T60 = [[261, 2.4], [523, 1.9], [1046, 1.4], [2093, 0.9]];
 const WEIGHTS = [1, 0.8, 0.45, 0.25];
 
@@ -77,21 +77,32 @@ export function render({ midi = 72, velocity = 0.8, preset = 'upright', tuning =
   const f1 = midiToHz(midi) * (tuning === 'toy' ? 2 ** (toyCents(midi) / 1200) : 1);
   // Struck close to the free end of the rod; every mode is near an antinode there.
   const xs = 0.82 + 0.06 * rand();
-  const speed = 0.12 + 0.88 * vel;
-  const contact = contactTime(0.28e-3, 1.5, speed);
-  const force = hertzPulse(contact, 1.5, speed);
+  const speed = 0.04 + 0.96 * vel ** 1.48;
+  const contact = contactTime(0.55e-3, 1.8, 0.2 + 1.45 * vel ** 1.4);
+  const force = hertzPulse(contact, 1.8, speed);
 
   const T1 = logInterp(FUND_T60, f1) * P.t60;
   const modes = [];
+  const overVel = 0.25 + 1.25 * vel ** 1.5;
   clampedFreeRatios.slice(0, WEIGHTS.length).forEach((r, n) => {
     const f = f1 * r * (n === 0 ? 1 : jitter(rand, 0.012));
     if (f > 18000) return;
-    const tau = n === 0 ? T1 / 6.91 : (1400 * P.t60 * (f / 2000) ** -0.3) / (Math.PI * f);
-    const amp = (clampedFreeShape(n, xs) / 2) * WEIGHTS[n] * jitter(rand, 0.08) / (1 + (f / 9000) ** 2);
-    // Two bending planes of a rod that is not perfectly round: a weaker, slightly higher twin.
-    const split = (n === 0 ? 1 + 2.5 * rand() : 4 + 10 * rand()) / 1200;
-    modes.push({ f, tau, amp }, { f: f * 2 ** split, tau: tau * 1.2, amp: amp * (0.15 + 0.2 * rand()) });
+    const tau = n === 0 ? T1 / 6.91 : (2400 * P.t60 * (f / 2000) ** -0.3) / (Math.PI * f);
+    const velScale = n === 0 ? 1 : overVel;
+    const amp = (clampedFreeShape(n, xs) / 2) * WEIGHTS[n] * velScale * jitter(rand, 0.08) / (1 + (f / 12000) ** 2);
+    // Two bending planes of a rod that is not perfectly round: a slightly higher twin for organic shimmer.
+    const split = (n === 0 ? 3.5 + 4.5 * rand() : 6 + 14 * rand()) / 1200;
+    modes.push({ f, tau, amp }, { f: f * 2 ** split, tau: tau * 1.18, amp: amp * (0.3 + 0.22 * rand()) });
   });
+  // Asymmetric rail-mounting harmonic: louder strikes bend the rod against the rail, exciting 2*f1 & 3*f1.
+  if (2 * f1 < 18000) {
+    const railAmp = modes[0].amp * (0.02 + 0.45 * vel ** 1.7);
+    modes.push({ f: 2 * f1 * jitter(rand, 0.004), tau: (T1 / 6.91) * 0.45, amp: railAmp });
+  }
+  if (3 * f1 < 18000) {
+    const railAmp3 = modes[0].amp * (0.01 + 0.24 * vel ** 1.9);
+    modes.push({ f: 3 * f1 * jitter(rand, 0.006), tau: (T1 / 6.91) * 0.3, amp: railAmp3 });
+  }
 
   const start = 1;
   const len = Math.ceil(decayLength(modes.map((m) => m.tau), 60, 8) * SR) + start;
@@ -123,9 +134,22 @@ export function render({ midi = 72, velocity = 0.8, preset = 'upright', tuning =
   noiseBurst(rod, start, Math.round(0.004 * SR), 0.03 * speed, 300, 3500, rand);
 
   const out = P.body(rod);
+  // Subtle wooden-box / room early reflections.
+  const d1 = Math.round(0.01 * SR), d2 = Math.round(0.017 * SR), d3 = Math.round(0.026 * SR);
+  const dry = Float64Array.from(out);
+  let rLp = 0;
+  for (let i = 0; i < len; i++) {
+    const refl = (i >= d1 ? 0.15 * dry[i - d1] : 0) + (i >= d2 ? 0.1 * dry[i - d2] : 0) + (i >= d3 ? 0.06 * dry[i - d3] : 0);
+    rLp += 0.32 * (refl - rLp);
+    out[i] = dry[i] + rLp;
+  }
   const g = OUT_GAIN * P.gain * (261.6 / f1) ** -0.1;
   for (let i = 0; i < len; i++) out[i] *= g;
   dcBlock(out, 20);
+  for (let i = 0; i < len; i++) {
+    const s = out[i];
+    if (Math.abs(s) > 0.82) out[i] = Math.sign(s) * (0.82 + 0.08 * Math.tanh((Math.abs(s) - 0.82) / 0.08));
+  }
   fadeTail(out, 0.05);
   out[0] = 0;
   return out;

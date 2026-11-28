@@ -32,7 +32,7 @@ const PRESETS = {
   full: { ranks: ['bourdon16', 'diapason8', 'oboe8', 'clairon4'], level: 5.2 },
 };
 
-const OUT_GAIN = 0.1;
+const OUT_GAIN = 0.044;
 // Rounding of the slot edges: the flow does not switch on abruptly when the tip clears the slot.
 const EDGE = 0.07;
 
@@ -68,19 +68,21 @@ export function render({
   const trem = onOff('tremolo', tremolo, false);
   const rand = rng(noteSeed(seed, [midi], `harmonium-${preset}`));
 
-  const p0 = 0.15 + 0.85 * vel;
-  const tauOn = 0.006, tauOff = 0.025 + 0.02 * (130 / midiToHz(midi)) ** 0.4;
+  const p0 = 0.12 + 0.88 * vel ** 1.25;
+  const tauOn = 0.008 + 0.012 * (1 - vel), tauOff = 0.025 + 0.02 * (130 / midiToHz(midi)) ** 0.4;
   const nOut = Math.round((dur + 7 * tauOff + 0.02) * SR);
   const n = nOut * OS;
   const gate = Math.round(dur * FS);
 
-  // Wind in the reservoir: steady pressure with a slow wobble from the treadles, optional tremulant.
-  const pump = 0.7 + 0.3 * rand(), pumpPh = 2 * Math.PI * rand();
+  // Wind in the reservoir: steady pressure with organic treadle/bellows drift, optional tremulant.
+  const pump = 0.85 + 0.45 * rand(), pumpPh = 2 * Math.PI * rand();
+  const pump2 = 2.1 + 0.8 * rand(), pumpPh2 = 2 * Math.PI * rand();
   const press = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     const t = i / FS;
     const valve = i < gate ? 1 - Math.exp(-t / tauOn) : (1 - Math.exp(-gate / FS / tauOn)) * Math.exp(-(i - gate) / FS / tauOff);
-    let p = p0 * valve * (1 + 0.015 * Math.sin(2 * Math.PI * pump * t + pumpPh));
+    const drift = 1 + 0.045 * Math.sin(2 * Math.PI * pump * t + pumpPh) + 0.02 * Math.sin(2 * Math.PI * pump2 * t + pumpPh2);
+    let p = p0 * valve * drift;
     if (trem) p *= 1 + 0.12 * Math.sin(2 * Math.PI * 5.6 * t);
     press[i] = p;
   }
@@ -90,44 +92,65 @@ export function render({
     const R = RANKS[name];
     const f = midiToHz(midi + R.shift) * 2 ** (R.cents / 1200);
     const dphi = f / FS;
+    // Slight sympathetic/detuned twin (~4–7 cents) for organic wooden-reed-box beating.
+    const twinCents = 4.5 + 3.2 * rand();
+    const dphi2 = (f * 2 ** (twinCents / 1200)) / FS;
     // A self-excited reed grows like a van der Pol oscillator: logistic in the squared amplitude.
     const sigma = 8 * Math.sqrt(f) * (0.6 + 0.4 * p0), a0 = 0.02;
     const k0 = 1 / (a0 * a0) - 1;
     const [lpHz, fmHz, fmQ, fmG, hpHz] = R.cell;
     const lp = new SVF(FS), fm = new SVF(FS), hp = new SVF(FS);
-    lp.set(lpHz, 0.6); fm.set(fmHz, fmQ); hp.set(hpHz, 0.6);
-    let phi = rand(), prev = 0;
+    lp.set(lpHz * (0.16 + 0.96 * vel ** 1.5), 0.65); fm.set(fmHz, fmQ); hp.set(hpHz, 0.6);
+    const effFmG = fmG * (0.35 + 0.9 * vel);
+    let phi = rand(), phi2 = rand(), prev = 0;
     // Bass reeds are wider and longer, their slots pass more air per swing.
     const g = R.gain * (261.6 / f) ** 0.85;
     for (let i = 0; i < n; i++) {
       const p = press[i];
       const grow = 1 / Math.sqrt(1 + k0 * Math.exp(-2 * sigma * i / FS));
-      const A = (0.9 + 0.5 * p) * Math.sqrt(Math.max(p, 0) / p0) * grow;
-      const x = A * Math.sin(2 * Math.PI * phi);
-      phi += dphi; if (phi >= 1) phi -= 1;
+      const pRatio = Math.max(p, 0) / p0;
+      const A = (0.72 + 0.78 * p) * Math.sqrt(pRatio) * grow;
+      // Free reeds flatten slightly under higher bellows pressure; subtle pitch breathing.
+      const pMod = 1 - 0.0022 * (p - p0);
+      const x = A * (Math.sin(2 * Math.PI * phi) + 0.26 * Math.sin(2 * Math.PI * phi2));
+      phi += dphi * pMod; if (phi >= 1) phi -= 1;
+      phi2 += dphi2 * pMod; if (phi2 >= 1) phi2 -= 1;
       const area = 0.02 + soft(x - R.e) + R.back * soft(-x - R.e);
       const U = area * Math.sqrt(Math.max(p, 0));
-      // Radiated pressure follows the change of volume flow through the slot.
-      let v = (U - prev) * (FS / (2 * Math.PI * 440));
+      // Radiated pressure follows the change of volume flow through the slot, plus subtle reed-slot air.
+      let v = (U - prev) * (FS / (2 * Math.PI * 440)) + 0.015 * Math.sqrt(Math.max(p, 0)) * (2 * rand() - 1);
       prev = U;
       hp.tick(v); v = hp.hp;
       fm.tick(v);
-      v += fmG * fm.bp;
+      v += effFmG * fm.bp;
       sum[i] += g * lp.tick(v);
     }
   }
 
   let y = decimate(sum, OS);
-  // The cabinet: a little warmth from the case around 200 Hz, the felt-lined swell box dulls the top.
+  // The cabinet: a little warmth from the case around 200 Hz, the felt-lined swell box opens with velocity.
   y = biquad(y, 'peak', 210, 1.2, 2.5);
-  y = biquad(y, 'lp', 9000, 0.7);
+  y = biquad(y, 'lp', 420 + 7000 * vel ** 1.7, 0.7);
   y = biquad(y, 'hp', 30, 0.7);
   noiseBurst(y, 1, Math.round(0.01 * SR), 0.004 * p0, 80, 1200, rand);
   if (gate / OS < nOut) noiseBurst(y, Math.round(gate / OS), Math.round(0.012 * SR), 0.003, 80, 1000, rand);
 
+  // Subtle room early reflections for warm wooden-case depth.
+  const d1 = Math.round(0.012 * SR), d2 = Math.round(0.021 * SR), d3 = Math.round(0.032 * SR);
+  const dry = Float64Array.from(y);
+  let rLp = 0;
+  for (let i = 0; i < y.length; i++) {
+    const refl = (i >= d1 ? 0.14 * dry[i - d1] : 0) + (i >= d2 ? 0.09 * dry[i - d2] : 0) + (i >= d3 ? 0.06 * dry[i - d3] : 0);
+    rLp += 0.28 * (refl - rLp);
+    y[i] = dry[i] + rLp;
+  }
+
   const out = new Float64Array(nOut);
-  const gain = OUT_GAIN * 10 ** (P.level / 20);
-  for (let i = 0; i < nOut && i < y.length; i++) out[i] = y[i] * gain;
+  const gain = OUT_GAIN * (0.62 + 0.38 * vel ** 0.5) * 10 ** (P.level / 20);
+  for (let i = 0; i < nOut && i < y.length; i++) {
+    const s = y[i] * gain;
+    out[i] = Math.abs(s) > 0.85 ? Math.sign(s) * (0.85 + 0.08 * Math.tanh((Math.abs(s) - 0.85) / 0.08)) : s;
+  }
   const fade = Math.round(0.01 * SR);
   for (let i = 0; i < fade; i++) out[nOut - 1 - i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fade);
   out[0] = 0;

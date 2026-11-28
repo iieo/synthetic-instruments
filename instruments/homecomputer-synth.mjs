@@ -53,8 +53,8 @@ export function render({
     v.lfsr = 1 + Math.floor(rand() * 0x7ffffe);
   }
   c.res = Math.round(rOpt * 15);
-  c.cut = Math.round(fOpt * 2047);
-  c.vol = Math.max(1, Math.round(15 * vel));
+  c.cut = Math.round(clamp(fOpt * (0.5 + 0.6 * vel), 0, 1) * 2047);
+  c.vol = Math.max(1, Math.round(15 * vel ** 1.15));
   const o = {
     f0: midiToHz(midi + (DRUM_SHIFT[preset] || 0)),
     cut: c.cut,
@@ -82,7 +82,7 @@ export function render({
 
   const y = decimate(Float64Array.from(out), 2);
   dcBlock(y, 16);
-  const g = GAIN[preset];
+  const g = GAIN[preset] * 0.78;
   for (let i = 0; i < y.length; i++) y[i] *= g;
   fadeIn([y], 0.0005);
   fadeOut([y], 0.01);

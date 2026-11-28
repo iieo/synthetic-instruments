@@ -9,18 +9,18 @@ const PRESETS = {
   clean: {
     saws: 2, detune: 11, wobble: 0.35, wobbleRate: 0.17, width: 0.55,
     cutoff: 700, keyTrack: 1.5, envAmt: 1400, envTau: 0.35, lfoOct: 0.45, lfoRate: 0.21, res: 0.15,
-    drive: 0, sub: 0.6, release: 0.08, gain: 0.55,
+    drive: 0, sub: 0.6, release: 0.08, gain: 0.46,
   },
   dark: {
     saws: 3, detune: 17, wobble: 0.45, wobbleRate: 0.09, width: 0.65,
     cutoff: 300, keyTrack: 0.8, envAmt: 500, envTau: 0.6, lfoOct: 0.7, lfoRate: 0.11, res: 0.32,
-    drive: 0.4, sub: 0.7, release: 0.12, gain: 0.6,
+    drive: 0.4, sub: 0.7, release: 0.12, gain: 0.52,
   },
   growl: {
     saws: 3, detune: 24, wobble: 0.5, wobbleRate: 0.23, width: 0.45,
     cutoff: 1300, keyTrack: 2, envAmt: 2200, envTau: 0.2, lfoOct: 0.3, lfoRate: 0.35, res: 0.25,
     drive: 1, formant: { rate: 1.6, lo: 380, hi: 1500, q: 5, amt: 1.6 }, post: 5200,
-    sub: 0.5, release: 0.08, gain: 0.82,
+    sub: 0.5, release: 0.08, gain: 0.68,
   },
 };
 
@@ -65,15 +65,18 @@ export function render({ preset = 'clean', midi = 36, velocity = 0.8, duration =
   const fmL = new SVF(FS), fmR = new SVF(FS), pl = new SVF(FS), pr = new SVF(FS);
   if (p.post) { pl.set(p.post, 0.7); pr.set(p.post, 0.7); }
   const lfoPh = r(), fPh = r();
-  const base = p.cutoff + p.keyTrack * f0;
+  const base = p.cutoff * (0.1 + 1.55 * v * v) + p.keyTrack * f0 * (0.35 + 0.9 * v);
+  const velAmp = 0.05 + 0.95 * v ** 1.3;
+  const sawScale = 0.5 + 0.75 * v;
+  const subScale = p.sub * (1.1 - 0.45 * v);
   for (let i = 0; i < n; i++) {
     const t = i / FS;
     const lfo = Math.sin(2 * Math.PI * (p.lfoRate * t + lfoPh));
-    const fc = (base + p.envAmt * v * Math.exp(-t / p.envTau)) * 2 ** (p.lfoOct * lfo);
+    const fc = (base + p.envAmt * (0.15 + 1.05 * v * v) * Math.exp(-t / p.envTau)) * 2 ** (p.lfoOct * lfo);
     fl.set(fc, p.res); fr.set(fc, p.res);
-    let yl = fl.tick(L[i], 1.2), yr = fr.tick(R[i], 1.2);
+    let yl = fl.tick(L[i], 1.2) * sawScale, yr = fr.tick(R[i], 1.2) * sawScale;
     if (p.drive) {
-      const d = 1 + 5 * p.drive * (0.5 + 0.5 * v);
+      const d = 1 + 5 * p.drive * (0.4 + 0.7 * v);
       yl = clip(yl * 1.5, d, 0.15); yr = clip(yr * 1.5, d, 0.15);
     }
     if (p.formant) {
@@ -84,8 +87,8 @@ export function render({ preset = 'clean', midi = 36, velocity = 0.8, duration =
       yl += q.amt * fmL.bp / q.q; yr += q.amt * fmR.bp / q.q;
     }
     if (p.post) { yl = pl.tick(yl); yr = pr.tick(yr); }
-    const g = env(t) * (0.55 + 0.45 * v);
-    const sub = p.sub * M[i];
+    const g = env(t) * velAmp;
+    const sub = subScale * M[i];
     L[i] = (yl + sub) * g;
     R[i] = (yr + sub) * g;
   }

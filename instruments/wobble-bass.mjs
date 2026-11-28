@@ -81,7 +81,11 @@ export function render({
   const lad = new Ladder(FS), post = [Biquad.lowpass(P.post, 0.54, FS), Biquad.lowpass(P.post, 1.31, FS)];
   const fm = P.formant ? [0, 1, 2].map(() => new SVF(FS)) : null;
   const smooth = 1 - Math.exp(-1 / (0.0025 * FS));
-  const d = P.drive * (0.6 + 0.6 * vel);
+  const d = P.drive * (0.45 + 0.75 * vel);
+  const velAmp = 0.05 + 0.95 * vel ** 1.3;
+  const hiEff = P.lo + (P.hi - P.lo) * (0.18 + 1.05 * vel * vel);
+  const topScale = 0.55 + 0.65 * vel;
+  const subScale = P.sub * (1.05 - 0.35 * vel);
   let lf = 0, subPh = 0, pmPh = 0;
   const y = new Float64Array(n);
   for (let i = 0; i < n; i++) {
@@ -104,13 +108,13 @@ export function render({
       }
       v = 1.6 * s + 0.15 * v;
     }
-    const fc = Math.min(P.lo + 2 * f0, 0.4 * FS) * ((P.hi + 4 * f0) / (P.lo + 2 * f0)) ** lf;
+    const fc = Math.min(P.lo + 2 * f0, 0.4 * FS) * ((hiEff + 4 * f0) / (P.lo + 2 * f0)) ** lf;
     lad.set(fc, P.res);
     v = lad.tick(v, 1.3);
     v = shaper(1.4 * v, d, P.bias);
     v = post[1].tick(post[0].tick(v));
     subPh += f0 / FS; if (subPh >= 1) subPh -= 1;
-    y[i] = (v + P.sub * Math.sin(2 * Math.PI * subPh)) * env(t) * (0.45 + 0.55 * vel);
+    y[i] = (v * topScale + subScale * Math.sin(2 * Math.PI * subPh)) * env(t) * velAmp;
   }
   const [out] = finish([y], OS, { gain: P.gain, dcHz: 12 });
   ceilPeak([out], -1);

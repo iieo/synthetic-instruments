@@ -1,5 +1,6 @@
 // Project data model. Everything here is plain JSON: no class instances, no audio objects.
 // Times are in ticks (PPQ per quarter note). One step of the step sequencer is a 16th note.
+import type { SongBrief } from '../music/seed';
 
 export const PPQ = 96;
 export const STEPS_PER_BEAT = 4;
@@ -29,6 +30,22 @@ export interface Project {
   mixer: Mixer;
   automations: AutomationLane[];
   audioAssets: Record<Id, AudioAsset>;
+  /** Key of the song (autotune, AI). Absent or null = unknown. */
+  key?: ProjectKey | null;
+  /** Song brief rolled from the creative seed (plan_song). Absent or null = none. */
+  songBrief?: SongBrief | null;
+}
+
+export const KEY_SCALES = [
+  'major', 'minor', 'harmonicMinor', 'melodicMinor', 'dorian', 'phrygian', 'lydian', 'mixolydian',
+  'pentatonicMajor', 'pentatonicMinor', 'blues', 'chromatic',
+] as const;
+export type KeyScale = (typeof KEY_SCALES)[number];
+
+export interface ProjectKey {
+  /** Pitch class of the tonic, 0 = C .. 11 = B. */
+  root: number;
+  scale: KeyScale;
 }
 
 // ---------- Channel Rack ----------

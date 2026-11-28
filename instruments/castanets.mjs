@@ -1,5 +1,5 @@
 import { SR, rng } from '../lib/audio.mjs';
-import { clamp, noteSeed } from './synth/dsp.mjs';
+import { clamp, noteSeed, ceilPeak } from './synth/dsp.mjs';
 import { hertzPulse, contactTime, addMode } from './mallets/core.mjs';
 import { biquad, edges } from './drums/dsp.mjs';
 
@@ -29,8 +29,8 @@ const VOLF = [0.12, 0.18, 0.08, 0.14, 0.05, 0.08, 0.04];
 // Wooden paddle of the stick castanets, 7 x 20 cm.
 const BOARD = { f: [680, 1290, 1870, 2620, 3400], t60: 0.07, w: [1, 0.6, 0.45, 0.3, 0.2], m: 0.05 };
 const LEN = { hembra: 0.16, macho: 0.16, golpe: 0.2, carretilla: 0.36, stick: 0.2, 'stick-roll': 1.05 };
-// Fixed output scale: the loudest stroke (stick castanets, fibre, velocity 1) peaks near -3 dBFS.
-const OUT_GAIN = 0.00227;
+// Fixed output scale: calibrated for clean headroom with ceilPeak protection across voices/materials.
+const OUT_GAIN = 0.0115;
 
 function num(name, v, def, lo, hi) {
   if (v === undefined || v === null) return def;
@@ -47,7 +47,8 @@ function makeBody(n) {
 // One clap at sample t0: the shell closes with speed v (m/s) onto its partner (or onto the paddle).
 function clap(body, t0, v, shell, mat, rand, { board = null, boardSign = 1 } = {}) {
   const mu = shell.m / 2;
-  const T = contactTime(mat.Tc, 1.5, Math.max(v, 0.05));
+  const vNorm = clamp(v / 3, 0, 1);
+  const T = contactTime(mat.Tc * (1.65 - 0.65 * vNorm), 1.5, Math.max(v, 0.05));
   const J = mu * v * (1 + mat.e) * (0.92 + 0.16 * rand());
   const pulse = hertzPulse(T, 1.5, J);
   const n = body.force.length;
@@ -67,13 +68,14 @@ function clap(body, t0, v, shell, mat, rand, { board = null, boardSign = 1 } = {
   for (let i = 0; i < pulse.length && t0 + i < n; i++) body.cav[t0 + i] += 0.6 * Q0 * pulse[i] / J;
 }
 
-function sound(out, body, shell, mat, rand, cavityScale = 1) {
+function sound(out, body, shell, mat, rand, vel = 0.8, cavityScale = 1) {
   const A = Math.PI * shell.a * shell.a, mk = shell.m / 4;
   RATIOS.forEach((ratio, k) => {
     const f = shell.f1 * mat.fScale * ratio * (1 + 0.012 * (2 * rand() - 1));
     if (f > F_TOP) return;
     const w = 2 * Math.PI * f;
-    addMode(out, body.force, { f, tau: (mat.t60 * (1 / ratio) ** 0.7) / 6.91, amp: (RIM[k] / mk) * VOLF[k] * A * w });
+    const vTilt = ratio ** (-1.15 * (1 - vel));
+    addMode(out, body.force, { f, tau: (mat.t60 * (1 / ratio) ** 0.7) / 6.91, amp: (RIM[k] / mk) * VOLF[k] * A * w * vTilt });
   });
   // Pressure of the squeezed air is the time derivative of its volume flow.
   let prev = 0;
@@ -90,7 +92,7 @@ export function render({ voice = 'hembra', velocity = 0.8, seed = 1, material = 
   num('seed', seed, 1, -Infinity, Infinity);
   const rand = rng(noteSeed(seed, [], `castanets-${voice}-${material}`));
   const mat = MATERIAL[material];
-  const speed = (x) => 0.3 + 2.7 * clamp(x, 0, 1) ** 1.3;
+  const speed = (x) => 0.22 + 2.78 * clamp(x, 0, 1) ** 1.2;
   const n = Math.round(LEN[voice] * SR);
   const out = new Float64Array(n);
   const at = (sec) => Math.round(sec * SR);
@@ -99,14 +101,14 @@ export function render({ voice = 'hembra', velocity = 0.8, seed = 1, material = 
   if (voice === 'hembra' || voice === 'macho') {
     const b = makeBody(n);
     clap(b, at(lead), speed(vel), SHELL[voice], mat, rand);
-    sound(out, b, SHELL[voice], mat, rand);
+    sound(out, b, SHELL[voice], mat, rand, vel);
   } else if (voice === 'golpe') {
     // Both hands strike together; the left one is a few milliseconds late.
     const h = makeBody(n), m = makeBody(n);
     clap(h, at(lead), speed(vel), SHELL.hembra, mat, rand);
     clap(m, at(lead + 0.002 + 0.005 * rand()), speed(vel * 0.97), SHELL.macho, mat, rand);
-    sound(out, h, SHELL.hembra, mat, rand);
-    sound(out, m, SHELL.macho, mat, rand);
+    sound(out, h, SHELL.hembra, mat, rand, vel);
+    sound(out, m, SHELL.macho, mat, rand, vel);
   } else if (voice === 'carretilla') {
     // Little, ring, middle and index finger of the right hand, then the left hand closes the roll.
     const h = makeBody(n), m = makeBody(n);
@@ -117,8 +119,8 @@ export function render({ voice = 'hembra', velocity = 0.8, seed = 1, material = 
       t += step * (0.9 + 0.2 * rand());
     }
     clap(m, at(t + 0.006), speed(vel), SHELL.macho, mat, rand);
-    sound(out, h, SHELL.hembra, mat, rand);
-    sound(out, m, SHELL.macho, mat, rand);
+    sound(out, h, SHELL.hembra, mat, rand, vel);
+    sound(out, m, SHELL.macho, mat, rand, vel);
   } else {
     // Stick castanets: one shell on each side of a paddle. Each shell flaps onto the paddle, bounces
     // off with the restitution e and falls back; shells on opposite sides push the paddle in
@@ -143,8 +145,8 @@ export function render({ voice = 'hembra', velocity = 0.8, seed = 1, material = 
         hit(k % 2 ? b : a, k % 2 ? -1 : 1, Math.max(0, t), speed(vel * env * (0.85 + 0.15 * rand())));
       }
     }
-    sound(out, a, SHELL.stick, mat, rand);
-    sound(out, b, SHELL.stick, mat, rand);
+    sound(out, a, SHELL.stick, mat, rand, vel);
+    sound(out, b, SHELL.stick, mat, rand, vel);
     BOARD.f.forEach((f0, k) => {
       const f = f0 * (1 + 0.02 * (2 * rand() - 1)), w = 2 * Math.PI * f;
       addMode(out, board, { f, tau: BOARD.t60 / 6.91 / Math.sqrt(1 + k), amp: (BOARD.w[k] / BOARD.m) * 1.2e-3 * w });
@@ -152,7 +154,17 @@ export function render({ voice = 'hembra', velocity = 0.8, seed = 1, material = 
   }
 
   let y = biquad(out, 'hp', 150, 0.7);
-  y = biquad(y, 'lp', 14000, 0.6);
-  for (let i = 0; i < n; i++) y[i] *= OUT_GAIN;
-  return edges(y, 6, Math.min(0.03 * SR, n * 0.2));
+  y = biquad(y, 'lp', clamp(1700 + 12300 * vel ** 1.45, 1600, 14000), 0.7);
+  // Short wooden-room early reflections to give the dry clicks natural body.
+  const rm = new Float64Array(n);
+  for (const [d, rg] of [[Math.round(0.0055 * SR), 0.55], [Math.round(0.0125 * SR), 0.34], [Math.round(0.0215 * SR), 0.2]]) {
+    for (let i = d; i < n; i++) rm[i] += rg * y[i - d];
+  }
+  const rLp = biquad(rm, 'lp', 4500, 0.7);
+  const vRef = Math.max(0.15, 0.06 + 0.94 * vel ** 1.35);
+  for (let i = 0; i < n; i++) {
+    const s = (y[i] + 0.22 * rLp[i]) * OUT_GAIN;
+    y[i] = s / (1 + (0.45 * Math.abs(s)) / vRef);
+  }
+  return ceilPeak([edges(y, 6, Math.min(0.03 * SR, n * 0.2))], -1.2)[0];
 }

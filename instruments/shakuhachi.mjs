@@ -11,8 +11,9 @@ export const meta = {
 };
 
 const BASE = {
-  release: 0.09, ring: 0.3, attack: 0.03, vibDelay: 0.3, vibRise: 0.5, vibRate: 4.5, vibP: 0, wander: 0.012,
-  kickT: 0.04, chiffT: 0.03, puffT: 0.004, yuriRate: 3.8,
+  release: 0.09, ring: 0.3, attack: 0.032, vibDelay: 0.3, vibRise: 0.5, vibRate: 4.5, vibP: 0, wander: 0.016,
+  breathMod: 0.036, pitchWander: 0.0022, roomWet: 0.2, roomDamp: 1900,
+  kickT: 0.04, chiffT: 0.034, puffT: 0.004, yuriRate: 3.8,
 };
 const PRESETS = {
   // Lacquered bore, even tone with a steady stream of air.
@@ -78,13 +79,15 @@ export function render({ midi = 69, velocity = 0.8, duration = 1, seed = 1, pres
   const engine = {
     loopFc: Math.max(P.loopFc * (meri ? 0.75 : 1) + 40 * (midi - 62), 2.5 * f), loopGain: 0.91, tauRatio: tauRatio(midi, mode),
     jetGain: 0.6, jetSlope: 1.5, jetBias: P.bias, dqAmt: 0.3, jetLpMul: 3,
-    turbFc: 1200 + 2 * f, turbQ: 0.5, noiseAmt: P.noise * (meri ? 1.3 : 1), breathAmt: P.breath * (meri ? 1.3 : 1),
-    breathFc: 1400 + f, breathQ: 0.8, breathFc2: 4500, breathQ2: 0.6, outFc: Math.min(4000, 2.5 * f + 600) * (meri ? 0.8 : 1),
+    turbFc: 1200 + 2 * f, turbQ: 0.5, noiseAmt: P.noise * (meri ? 1.3 : 1) * (0.55 + 0.85 * v),
+    breathAmt: P.breath * (meri ? 1.3 : 1) * (0.3 + 1.3 * v ** 1.6),
+    breathFc: 1400 + f, breathQ: 0.8, breathFc2: 4500, breathQ2: 0.6, outFc: Math.min(4600, 3.0 * f + 700) * (meri ? 0.8 : 1),
   };
   const cents = held + (tune.correct ? -tableCents(TUNING[preset], midi, v) : 0);
-  const gain = 1.6 * P.gain * (440 / f) ** 0.6 * (0.4 + 0.6 * v);
+  const gain = 1.55 * P.gain * (440 / f) ** 0.6 * (0.12 + 0.88 * v ** 1.4);
+  const dynLp = [Math.max(650, 1.35 * f) * (meri ? 0.8 : 1), Math.min(4600, 3.4 * f + 800) * (meri ? 0.8 : 1)];
   return jetNote('shakuhachi-' + preset, P, {
     midi, v, duration: dur, seed, mode, cents, vibrato: 0, yuri, tongued: articulation === 'tongue',
-    bend: bendCurve(bend, dur), engine, gain,
+    bend: bendCurve(bend, dur), engine, dynLp, gain,
   });
 }

@@ -1,5 +1,5 @@
 import { SR } from '../../lib/audio.mjs';
-import { contactWeight, t60ToDecay } from './dsp.mjs';
+import { biquad, contactWeight, t60ToDecay } from './dsp.mjs';
 
 /*
  Thin plate: flexural mode density is roughly constant in frequency, so mode frequencies are drawn
@@ -9,9 +9,11 @@ import { contactWeight, t60ToDecay } from './dsp.mjs';
  nonlinear (von Karman type) coupling pumps from the low modes into higher ones over tens of
  milliseconds; it does not pass through the contact filter, so the sound brightens after the hit.
  Both terms are evaluated with two rotating phasors per mode, so no per-sample trig is needed.
+ Optional `shimmer` adds chaotic broadband bronze wash (overlapping nonlinear plate turbulence)
+ across multi-band filtered noise with matching spectral shape, bloom, and decay.
 */
 export function cymbal(o) {
-  const { count, fLo, fHi, env, t60, bloom, bloomAmp, T, amp, len, r, extra = [], am = null } = o;
+  const { count, fLo, fHi, env, t60, bloom, bloomAmp, T, amp, len, r, extra = [], am = null, shimmer = 0 } = o;
   const n = Math.round(len * SR);
   const out = new Float64Array(n);
   const modes = [];
@@ -43,6 +45,32 @@ export function cymbal(o) {
         out[i] += g * y1;
         const nx1 = x1 * c1 - y1 * s1; y1 = x1 * s1 + y1 * c1; x1 = nx1;
       }
+    }
+  }
+  if (shimmer > 0) {
+    const bands = [
+      { fc: 700, q: 0.7 },
+      { fc: 2200, q: 0.7 },
+      { fc: 6200, q: 0.7 },
+    ];
+    for (const bd of bands) {
+      const wEnv = env(bd.fc);
+      if (wEnv <= 1e-4) continue;
+      const nz = new Float64Array(n);
+      const dd = t60ToDecay(t60(bd.fc));
+      const tb = Math.max(0.002, bloom(bd.fc));
+      const db = Math.exp(-1 / (tb * SR));
+      const lim = Math.min(n, Math.ceil(Math.log(1e-5) / Math.log(dd)));
+      const W = contactWeight(bd.fc, T), B = bloomAmp(bd.fc);
+      const gBand = shimmer * amp * wEnv * 0.45;
+      let e1 = 1, e2 = 1;
+      for (let i = 0; i < lim; i++) {
+        nz[i] = (2 * r() - 1) * gBand * ((W + B) * e1 - B * e2);
+        e1 *= dd;
+        e2 *= dd * db;
+      }
+      const filt = biquad(nz, 'bp', bd.fc, bd.q);
+      for (let i = 0; i < lim; i++) out[i] += filt[i];
     }
   }
   if (am) for (let i = 0; i < n; i++) out[i] *= am(i);

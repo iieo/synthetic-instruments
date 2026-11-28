@@ -98,7 +98,7 @@ export function render({
   const { f1, f2 } = ot ? { f1: new Float64Array(n).fill(Math.min(3500, ot * f0)), f2: new Float64Array(n).fill(Math.min(5000, Math.max(ot * f0 * 1.6, 1800))) }
     : mouthCurve(P.mouth, n, FS, Math.max(duration, 0.3));
   const s1 = new SVF(FS), s2 = new SVF(FS);
-  const peak1 = 10 ** (22 / 20) - 1, peak2 = 10 ** (12 / 20) - 1;
+  const peak1 = (10 ** (22 / 20) - 1) * (0.82 + 0.32 * v), peak2 = (10 ** (12 / 20) - 1) * (0.75 + 0.45 * v);
   const y = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     if ((i & 31) === 0) { s1.set(f1[i], P.q); s2.set(f2[i], P.q * 0.8); }
@@ -116,8 +116,8 @@ export function render({
   const bp = design('bp', 2500 + 1000 * r(), 1.5), m = Math.round(0.002 * SR);
   for (let i = 0; i < m; i++) out[i] += 40 * v * bp.step(r() * 2 - 1) * Math.sin(Math.PI * i / m) ** 2;
   design('hp', 50, 0.7).run(out);
-  design('lp', 5000, 0.7).run(out);
-  const g = OUT_GAIN * P.out;
+  design('lp', 2400 + 3000 * v ** 1.3, 0.7).run(out);
+  const g = OUT_GAIN * 1.2 * P.out * (0.36 + 0.64 * v ** 1.35);
   for (let i = 0; i < out.length; i++) out[i] *= g;
   // A fixed mouth resonance on a high harmonic of a low harp rings up more than the vowel presets;
   // such notes are turned down as a whole to the ceiling.

@@ -18,8 +18,8 @@ const ring = (n) => (n * (n * n - 1)) / Math.sqrt(n * n + 1);
 // force and sliding speed rise together with velocity, which keeps the offset nearly independent of it.
 const LOCK = [-14.8, -14.1, -12.7, -10.3, -6.9, -3.7, -1.6];
 
-// Fixed output scale: the loudest note at velocity 1 peaks near -3 dBFS.
-const OUT_GAIN = 6.2;
+// Fixed output scale: balanced around -20 dBFS at velocity 0.85, peaking safely below 0 dBFS at 1.0.
+const OUT_GAIN = 5.2;
 
 function lockCents(midi) {
   const u = clamp((midi - 55) / 6, 0, LOCK.length - 1.001), i = Math.floor(u);
@@ -45,16 +45,17 @@ export function render({ midi, velocity = 0.7, duration = 1.5, seed = 1 } = {}) 
 
   const f0 = midiToHz(midi) * 2 ** ((-lockCents(midi) + (rand() * 2 - 1) * 0.5) / 1200);
   const mass = MASS_REF * (F_REF / f0) ** 0.25;
-  const slide = SLIDE * (0.4 + 0.6 * vel);
+  const slide = SLIDE * (0.48 + 0.52 * vel);
 
   const modes = { f: [], t60: [], mass: [], phi: [], gout: [], order: [], angle: [] };
+  const upperVel = 0.25 + 1.55 * vel ** 1.6;
   for (let n = 2; n <= 6; n++) {
     // The bowl thickens towards its base, which lowers the higher ring modes a little.
     const fn = ((f0 * ring(n)) / ring(2)) * 0.94 ** (n - 2);
     if (fn > 0.42 * SR) break;
-    // Each ring mode is a pair (cos and sin n theta); the uneven glass splits it by a few tenths of
-    // a per mille, which makes the slow beating of the tone.
-    const split = (0.0002 + 0.0004 * rand()) * (n === 2 ? 1 : 2);
+    // Each ring mode is a pair (cos and sin n theta); the uneven glass splits it by a few per mille,
+    // producing organic slow beating and crystalline shimmer in the sustain.
+    const split = (0.0014 + 0.0018 * rand()) * (n === 2 ? 1 : 1.8);
     // The finger fixes where the pattern sits: one member has its antinode under it.
     for (const [s, ang] of [[0, 0], [1, Math.PI / (2 * n)]]) {
       const f = fn * (1 + s * split);
@@ -63,36 +64,63 @@ export function render({ midi, velocity = 0.7, duration = 1.5, seed = 1 } = {}) 
       modes.mass.push(mass);
       // The finger drives the tangential motion at the rim, which is 1/n of the radial one.
       modes.phi.push(1 / n);
-      modes.order.push(n); modes.angle.push(ang + 0.05 * (rand() - 0.5));
+      modes.order.push(n); modes.angle.push(ang + 0.08 * (rand() - 0.5));
       const radiate = f / (f + 150);
-      modes.gout.push(radiate * (n === 2 ? 1 : 0.5 / (n - 1)));
+      modes.gout.push(radiate * (n === 2 ? 1 : (0.65 * upperVel) / (n - 1)));
     }
   }
 
-  const fN = 0.8 + vel;
-  const attack = 0.12 - 0.06 * vel, release = 0.08;
+  const fN = 0.85 + 0.95 * vel;
+  const attack = 0.045 - 0.02 * vel, release = 0.08;
   const tail = 0.85 * Math.max(...modes.t60);
   const n = Math.round((dur + release + tail) * SR);
   const nOn = Math.round(dur * SR), nA = Math.round(attack * SR), nR = Math.round(release * SR);
+  const wobRate = 2.6 + 1.8 * rand(), wobPhase = 2 * Math.PI * rand();
   const force = (i) => {
     if (i >= nOn + nR) return 0;
     let e = i < nA ? 0.5 - 0.5 * Math.cos((Math.PI * i) / nA) : 1;
     if (i > nOn) e *= 0.5 + 0.5 * Math.cos((Math.PI * (i - nOn)) / nR);
-    return fN * e;
+    const breath = 1 + 0.07 * Math.sin((2 * Math.PI * wobRate * i) / SR + wobPhase);
+    return fN * e * breath;
   };
   // Ridges of the fingertip and the water film make the friction rough.
   const noise = new Float64Array(Math.min(n, nOn + nR));
-  const lp = new OnePole(300);
-  for (let i = 0; i < noise.length; i++) noise[i] = lp.lp((rand() * 2 - 1) * 0.08);
+  const lp = new OnePole(420);
+  for (let i = 0; i < noise.length; i++) noise[i] = lp.lp((rand() * 2 - 1) * 0.1);
   const y = frictionBank(modes, {
-    n, force, speed: () => slide, friction: FRICTION, theta: 0.05 * (rand() - 0.5), listen: 0.15 * rand(), noise,
+    n, force, speed: () => slide, friction: FRICTION, theta: 0.05 * (rand() - 0.5), listen: 0.25 + 0.25 * rand(), noise,
+    initKick: 0.016 * slide,
   });
 
+  // Velocity-coupled amplitude curve (~10-11 dB dynamic range) + crystalline glass overtone shimmer
+  // and delicate wet-finger rim air that opens up with firmer rubbing.
+  const velScale = 0.14 + 0.86 * vel ** 1.4;
+  const shimmerAmt = 0.62 * vel ** 2.1;
+  const airAmt = 0.034 * vel ** 2.2;
   const out = new Float64Array(n);
   const hp = new OnePole(30);
-  for (let i = 0; i < n; i++) out[i] = hp.hp(y[i]) * OUT_GAIN;
+  const airHp = new OnePole(2400), airLp = new OnePole(7200);
+  const shimHp = new OnePole(Math.min(1800, f0 * 1.65));
+  const modRate = 3.2 + 2.0 * rand(), modPh = 2 * Math.PI * rand();
+  for (let i = 0; i < n; i++) {
+    const base = hp.hp(y[i]) * OUT_GAIN;
+    // Gentle asymmetric glass-rim nonlinear radiation adds crystalline 2nd/3rd harmonics at higher velocity.
+    const drive = Math.tanh(base * 5.2);
+    const shimMod = 1 + 0.25 * Math.sin((2 * Math.PI * modRate * i) / SR + modPh);
+    const shim = shimHp.hp(drive * drive * 0.65 + drive * drive * drive * 0.55) * shimmerAmt * shimMod;
+    let air = 0;
+    if (i < nOn + nR) {
+      const envA = i < nA ? i / Math.max(1, nA) : i > nOn ? Math.max(0, 1 - (i - nOn) / Math.max(1, nR)) : 1;
+      air = airLp.lp(airHp.hp(rand() * 2 - 1)) * airAmt * envA;
+    }
+    const s = (base + shim + air) * velScale;
+    out[i] = Math.abs(s) > 0.82 ? Math.sign(s) * (0.82 + 0.12 * Math.tanh((Math.abs(s) - 0.82) / 0.12)) : s;
+  }
   const fade = Math.min(n, Math.round(0.08 * SR));
   for (let i = 0; i < fade; i++) out[n - 1 - i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fade);
+  // Smooth 6ms onset fade to keep click-free start while preserving prompt attack.
+  const fi = Math.min(n, Math.round(0.006 * SR));
+  for (let i = 0; i < fi; i++) out[i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fi);
   out[0] = 0;
   return out;
 }

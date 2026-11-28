@@ -7,10 +7,10 @@ import { makeBody } from '../strings-bowed/body.mjs';
 const violaBody = {
   modes: violinCfg.body.modes.map((m) => ({ ...m, f: m.f * 0.8 })),
   dense: {
-    from: 900, to: 8000, count: 26, q: 21,
-    envelope: (f) => 0.1 + 0.8 * Math.exp(-0.5 * (Math.log2(f / 2300) / 0.5) ** 2),
+    from: 950, to: 8000, count: 26, q: 14,
+    envelope: (f) => 0.16 + 1.25 * Math.exp(-0.5 * (Math.log2(f / 2200) / 0.6) ** 2),
   },
-  lowpassHz: 6500, lowpassOrder: 2,
+  lowpassHz: 7500, lowpassOrder: 1,
   seed: 17,
 };
 

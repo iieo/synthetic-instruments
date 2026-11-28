@@ -11,7 +11,7 @@ const OPEN = [36, 41, 45, 50, 55, 60];
 const SCALE = 0.61;
 // The neck has no frets; above the joint to the body the hand reaches about this far.
 const MAX_STOP = 17;
-const OUT_GAIN = 1;
+const OUT_GAIN = 1.28;
 
 // Scale steps sounded a quarter tone low, as semitones above the key of the tonic. On a keyboard the
 // key for E plays E half-flat in rast on C, and so on.
@@ -119,7 +119,9 @@ export function render({
   const sum = new Float64Array(n);
   for (const [dc, g, delay] of pair) {
     const f = f0 * 2 ** (dc * spread / 1200);
-    const ex = pluckExcitation({ f0: f / OS, beta, widthSec: widthSec * OS, noise: P.noise * v, noiseSec: 0.003 * OS, rand: r });
+    const ex = pluckExcitation({ f0: f / OS, beta, widthSec: widthSec * OS, noise: P.noise * v ** 1.3, noiseSec: 0.003 * OS, rand: r });
+    const velCut = Math.min(P.lp ?? 7800, f * (1.08 + 14 * v ** 2.7));
+    design('lp', velCut, 0.7, 0, FS).run(ex);
     const excite = new Float64Array(ex.length + delay);
     for (let i = 0; i < ex.length; i++) excite[i + delay] = ex[i] * amp * g;
     const loss = lossDesign({ f0: f, t60lo: lo, t60hi: hi, fh: P.fh, fs: FS });
@@ -131,7 +133,7 @@ export function render({
   // The risha ticking off the strings.
   if (P.click > 0) {
     const bp = design('bp', 2600 + 1000 * r(), 1.3), m = Math.round(0.003 * SR);
-    for (let i = 0; i < m; i++) y[i] += P.click * v * bp.step(r() * 2 - 1) * Math.sin(Math.PI * i / m) ** 2;
+    for (let i = 0; i < m; i++) y[i] += P.click * v ** 1.5 * bp.step(r() * 2 - 1) * Math.sin(Math.PI * i / m) ** 2;
   }
   y = applyBody(y, BODY, 0.45);
   design('hp', 55, 0.8).run(y);

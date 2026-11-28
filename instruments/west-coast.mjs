@@ -65,13 +65,14 @@ export function render({
   const rand = rng(noteSeed(seed, [midi], `west-coast-${preset}`));
   const f0 = midiToHz(midi), fm = f0 * P.ratio;
   const gateEnd = P.strike ? P.strike : dur;
-  const level = 0.25 + 0.75 * vel;
+  const level = 0.05 + 0.95 * vel ** 1.3;
   // The vactrol cannot ring longer than this; the loop stops once the cell is 60 dB down.
   const maxN = Math.round((gateEnd + 3) * FS);
   const x = new Float64Array(maxN);
   const filt = new SVF(FS);
   const kOn = 1 / (P.on * FS);
-  const drive = 0.5 + 6.5 * fd;
+  const drive = 0.5 + 6.5 * fd * (0.35 + 0.8 * vel);
+  const lpgOct = 6.0 + 3.4 * vel;
   let g = 0, pc = rand(), pm = rand(), lfoPh = rand(), prevIn = 0, prevG = 0, n = maxN;
   for (let i = 0; i < maxN; i++) {
     const t = i / FS;
@@ -102,14 +103,14 @@ export function render({
     let y;
     if (mode === 'vca') y = sig * gs * level;
     else {
-      if ((i & 7) === 0) filt.set(45 * 2 ** (9 * Math.min(1, gs ** 0.7)), 0.6);
+      if ((i & 7) === 0) filt.set(45 * 2 ** (lpgOct * Math.min(1, gs ** 0.7)), 0.6);
       y = filt.tick(sig) * (mode === 'combo' ? gs * level : Math.min(1, 5 * gs) * level);
     }
     x[i] = y;
   }
   const out = decimate(x.subarray(0, n), OS);
   dcBlock(out, 15);
-  for (let i = 0; i < out.length; i++) out[i] *= P.gain;
+  for (let i = 0; i < out.length; i++) out[i] *= P.gain * 1.15;
   fadeIn([out], 0.0005);
   fadeOut([out], 0.005);
   ceilPeak([out], -1);

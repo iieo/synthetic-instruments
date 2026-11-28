@@ -29,7 +29,7 @@ export const meta = {
 };
 
 const W = 'twelve-string.render';
-const OUT = 1;
+const OUT = 1.65;
 
 // Jumbo body with a heavier top braced for the extra tension: the modes of the steel-string guitar
 // moved a little lower, air mode near 95 Hz, a dense set of weaker modes up to 8 kHz.
@@ -85,7 +85,7 @@ export function render({
   }
 
   const length = Math.round((duration + 0.3) * SR);
-  const amp = v ** 1.3;
+  const amp = v ** 1.12;
   const sign = direction === 'up' && P.strum ? -1 : 1;
   const force = new Float64Array(length);
   for (const n of notes) {
@@ -93,17 +93,19 @@ export function render({
     const L = SCALE * 2 ** (-fret / 12);
     const fNote = midiToHz(n.midi) * 2 ** ((r() - 0.5) * 1 / 1200);
     const beta = Math.min(0.45, P.from * (0.9 + 0.2 * r()) / L);
-    const gap = (0.0015 + 0.0025 * (1 - v)) * (0.8 + 0.4 * r());
-    const detune = 0.4 + r();
+    const gap = 0.0006 + 0.0006 * r();
+    const detune = 0.8 + 1.0 * r();
     // On a downstroke the pick meets the thin octave string first; on an upstroke the main string.
     for (let k = 0; k < 2; k++) {
       const octave = OCTAVE[n.s] && k === 1;
       const f0 = octave ? fNote * 2 : fNote * (OCTAVE[n.s] ? 1 : 2 ** ((k ? 0.5 : -0.5) * detune / 1200));
       const first = OCTAVE[n.s] ? octave : k === 0;
+      const velCut = Math.min(9200, f0 * (1.55 + 14 * v ** 2.5));
       const stroke = {
         at: n.at + (first === (sign > 0) ? 0 : gap), amp: sign * amp * n.amp * (octave ? 0.75 : 1),
         beta: Math.min(0.5, beta * (0.95 + 0.1 * r())),
-        widthSec: P.contact * (1 + (1 - v)) * (0.85 + 0.3 * r()) / (2 * L * f0) + 0.00002 + (P.release || 0), noise: 0.05 * v,
+        widthSec: P.contact * (1 + (1 - v)) * (0.85 + 0.3 * r()) / (2 * L * f0) + 0.00002 + (P.release || 0),
+        noise: 0.05 * v ** 1.3, velCut,
       };
       const t60lo = interp(f0, 82, 12, 660, 4) * (0.92 + 0.16 * r());
       const t60hi = interp(f0, 82, 1.2, 660, 1.7) * (n.s < 3 && !octave ? 0.6 : 1);

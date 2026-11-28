@@ -14,6 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import VocalSetup from './VocalSetup';
 
 const DEFAULT_DEVICE = '__default';
 
@@ -123,6 +124,8 @@ export function RecordingPanel() {
           <Button variant="ghost" size="icon-xs" aria-label="Meldung schließen" onClick={() => useRecording.setState({ error: null })}><X /></Button>
         </div>
       )}
+
+      <VocalSetup />
     </div>
   );
 }
@@ -156,7 +159,7 @@ export default function RecordingBar() {
         </TooltipTrigger>
         <TooltipContent className="text-xs">{error ?? (enabled ? 'Eingang offen. Gerät, Mithören, Vorzähler' : 'Eingang, Mithören und Vorzähler')}</TooltipContent>
       </Tooltip>
-      <PopoverContent align="start" className="w-80 p-3">
+      <PopoverContent align="start" className="max-h-(--radix-popover-content-available-height) w-80 overflow-y-auto p-3">
         <RecordingPanel />
       </PopoverContent>
     </Popover>

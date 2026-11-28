@@ -10,8 +10,9 @@ export const meta = {
 };
 
 const BASE = {
-  release: 0.07, ring: 0.3, attack: 0.02, vibDelay: 0.25, vibRise: 0.35, wander: 0.008,
-  kickT: 0.03, chiffT: 0.025, puffT: 0.004, yuriRate: 0,
+  release: 0.07, ring: 0.3, attack: 0.026, vibDelay: 0.22, vibRise: 0.34, wander: 0.012,
+  vibAmp: 0.07, breathMod: 0.028, pitchWander: 0.0012, roomWet: 0.2, roomDamp: 2000,
+  kickT: 0.03, chiffT: 0.028, puffT: 0.004, yuriRate: 0,
 };
 const PRESETS = {
   // Romanian nai: curved row of cane pipes, clear core with a breathy edge, wide vibrato.
@@ -59,14 +60,16 @@ export function render({ midi = 72, velocity = 0.8, duration = 1, seed = 1, pres
   const engine = {
     loopFc: Math.max(P.loopFc + 40 * (midi - 55), 3 * f), loopGain: 0.9, tauRatio: 0.5,
     jetGain: 0.42, jetSlope: 1.5, jetBias: P.bias, dqAmt: 0.25, jetLpMul: 3,
-    turbFc: 1500 + 2 * f, turbQ: 0.5, noiseAmt: P.noise, breathAmt: P.breath * Math.min(1, (f / 520) ** 0.7), breathFc: 1800 + f, breathQ: 0.7,
-    breathFc2: 5000, breathQ2: 0.5, outFc: Math.min(5000, 3 * f + 800),
+    turbFc: 1500 + 2 * f, turbQ: 0.5, noiseAmt: P.noise,
+    breathAmt: P.breath * (0.45 + 0.9 * v ** 1.25) * Math.min(1, (f / 520) ** 0.7), breathFc: 1800 + f, breathQ: 0.7,
+    breathFc2: 5000, breathQ2: 0.5, outFc: Math.min(5200, 3.2 * f + 800),
   };
   const cents = tune.correct ? -tableCents(TUNING[preset], midi, v) : 0;
   // Low pipes radiate less (the output is the derivative of the flow); this evens the rows out.
-  const gain = 0.85 * P.gain * (523 / f) ** 0.8 * (0.4 + 0.6 * v);
+  const gain = 0.74 * P.gain * (523 / f) ** 0.8 * (0.12 + 0.88 * v ** 1.4);
+  const dynLp = [Math.max(850, 1.5 * f), Math.min(5200, 3.4 * f + 800)];
   return jetNote('pan-flute-' + preset, P, {
     midi, v, duration: dur, seed, mode: 1, stopped: true, cents, vibrato: vib, tongued: articulation === 'tongue',
-    bend: bendCurve(bend, dur), engine, gain,
+    bend: bendCurve(bend, dur), engine, dynLp, gain,
   });
 }

@@ -48,7 +48,7 @@ export function render({ voice = 'kick', velocity = 0.8, seed = 1, rate = 15, tu
     const src = source(voice, fs, rng(noteSeed(s, [ri], `delta-${voice}`)), MAX_BITS / fs);
     let end = src.length;
     while (end > 0 && Math.abs(src[end - 1]) * AMP * vel < 1) end--;
-    const a = AMP * vel, x = new Float64Array(Math.min(end + 8, MAX_BITS));
+    const a = AMP * vel ** 1.15, x = new Float64Array(Math.min(end + 8, MAX_BITS));
     for (let i = 0; i < x.length; i++) x[i] = (i < src.length ? src[i] : 0) * a;
     return encode(x);
   });

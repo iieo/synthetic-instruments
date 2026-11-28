@@ -180,7 +180,8 @@ export function render({ midi = 60, velocity = 0.8, duration = 1, preset = 'salo
   const kn = knock(hit.force, Math.min(len, Math.round(1.5 * SR)), KNOCK_GAIN * OUT_GAIN * 1e3);
   for (let i = 0; i + 1 < len && i < kn.length; i++) out[i + 1] += kn[i];
 
-  // Upright case: a boxy midrange, hard (or tacked) hammers lift the top. The metal tacks also click.
+  // Upright case: a boxy midrange, subtle wooden-body warmth, hard (or tacked) hammers lift the top.
+  out = biquad(out, 'peak', 190, 0.9, 1.2);
   out = biquad(out, 'peak', 520, 1, 2);
   if (S.tone) out = biquad(out, 'hshelf', 3500, 0.7, S.tone);
   out = biquad(out, 'hp', 35, 0.7);
@@ -191,8 +192,21 @@ export function render({ midi = 60, velocity = 0.8, duration = 1, preset = 'salo
   noiseBurst(out, 1, Math.round(0.01 * SR), 0.03 * pk, 60, 700, r);
   if (P.hasDamper && relIdx < len) noiseBurst(out, relIdx, Math.round(0.015 * SR), 0.015 * pk, 100, 1500, r);
 
+  // Subtle saloon-room early reflections for natural acoustic air.
+  const d1 = Math.round(0.011 * SR), d2 = Math.round(0.019 * SR), d3 = Math.round(0.028 * SR);
+  const dry = Float64Array.from(out);
+  let rLp = 0;
+  for (let i = 0; i < len; i++) {
+    const refl = (i >= d1 ? 0.14 * dry[i - d1] : 0) + (i >= d2 ? 0.09 * dry[i - d2] : 0) + (i >= d3 ? 0.06 * dry[i - d3] : 0);
+    rLp += 0.3 * (refl - rLp);
+    out[i] = dry[i] + rLp;
+  }
+
   const gain = LEVEL * 10 ** (S.level / 20);
-  for (let i = 0; i < len; i++) out[i] *= gain;
+  for (let i = 0; i < len; i++) {
+    const s = out[i] * gain;
+    out[i] = Math.abs(s) > 0.86 ? Math.sign(s) * (0.86 + 0.08 * Math.tanh((Math.abs(s) - 0.86) / 0.08)) : s;
+  }
   for (let k = 0; k < fadeN; k++) out[len - fadeN + k] *= 0.5 + 0.5 * Math.cos(Math.PI * (k + 1) / fadeN);
   out[0] = 0;
   return out;

@@ -37,7 +37,7 @@ function buildHole(f, fPartner, side) {
   return makeHole([main, part]);
 }
 
-const pressureFor = (v) => 120 + 900 * v ** 1.5;
+const pressureFor = (v) => 100 + 1050 * v ** 1.55;
 
 function bendCurve(bend, holdT) {
   if (Array.isArray(bend)) return (t) => breakpoints(bend, t);
@@ -54,7 +54,7 @@ function wahCurve(wah, handDepth, rate) {
 }
 
 // Fixed output scale: the loudest single note at velocity 1 peaks near -3 dBFS.
-const OUT_GAIN = 0.435;
+const OUT_GAIN = 0.49;
 
 // Fit to the steady-state output level of this model across the range, so that equal velocity
 // gives roughly equal loudness (the raw radiated pressure rises with frequency).
@@ -102,7 +102,7 @@ export function render({
     const rel = 0.5 - 0.5 * Math.cos(Math.PI * rr);
     // Throat vibrato pulses the breath pressure; pitch and timbre follow through the reed.
     const throat = 1 + 0.18 * throatDepth * Math.sin(2 * Math.PI * vibRate * t) * Math.min(1, t / 0.3);
-    P[i] = side * Pnom * a * rel * (1 + 0.02 * breath[i]) * throat;
+    P[i] = side * Pnom * a * rel * (1 + 0.028 * breath[i]) * throat;
   }
 
   const bendAt = bendCurve(bend, duration);
@@ -132,16 +132,16 @@ export function render({
   c1.set(6500, 0.55); c2.set(9500, 0.6);
   for (let i = 0; i < nHold; i++) { const q = c2.tick(c1.tick(x[i])); xs += q * q; us += Math.abs(flow[i * OS]); }
   xs = Math.sqrt(xs / nHold) || 1; us = us / nHold || 1;
-  const gain = levelFor(f0) * (0.35 + 0.65 * v) * notes.length ** 0.2;
+  const gain = levelFor(f0) * (0.035 + 0.965 * v ** 1.5) * notes.length ** 0.2;
 
   const handDepth = vibType === 'throat' ? 0 : vibDepth * 0.7;
   const wahAt = wahCurve(wah, handDepth, vibRate);
   const cup = new Svf(), formant = new Svf(), noiseBp = new Svf();
   noiseBp.set(2800, 0.7);
   const cover = new Svf(), cover2 = new Svf(), dc = new DcBlock(50);
-  cover.set(6500, 0.55);
+  cover.set(2000 + 5600 * v ** 1.25, 0.55);
   cover2.set(9500, 0.6);
-  const noiseGain = 0.05 + 0.25 * breathiness;
+  const noiseGain = 0.06 + 0.04 * v + 0.25 * breathiness;
   const y = new Float64Array(n);
   let envU = 0, w = 0, bd = 0;
   for (let i = 0; i < n; i++) {
@@ -162,6 +162,15 @@ export function render({
     formant.tick(s);
     s = s * (1 - 0.4 * bd) + 0.7 * bd * formant.bp * formant.k;
     y[i] = dc.tick(s) * gain;
+  }
+  // Subtle room early reflections for natural acoustic space.
+  const d1 = Math.round(0.01 * SR), d2 = Math.round(0.018 * SR), d3 = Math.round(0.027 * SR);
+  const dry = Float64Array.from(y);
+  let rLp = 0;
+  for (let i = 0; i < n; i++) {
+    const refl = (i >= d1 ? 0.13 * dry[i - d1] : 0) + (i >= d2 ? 0.08 * dry[i - d2] : 0) + (i >= d3 ? 0.05 * dry[i - d3] : 0);
+    rLp += 0.3 * (refl - rLp);
+    y[i] = dry[i] + rLp;
   }
   // The level is set on the sustain; a note whose onset or bend transition stands far above it
   // is scaled down as a whole. The cap leaves out the chord factor, so a chord peaks no higher

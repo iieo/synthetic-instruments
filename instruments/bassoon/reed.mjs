@@ -82,6 +82,10 @@ export function reedVoice({ P, segments, v0, v1, duration, seed, vibrato, articu
 
   const formants = P.formant.map(([fc, q, db]) => Biquad.peak(fc, q, db, RS));
   const outHp = new OnePoleHP(P.radHp, RS), outLp = new OnePoleLP(P.lp, RS), outLp2 = new OnePoleLP(P.lp * 1.6, RS);
+  const dynLp = P.dynLp ? new OnePoleLP(P.dynLp[0], RS) : null;
+  const dynLp2 = P.dynLp ? new OnePoleLP(P.dynLp[0] * 1.3, RS) : null;
+  const breathMod = P.breathMod || 0;
+  const breathRate = 1.6 + 0.6 * rand(), breathPhase = 2 * Math.PI * rand();
   const breathLp = new OnePoleLP(3500, RS), breathHp = new OnePoleHP(900, RS);
   const apexLp = new OnePoleLP(P.apexFc, RS);
   const endHp = new OnePoleHP(P.endHp, RS);
@@ -95,7 +99,8 @@ export function reedVoice({ P, segments, v0, v1, duration, seed, vibrato, articu
   let si = 0, cur = segs[0].L, prev = cur, segStart = 0, switched = true;
   endLp.a = cur.endFc.a;
   const out = new Float64Array(n);
-  let prevVel = 0, dpPrev = 0;
+  let prevVel = 0, dpPrev = 0, envBloom = 0;
+  const bloomAlpha = 1 - Math.exp(-1 / (0.065 * RS));
   for (let i = 0; i < n; i++) {
     const t = i / RS;
     if (si + 1 < segs.length && t >= segs[si + 1].t) {
@@ -121,12 +126,16 @@ export function reedVoice({ P, segments, v0, v1, duration, seed, vibrato, articu
 
     let env = i < atkN ? 0.5 - 0.5 * Math.cos(Math.PI * i / atkN) : 1;
     if (i >= noteEnd) env *= i - noteEnd >= relN ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * (i - noteEnd) / relN);
+    envBloom += ((i < noteEnd ? 1 : 0.5) - envBloom) * bloomAlpha;
     const vib = vibDepth ? vibDepth * smooth((t - vibDelay) / 0.5) * Math.sin(2 * Math.PI * vibRate * t) : 0;
     const nz = turbLp.tick(turbHp.tick(rand() * 2 - 1));
-    const gamma0 = gammaOf(vFn(t));
-    const gamma = env * gamma0 * (1 + 0.01 * wanderG.tick() + 0.1 * vib + kick * Math.exp(-t / P.kickT));
+    const vNow = vFn(t);
+    const gamma0 = gammaOf(vNow);
+    const wg = wanderG.tick();
+    const brMod = breathMod ? breathMod * Math.sin(2 * Math.PI * breathRate * t + breathPhase) * smooth(t / 0.2) : 0;
+    const gamma = env * gamma0 * (1 + 0.012 * wg + 0.1 * vib + kick * Math.exp(-t / P.kickT));
     const open = smooth((i - tongueAt) / tongueN);
-    const pitch = 1 + 0.0005 * wanderP.tick() + 0.016 * vib;
+    const pitch = 1 + 0.0007 * wanderP.tick() + 0.016 * vib;
 
     const a1 = M1b.read(d1);
     const a2 = -P.apexLoss * apexLp.tick(A.read(2 * ta));
@@ -156,9 +165,32 @@ export function reedVoice({ P, segments, v0, v1, duration, seed, vibrato, articu
     prevVel = vel;
     o += 0.004 * breath * breathLp.tick(breathHp.tick(rand() * 2 - 1)) * env * Math.min(1, gamma0 * 2);
     for (const fm of formants) o = fm.tick(o);
-    out[i] = outLp2.tick(outLp.tick(outHp.tick(o)));
+    o = outLp2.tick(outLp.tick(outHp.tick(o)));
+    if (dynLp) {
+      if ((i & 31) === 0) {
+        const [loFc, hiFc] = P.dynLp;
+        const fc = Math.max(180, (loFc + (hiFc - loFc) * vNow ** 1.9) * (0.65 + 0.35 * envBloom) * (1 + 0.14 * wg + 0.12 * brMod));
+        dynLp.set(fc);
+        dynLp2.set(fc * 1.3);
+      }
+      o = dynLp2.tick(dynLp.tick(o));
+    }
+    if (breathMod) o *= 1 + brMod + 0.02 * wg;
+    out[i] = o;
   }
-  return decimate(out, OS);
+  const y = decimate(out, OS);
+  if (P.roomWet) {
+    const erD1 = Math.round(0.012 * SR), erD2 = Math.round(0.022 * SR), erD3 = Math.round(0.035 * SR);
+    const erLp = new OnePoleLP(P.roomDamp || 1700, SR);
+    const dry = Float64Array.from(y);
+    for (let i = 0; i < y.length; i++) {
+      const r1 = i >= erD1 ? dry[i - erD1] : 0;
+      const r2 = i >= erD2 ? dry[i - erD2] : 0;
+      const r3 = i >= erD3 ? dry[i - erD3] : 0;
+      y[i] = dry[i] + P.roomWet * erLp.tick(0.55 * r1 - 0.42 * r2 + 0.32 * r3);
+    }
+  }
+  return y;
 }
 
 // Cylindrical pipe closed by a single beating cane reed: the bagpipe drone. The closed end makes

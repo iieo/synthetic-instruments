@@ -67,18 +67,22 @@ export function render({ preset = 'offbeat', midi = 40, velocity = 0.8, duration
   const env = envelope({ ...p.amp, gate });
   const chans = stereo ? [L, R] : [L];
   const filters = chans.map(() => new Ladder(FS));
-  const base = p.cutoff + p.keyTrack * f0;
+  const base = p.cutoff * (0.18 + 2.2 * v * v) + p.keyTrack * f0 * (0.35 + 1.1 * v);
+  const velAmp = 0.05 + 0.95 * v ** 1.3;
+  const drv = p.drive * (0.4 + 0.85 * v);
+  const envTau = p.envTau * (0.6 + 0.7 * v);
+  const subLvl = p.sub * (1.1 - 0.45 * v);
   let sp = 0;
   const subInc = increments(n, FS, f0 / 2, semis, null);
   for (let i = 0; i < n; i++) {
     const t = i / FS;
-    const fc = base + p.envAmt * (0.35 + 0.65 * v) * Math.exp(-t / p.envTau);
+    const fc = base + p.envAmt * (0.12 + 1.1 * v * v) * Math.exp(-t / envTau);
     sp += subInc[i]; sp -= Math.floor(sp);
-    const sub = p.sub * Math.sin(2 * Math.PI * sp);
-    const g = env(t) * (0.5 + 0.5 * v);
+    const sub = subLvl * Math.sin(2 * Math.PI * sp);
+    const g = env(t) * velAmp;
     for (let c = 0; c < chans.length; c++) {
       filters[c].set(fc, p.res);
-      chans[c][i] = (filters[c].tick(chans[c][i], p.drive) + sub) * g;
+      chans[c][i] = (filters[c].tick(chans[c][i], drv) + sub) * g;
     }
   }
   const out = finish(chans, OS, { gain: p.gain });

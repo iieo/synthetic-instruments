@@ -16,14 +16,21 @@ import {
   ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger,
 } from '@/components/ui/context-menu';
 import { cn } from '@/lib/utils';
+import { confirmAction } from '../shell/ConfirmDialog';
 import { useWindows } from '../shell/windows';
+import { aiItems } from './ai';
 import { paramInfo, type ParamInfo } from './automationTargets';
 import { autoBody, clipRect, drawGrid, drawRuler, headerH, type DragPreview, type Rect } from './draw';
+import PlaylistMenu, { RenameField, type PlaylistMenuState } from './PlaylistMenu';
 import { AUDIO_DRAG_TYPE, PATTERN_DRAG_TYPE, clampTrackH, clampZoom, usePlaylistView } from './view';
 
 const HEAD_W = 156;
 const RULER_H = 22;
 const EXTRA_H = 40;
+/** A right-click that has not moved further than this (and onto no other clip) opens the menu instead of erasing. */
+const MENU_SLOP = 4;
+
+interface RightClick { cx: number; cy: number; clientX: number; clientY: number; hit: Id | null; moved: boolean }
 
 type Zone = 'left' | 'right' | 'header' | 'body';
 interface Hit { clip: Clip; rect: Rect; zone: Zone }
@@ -69,6 +76,9 @@ export default function Arrangement() {
   const snapId = usePlaylistView((s) => s.snapId);
   const selTrackId = usePlaylistView((s) => s.selTrackId);
   const [size, setSize] = useState({ w: 0, h: 0 });
+  const [menu, setMenu] = useState<PlaylistMenuState | null>(null);
+  const [rename, setRename] = useState<{ x: number; y: number; patternId: Id } | null>(null);
+  const rightClick = useRef<RightClick | null>(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -272,6 +282,7 @@ export default function Arrangement() {
     const hit = hitClip(cx, cy);
     const mod = e.ctrlKey || e.metaKey;
     const capture = () => el.setPointerCapture(e.pointerId);
+    rightClick.current = null;
 
     if (e.button === 2 || (e.button === 0 && pv.tool === 'delete')) {
       if (hit?.clip.kind === 'automation' && e.button === 2) {
@@ -282,7 +293,10 @@ export default function Arrangement() {
           return;
         }
       }
-      const ids = new Set<Id>(hit ? [hit.clip.id] : []);
+      // Right button: erasing starts once the pointer moves; a click without movement opens the menu.
+      const right = e.button === 2;
+      if (right) rightClick.current = { cx, cy, clientX: e.clientX, clientY: e.clientY, hit: hit?.clip.id ?? null, moved: false };
+      const ids = new Set<Id>(hit && !right ? [hit.clip.id] : []);
       drag.current = { kind: 'erase', ids };
       preview.current = { hidden: ids };
       capture();
@@ -441,8 +455,13 @@ export default function Arrangement() {
       return;
     } else if (d.kind === 'erase' || d.kind === 'mute') {
       const hit = hitClip(cx, cy);
-      if (!hit || d.ids.has(hit.clip.id)) return;
-      d.ids.add(hit.clip.id);
+      const rc = d.kind === 'erase' ? rightClick.current : null;
+      if (rc && !rc.moved) {
+        if (Math.hypot(cx - rc.cx, cy - rc.cy) <= MENU_SLOP && (!hit || hit.clip.id === rc.hit)) return;
+        rc.moved = true;
+        if (rc.hit) d.ids.add(rc.hit);
+      }
+      if (hit) d.ids.add(hit.clip.id);
       preview.current = d.kind === 'erase' ? { hidden: new Set(d.ids) } : { muted: new Set(d.ids) };
     } else if (d.kind === 'point') {
       const origin = d.clip.start - d.clip.offset;
@@ -457,10 +476,13 @@ export default function Arrangement() {
   const finish = (commit: boolean, e?: React.PointerEvent) => {
     const d = drag.current;
     const pre = preview.current;
+    const rc = rightClick.current;
     drag.current = null;
     preview.current = {};
+    rightClick.current = null;
     requestDraw();
     if (!d || !commit) return;
+    if (d.kind === 'erase' && rc && !rc.moved) { openGridMenu(rc); return; }
     const st = useStudio.getState();
     const pv = usePlaylistView.getState();
     const project = st.project;
@@ -511,6 +533,21 @@ export default function Arrangement() {
       st.updateAutomation(d.clip.automationId, { points });
     }
   };
+
+  const openGridMenu = (rc: RightClick) => {
+    const v = view.current;
+    const pv = usePlaylistView.getState();
+    const tick = Math.max(0, rc.cx / v.ppt);
+    const base = { x: rc.clientX, y: rc.clientY, tick, snapped: floorTick(tick, v.snap), track: Math.max(0, Math.floor(rc.cy / v.trackH)) };
+    if (rc.hit) {
+      if (!pv.selection.has(rc.hit)) pv.select([rc.hit]);
+      setMenu({ ...base, kind: 'clip', clipId: rc.hit, ai: aiItems() });
+    } else {
+      setMenu({ ...base, kind: 'empty', ai: aiItems() });
+    }
+  };
+
+  const refocus = () => (scrollRef.current?.closest('[tabindex]') as HTMLElement | null)?.focus({ preventScroll: true });
 
   const onDoubleClick = (e: React.MouseEvent) => {
     const { cx, cy } = toContent(e);
@@ -563,7 +600,6 @@ export default function Arrangement() {
   };
 
   const onRulerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button === 2) { getEngine().transport.setLoop(null); return; }
     if (e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     rulerDrag.current = { x0: e.clientX, t0: rulerTick(e.clientX), pending: null };
@@ -578,6 +614,12 @@ export default function Arrangement() {
     a = Math.max(0, a);
     d.pending = [a, b];
     requestDraw();
+  };
+  const onRulerMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    rulerDrag.current = null;
+    const tick = rulerTick(e.clientX);
+    setMenu({ x: e.clientX, y: e.clientY, kind: 'ruler', tick, snapped: floorTick(tick, view.current.snap), track: 0, ai: [] });
   };
   const onRulerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const d = rulerDrag.current;
@@ -607,12 +649,12 @@ export default function Arrangement() {
         </div>
         <div
           className="relative min-w-0 flex-1 cursor-pointer overflow-hidden"
-          title="Klick springt, Ziehen setzt den Loop, Rechtsklick hebt ihn auf"
+          title="Klick springt, Ziehen setzt den Loop, Rechtsklick öffnet das Menü"
           onPointerDown={onRulerDown}
           onPointerMove={onRulerMove}
           onPointerUp={onRulerUp}
           onPointerCancel={() => { rulerDrag.current = null; requestDraw(); }}
-          onContextMenu={(e) => e.preventDefault()}
+          onContextMenu={onRulerMenu}
         >
           <canvas ref={rulerRef} className="block" style={{ width: size.w, height: RULER_H }} />
           <div ref={rulerHeadRef} className="pointer-events-none absolute top-0 left-0 h-full" style={{ display: 'none' }}>
@@ -662,6 +704,13 @@ export default function Arrangement() {
           />
         </div>
       </div>
+      {menu && (
+        <PlaylistMenu
+          menu={menu} onClose={() => setMenu(null)} onRefocus={refocus}
+          onRename={(patternId) => setRename({ x: menu.x, y: menu.y, patternId })}
+        />
+      )}
+      {rename && <RenameField {...rename} onDone={() => { setRename(null); refocus(); }} />}
     </div>
   );
 }
@@ -678,9 +727,14 @@ function TrackHeader({ track, tracks, height, selected }: { track: PlaylistTrack
   const st = useStudio.getState();
   const nameRef = useRef<HTMLInputElement>(null);
   const solo = isSoloed(track, tracks);
-  const remove = () => {
+  const remove = async () => {
     const used = useStudio.getState().project.playlist.clips.some((c) => c.trackId === track.id);
-    if (used && !window.confirm(`Spur "${track.name}" mit allen Clips entfernen?`)) return;
+    if (used && !(await confirmAction({
+      title: `Spur „${track.name}“ entfernen?`,
+      description: 'Alle Clips auf dieser Spur werden mit entfernt.',
+      confirmLabel: 'Entfernen',
+      destructive: true,
+    }))) return;
     st.removePlaylistTrack(track.id);
   };
   const toggleSolo = () => {

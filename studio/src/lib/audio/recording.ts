@@ -1,13 +1,14 @@
 import { create } from 'zustand';
 import { newId } from '../model/defaults';
-import { secondsPerTick } from '../model/time';
+import { secondsPerTick, ticksPerBeat } from '../model/time';
 import { MASTER_ID, TICKS_PER_STEP, type Id, type Project } from '../model/types';
-import { openFile } from '../platform';
+import { isTauri, openFile } from '../platform';
 import { useStudio } from '../store';
 import { assetStore } from './assets';
 import { getEngine } from './engine';
 import { useTransport, type PlayStateEvent } from './Transport';
 import { audioBufferChannels, bytesToBase64, encodeWav } from './wav';
+import { recordingPlaylistTrack, takePasses } from './vocals';
 import { loadWorkletModule, workletUrl } from './worklets';
 
 export interface InputDevice {
@@ -35,6 +36,8 @@ export interface RecordingState {
   error: string | null;
   /** Number of the next take ("Aufnahme N"). */
   nextTake: number;
+  /** Last recorded take (for analysis and the UI). */
+  lastTake: PlacedTake | null;
 }
 
 export const useRecording = create<RecordingState>()(() => ({
@@ -49,6 +52,7 @@ export const useRecording = create<RecordingState>()(() => ({
   bitDepth: 24,
   error: null,
   nextTake: 1,
+  lastTake: null,
 }));
 
 const set = (patch: Partial<RecordingState>) => useRecording.setState(patch);
@@ -73,12 +77,19 @@ export function armedTrackId(project: Project = useStudio.getState().project): I
   return project.mixer.tracks.find((t) => t.armed)?.id ?? MASTER_ID;
 }
 
+export const MIC_DENIED_TAURI = 'Synth Studio darf das Mikrofon nicht benutzen. Erlaube es unter Systemeinstellungen > Datenschutz & Sicherheit > Mikrofon > Synth Studio, starte die App neu und öffne den Eingang noch einmal.';
+const MIC_DENIED_BROWSER = 'Zugriff auf das Mikrofon wurde verweigert. Erlaube ihn für diese Seite (Schloss-Symbol in der Adressleiste) und unter Systemeinstellungen > Datenschutz & Sicherheit > Mikrofon für den Browser.';
+
 function describeError(e: unknown): string {
   const name = e instanceof DOMException ? e.name : '';
-  if (name === 'NotAllowedError' || name === 'SecurityError') return 'Zugriff auf das Mikrofon wurde verweigert. Erlaube ihn in den Einstellungen des Browsers bzw. des Systems (Datenschutz, Mikrofon).';
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'Kein Eingangsgerät gefunden. Schließe ein Mikrofon oder Audio-Interface an oder wähle ein anderes Gerät.';
-  if (name === 'NotReadableError' || name === 'AbortError') return 'Das Eingangsgerät ist belegt oder lässt sich nicht öffnen. Schließe andere Programme, die es nutzen.';
-  if (typeof navigator !== 'undefined' && !navigator.mediaDevices?.getUserMedia) return 'Audio-Eingänge werden in dieser Umgebung nicht unterstützt.';
+  if (name === 'NotAllowedError' || name === 'SecurityError') return isTauri() ? MIC_DENIED_TAURI : MIC_DENIED_BROWSER;
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'Kein Mikrofon gefunden. Schließe ein Mikrofon oder Audio-Interface an oder wähle oben ein anderes Gerät.';
+  if (name === 'NotReadableError' || name === 'AbortError') return 'Das Mikrofon ist belegt oder lässt sich nicht öffnen. Schließe andere Programme, die es nutzen, und versuche es noch einmal.';
+  if (typeof navigator !== 'undefined' && !navigator.mediaDevices?.getUserMedia) {
+    return typeof window !== 'undefined' && !window.isSecureContext
+      ? 'Mikrofon-Aufnahme braucht eine sichere Verbindung (https oder localhost).'
+      : 'Audio-Eingänge werden in dieser Umgebung nicht unterstützt.';
+  }
   return `Eingang konnte nicht geöffnet werden: ${e instanceof Error ? e.message : String(e)}`;
 }
 
@@ -137,8 +148,16 @@ export async function enableInput(): Promise<void> {
     monitorGain = new GainNode(ctx, { gain: 0 });
     source.connect(monitorGain);
     track?.addEventListener('ended', () => {
+      const msg = 'Das Mikrofon wurde getrennt. Schließe es wieder an oder wähle ein anderes Gerät und öffne den Eingang neu.';
+      const t = take;
+      if (t) {
+        // Keep what was sung so far: stopping the transport finishes the take, then the input closes.
+        getEngine().transport.stop();
+        void t.done.then(() => { closeInput(); set({ error: `${msg} Die Aufnahme bis hierhin wurde gespeichert.` }); });
+        return;
+      }
       closeInput();
-      set({ error: 'Das Eingangsgerät wurde getrennt.' });
+      set({ error: msg });
     });
     set({ inputEnabled: true, opening: false, channels });
     startLevelMeter();
@@ -223,8 +242,11 @@ interface Take {
   spt: number;
   latency: number;
   mixerTrack: Id;
+  /** Loop region of the transport at the start: a take that runs past its end is split into passes. */
+  range: [number, number];
   /** Resolves with the result once the worklet flushed. */
   done: Promise<void>;
+  finished?: boolean;
 }
 
 let take: Take | null = null;
@@ -239,11 +261,26 @@ function roundTripLatency(): number {
   return (ctx.baseLatency || 0) + (ctx.outputLatency || 0) + (Number.isFinite(trackLatency) ? trackLatency! : 0);
 }
 
+/**
+ * Offset of the recorded voice against the song clock: the music leaves the mixer
+ * `MixerGraph.latency` after its scheduled time (latency compensation of the effect chains), then the
+ * round trip through speaker and microphone follows.
+ */
+export function recordingOffset(): number {
+  return roundTripLatency() + getEngine().mixer.latency;
+}
+
+/** Delay of live monitoring in ms (input, armed track's effects, output), for the UI hint. */
+export function monitorLatencyMs(): number {
+  const { mixer } = getEngine();
+  return Math.round((roundTripLatency() + mixer.latency) * 1000);
+}
+
 function onPlayState(e: PlayStateEvent) {
   if (e.type === 'start') {
     if (!useTransport.getState().recording) return;
     if (!recorder) {
-      set({ error: 'Aufnahme: Der Eingang ist aus. Schalte ihn im Mixer ein.' });
+      set({ error: 'Aufnahme: Das Mikrofon ist noch nicht offen. Öffne den Eingang unter Aufnahme im Mixer oder über „Gesangsspur einrichten“.' });
       return;
     }
     startCapture(e.countInTime, e.time, e.tick, e.secondsPerTick);
@@ -258,8 +295,8 @@ function startCapture(captureFrom: number, time: number, tick: number, spt: numb
   if (!recorder) return;
   let resolve!: () => void;
   const t: Take = {
-    chunks: [], firstFrame: -1, time, tick, spt, latency: roundTripLatency(),
-    mixerTrack: armedTrackId(), done: new Promise((r) => { resolve = r; }),
+    chunks: [], firstFrame: -1, time, tick, spt, latency: recordingOffset(),
+    mixerTrack: armedTrackId(), range: getEngine().transport.playRange, done: new Promise((r) => { resolve = r; }),
   };
   recorder.port.onmessage = (m: MessageEvent) => {
     const d = m.data as { type: 'chunk'; frame: number; data: Float32Array[] } | { type: 'end' };
@@ -276,7 +313,8 @@ function startCapture(captureFrom: number, time: number, tick: number, spt: numb
 function finishCapture(t: Take | null) {
   if (take === t || t === null) take = null;
   set({ capturing: false });
-  if (!t || t.firstFrame < 0 || !t.chunks.length) return;
+  if (!t || t.finished || t.firstFrame < 0 || !t.chunks.length) return;
+  t.finished = true;
   const { ctx } = getEngine();
   const sr = ctx.sampleRate;
   // Sample captured at context time c belongs to song time c - latency: skip what lies before the clip start.
@@ -300,7 +338,8 @@ function finishCapture(t: Take | null) {
   }
   const n = useRecording.getState().nextTake;
   set({ nextTake: n + 1 });
-  addBufferToSong(buffer, `Aufnahme ${n}`, t.tick, t.mixerTrack, t.spt);
+  const placed = placeTake(buffer, `Aufnahme ${n}`, t.tick, t.mixerTrack, t.spt, t.range);
+  useRecording.setState({ lastTake: placed });
 }
 
 // ---------- assets and clips ----------
@@ -319,18 +358,82 @@ function freePlaylistTrack(start: number, end: number): Id {
 export function addBufferToSong(buffer: AudioBuffer, name: string, startTick: number, mixerTrack: Id, spt?: number): { assetId: Id; clipId: Id } {
   const st = useStudio.getState();
   const sptNow = spt ?? secondsPerTick(st.project.bpm);
+  return st.batch(`audio:${name}`, () => {
+    const assetId = storeAsset(buffer, name);
+    const start = Math.max(0, Math.round(startTick));
+    const length = Math.max(1, Math.round(buffer.duration / sptNow));
+    const trackId = freePlaylistTrack(start, start + length);
+    const clipId = useStudio.getState().placeClip({ kind: 'audio', trackId, start, length, assetId, gain: 1, mixerTrack });
+    return { assetId, clipId };
+  });
+}
+
+function storeAsset(buffer: AudioBuffer, name: string): Id {
   const wav = encodeWav(audioBufferChannels(buffer), buffer.sampleRate, useRecording.getState().bitDepth);
   const assetId = newId('aud');
   assetStore.set(assetId, buffer);
-  st.addAudioAsset({
+  useStudio.getState().addAudioAsset({
     id: assetId, name, sampleRate: buffer.sampleRate, numChannels: buffer.numberOfChannels,
     frames: buffer.length, wavBase64: bytesToBase64(wav),
   });
-  const start = Math.max(0, Math.round(startTick));
-  const length = Math.max(1, Math.round(buffer.duration / sptNow));
-  const trackId = freePlaylistTrack(start, start + length);
-  const clipId = useStudio.getState().placeClip({ kind: 'audio', trackId, start, length, assetId, gain: 1, mixerTrack });
-  return { assetId, clipId };
+  return assetId;
+}
+
+export interface PlacedTake { assetId: Id; clipIds: Id[]; trackId: Id; start: number; length: number; mixerTrack: Id }
+
+/**
+ * Places a recorded take as ONE undo step. Goes to the recording target track (set up with the vocal
+ * track, or named like the armed mixer track); clips already there in the same range move to a
+ * "<name> Takes" track and are muted, so the newest take plays. With loop recording every pass
+ * becomes a clip of the same audio; only the last one stays audible.
+ */
+function placeTake(buffer: AudioBuffer, name: string, startTick: number, mixerTrack: Id, spt: number, range: [number, number]): PlacedTake {
+  const st = useStudio.getState();
+  return st.batch(`recording:${name}`, () => {
+    const s = () => useStudio.getState();
+    const assetId = storeAsset(buffer, name);
+    const start = Math.max(0, Math.round(startTick));
+    const total = Math.max(1, Math.round(buffer.duration / spt));
+    const passes = takePasses(start, total, range, ticksPerBeat(s().project.timeSig));
+    const target = recordingPlaylistTrack(s().project, mixerTrack);
+    const clipIds: Id[] = [];
+    let lastTrack = '';
+    passes.forEach((ps, i) => {
+      const end = ps.start + ps.length;
+      const last = i === passes.length - 1;
+      let trackId: Id;
+      if (target && last) {
+        for (const c of s().project.playlist.clips) {
+          if (c.trackId !== target || c.start >= end || c.start + c.length <= ps.start) continue;
+          s().updateClips([{ id: c.id, trackId: takesTrack(target, c.start, c.start + c.length), mute: true }]);
+        }
+        trackId = target;
+      } else if (target) trackId = takesTrack(target, ps.start, end);
+      else trackId = freePlaylistTrack(ps.start, end);
+      clipIds.push(s().placeClip({
+        kind: 'audio', trackId, start: ps.start, length: ps.length, offset: ps.offset, assetId, gain: 1, mixerTrack, ...(last ? {} : { mute: true }),
+      }));
+      lastTrack = trackId;
+    });
+    const lastPass = passes[passes.length - 1];
+    return { assetId, clipIds, trackId: lastTrack, start: lastPass.start, length: lastPass.length, mixerTrack };
+  });
+}
+
+/** A "<target> Takes" playlist track free in [start, end), new ones right below the target. */
+function takesTrack(target: Id, start: number, end: number): Id {
+  const s = useStudio.getState();
+  const { playlist } = s.project;
+  const base = playlist.tracks.find((t) => t.id === target);
+  const name = `${base?.name ?? 'Aufnahme'} Takes`;
+  const free = playlist.tracks.find((t) => t.name === name && !playlist.clips.some((c) => c.trackId === t.id && c.start < end && c.start + c.length > start));
+  if (free) return free.id;
+  const at = playlist.tracks.findIndex((t) => t.id === target);
+  const below = playlist.tracks.filter((t, i) => i > at && t.name === name).length;
+  const id = s.addPlaylistTrack(name);
+  if (at >= 0) useStudio.getState().moveTrack(id, at + 1 + below);
+  if (base) useStudio.getState().updatePlaylistTrack(id, { color: base.color });
+  return id;
 }
 
 /**
@@ -357,3 +460,64 @@ export async function importAudioFile(mixerTrack: Id = MASTER_ID): Promise<{ ass
 
 /** Count-in bars before recording (0 = off). */
 export const setCountIn = (bars: number) => getEngine().transport.setCountIn(bars);
+
+// ---------- start, stop, prepare ----------
+
+export interface RecordingPlan {
+  /** Song tick where takes start. */
+  startTick: number;
+  /** Loop region for loop recording, else null. */
+  loop: [number, number] | null;
+  countIn: number;
+}
+
+/** Prepared by the AI or the vocal setup; "Aufnahme starten" records from here again (next take). */
+export const useRecordingPlan = create<{ plan: RecordingPlan | null }>()(() => ({ plan: null }));
+
+/**
+ * Sets song mode, position, count-in and the loop for the next take, without opening the microphone
+ * or starting anything (that stays a click of the user).
+ */
+export function prepareRecording(plan: RecordingPlan): void {
+  const { transport } = getEngine();
+  if (useRecording.getState().capturing) throw new Error('Gerade läuft eine Aufnahme. Erst stoppen.');
+  if (transport.state.playing || transport.state.preparing) transport.stop();
+  transport.setMode('song');
+  transport.setCountIn(plan.countIn);
+  transport.setLoop(plan.loop);
+  transport.seek(plan.startTick);
+  useRecordingPlan.setState({ plan });
+}
+
+/**
+ * Starts a take on the armed track: opens the microphone if needed (call from a click), arms the
+ * transport and plays in song mode from the prepared start or the current position.
+ */
+export async function startRecording(): Promise<boolean> {
+  const { transport } = getEngine();
+  if (!useRecording.getState().inputEnabled) await enableInput();
+  if (!useRecording.getState().inputEnabled) return false;
+  if (transport.state.playing || transport.state.preparing) transport.stop();
+  if (transport.state.mode !== 'song') transport.setMode('song');
+  const plan = useRecordingPlan.getState().plan;
+  if (plan) {
+    transport.setCountIn(plan.countIn);
+    transport.setLoop(plan.loop);
+  }
+  transport.setRecording(true);
+  await transport.play(plan ? plan.startTick : undefined);
+  return true;
+}
+
+export function stopRecording(): void {
+  const { transport } = getEngine();
+  transport.stop();
+  transport.setRecording(false);
+}
+
+// Arming Record in the transport is a click of the user: open the microphone with it, so Play records.
+if (typeof window !== 'undefined') {
+  useTransport.subscribe((s, prev) => {
+    if (s.recording && !prev.recording && !useRecording.getState().inputEnabled) void enableInput();
+  });
+}

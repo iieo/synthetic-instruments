@@ -67,7 +67,8 @@ export function render({
   const x = new Float64Array(nOsc);
 
   // Touche: harder pressure opens faster and further. A slow swell continues while it is held.
-  const tauA = 0.13 - 0.11 * vel, level = 0.3 + 0.7 * vel;
+  const tauA = 0.13 - 0.11 * vel, level = 0.05 + 0.95 * vel ** 1.3;
+  const tubeDrive = T.drive * (0.35 + 0.8 * vel);
   const kAtk = 1 - Math.exp(-1 / (tauA * FS)), kRel = 1 - Math.exp(-1 / (rel / 4 * FS));
   const vibRate = 5.3 + 0.8 * rand(), vibPh0 = rand();
   const start = midi + gl, ka = 1 - Math.exp(-1 / (glt / 3 * FS));
@@ -87,13 +88,13 @@ export function render({
 
     const target = t < dur ? level * (1 + 0.06 * clamp((t - 0.3) / 1.5, 0, 1)) : 0;
     env += (target - env) * (t < dur ? kAtk : kRel);
-    x[i] = tube(beat, T.drive, T.asym) * env;
+    x[i] = tube(beat, tubeDrive, T.asym) * env;
   }
   const y = decimate(x, OS);
 
   const filters = [];
   if (T.thin) { const h = new SVF(); h.set(T.thin, 0.6); filters.push((v) => { h.tick(v); return h.hp; }); }
-  const lp = new SVF(); lp.set(T.lp, 0.7);
+  const lp = new SVF(); lp.set(T.lp * (0.28 + 0.82 * vel), 0.7);
   const bands = T.bands.map(([f, q, g]) => { const b = new SVF(); b.set(f, q); return { b, g: g / q }; });
   for (let i = 0; i < y.length; i++) {
     let v = y[i];
@@ -117,7 +118,7 @@ export function render({
   } else if (preset === 'metallique') gongModes(out);
   else palmeStrings(out);
 
-  for (let i = 0; i < out.length; i++) out[i] *= P.gain;
+  for (let i = 0; i < out.length; i++) out[i] *= P.gain * 0.68;
   dcBlock(out, 10);
   fadeIn([out], 0.001);
   fadeOut([out], Math.min(0.3, tail));

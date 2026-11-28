@@ -1,5 +1,7 @@
 // Display data the instrument modules don't carry themselves. Unknown instruments still work:
 // every lookup has a fallback derived from the module's own meta.
+import GROUPS from './libraries/index.mjs';
+import { LICENSES, creditLine } from './licenses.mjs';
 
 export const CATALOG = {
   piano: { title: 'Klavier', category: 'Tasten',
@@ -357,6 +359,162 @@ export const CATALOG = {
   'jaw-harp': { title: 'Maultrommel', category: 'Welt',
     labels: { drone: 'Bordun (o)', wow: 'Wow (u a u)', yoi: 'Yoi (i o i)', twang: 'Twang (offen)' },
     desc: 'Ein Rahmen mit einer Stahlzunge, zwischen den Zähnen gehalten und mit dem Finger angerissen. Der Grundton der Zunge bleibt fest, der Mundraum dahinter wirkt als beweglicher Resonator und hebt einzelne Obertöne hervor, die Tastatur wählt die Stimmung der Maultrommel.' },
+
+  // --- 50 neue synthetische Instrumente ---
+  wurlitzer: { title: 'Wurlitzer 200A', category: 'Tasten',
+    labels: { classic: 'Klassisch', tremolo: 'Tremolo', bark: 'Bark (angezerrt)' },
+    desc: 'Ein elektromechanisches Reed-Piano der Sechziger und Siebziger. Ein Filzhammer schlägt eine flache Stahlzunge an, deren asymmetrischer elektrostatischer Tonabnehmer bei kräftigem Anschlag das charakteristische knurrende Bark erzeugt.' },
+  cp80: { title: 'Electric Grand (CP-80)', category: 'Tasten',
+    labels: { clean: 'Clean', chorus: 'Stereo-Chorus', bright: 'Hell' },
+    desc: 'Ein kompakter elektrischer Konzertflügel mit kurzen Saiten und Piezo-Stegtonabnehmern. Der direkte, durchsetzungsstarke Mitten-Biss und ein optionaler analoger Stereo-Chorus machen ihn zum Klassiker aus Pop und Rock.' },
+  mellotron: { title: 'Mellotron', category: 'Tasten',
+    labels: { strings: 'Streicher-Band', flute: 'Flöten-Band', choir: 'Chor-Band' },
+    desc: 'Ein elektromechanisches Tasteninstrument mit Magnetband-Charakter. Leichte Gleichlaufschwankungen (Wow & Flutter), Bandrauschen, mechanischer Kopf-Anschlag und warme Bandbegrenzung erzeugen den nostalgischen Vintage-Klang.' },
+  melodica: { title: 'Melodica', category: 'Tasten',
+    labels: { soprano: 'Sopran', alto: 'Alt', warm: 'Warm' },
+    desc: 'Ein handliches Blasklavier mit durchschlagenden Metallzungen. Der Atem strömt direkt an die gedrückten Tasten und formt jeden Ton mit organischem Atem-Bloom, feinem Anblasgeräusch und warmen Zungenformanten.' },
+  concertina: { title: 'Konzertina', category: 'Tasten',
+    labels: { english: 'Englisch', anglo: 'Anglo', soft: 'Weich' },
+    desc: 'Ein sechseckiges Handzuginstrument mit kleinen, direkt ansprechenden Stahlzungen. Zwei leicht gegeneinander verstimmte Zungen pro Ton und die kleine Holzkammer erzeugen den hellen, intimen Folk-Klang.' },
+  nyckelharpa: { title: 'Nyckelharpa', category: 'Saiten',
+    labels: { arco: 'Arco', drone: 'Mit Bordun', soft: 'Weich' },
+    desc: 'Eine schwedische Schlüsselfidel mit gestrichenen Melodiesaiten und zwölf mitschwingenden Resonanzsaiten. Die freien Resonanzsaiten legen einen silbrigen, schwebenden Nachhall unter jeden Bogenstrich.' },
+  'hurdy-gurdy': { title: 'Drehleier', category: 'Welt',
+    labels: { melody: 'Melodiesaite', drone: 'Mit Bordun', trompette: 'Mit Schnarrsteg' },
+    desc: 'Ein mittelalterliches Streichinstrument, bei dem ein mit Kolophonium bestrichenes Holzrad die Saiten endlos streicht. Neben der Melodie klingen Bordunsaiten und auf Wunsch der rhythmisch schnarrende Trompette-Steg.' },
+  charango: { title: 'Charango', category: 'Welt',
+    labels: { finger: 'Finger', strum: 'Schlag', tremolo: 'Tremolo' },
+    desc: 'Eine kleine andine Laute mit fünf doppelten Saitenchören in hoher, rückläufiger Stimmung. Der winzige Korpus und die eng gekoppelten Saitenpaare lassen jeden Anschlag perlend und glitzernd aufspringen.' },
+  bouzouki: { title: 'Bouzouki', category: 'Welt',
+    labels: { pick: 'Plektrum', tremolo: 'Tremolo', warm: 'Warm' },
+    desc: 'Eine griechische Langhalslaute mit doppelten Stahlsaitenchören und tropfenförmigem Schalenkorpus. Das Plektrum trifft die leicht verstimmten Saitenpaare knapp nacheinander und erzeugt den typischen metallischen Schimmer.' },
+  dobro: { title: 'Dobro (Resonatorgitarre)', category: 'Saiten',
+    labels: { finger: 'Finger', slide: 'Slide', pick: 'Plektrum' },
+    desc: 'Eine Stahlsaitengitarre, deren Steg auf einem gesponnenen Aluminium-Kegel sitzt. Der Metallkonus bündelt die Mitten zu einem singenden, leicht metallischen Klang mit langem Sustain und optionalem Slide.' },
+
+  cornet: { title: 'Kornett', category: 'Blas',
+    labels: { warm: 'Warm', bright: 'Hell', mute: 'Dämpfer' },
+    desc: 'Ein Blechblasinstrument in B mit weiterer, konischer Bohrung als die Trompete. Die weichere Schalltrichter-Abstrahlung und der runde Brass-Bloom machen den Klang wärmer und gesanglicher.' },
+  'baritone-horn': { title: 'Baritonhorn', category: 'Blas',
+    labels: { warm: 'Warm', mellow: 'Weich', bright: 'Hell' },
+    desc: 'Ein konisches Tenor-Blechblasinstrument mit goldenem, rundem Mittel- und Tieftonregister. Der weite Schalltrichter betont warme Formanten um 350 bis 650 Hz und trägt melodiöse Bläserlinien.' },
+  'bass-clarinet': { title: 'Bassklarinette', category: 'Blas',
+    labels: { chalumeau: 'Chalumeau', legato: 'Legato', slap: 'Slap Tongue' },
+    desc: 'Eine tief gestimmte zylindrische Rohrblatt-Klarinette mit nach oben gebogenem Metallbecher. Im tiefen Chalumeau-Register dominieren warme, holzige ungerade Obertöne mit enormer Tiefe.' },
+  'soprano-sax': { title: 'Sopransaxophon', category: 'Blas',
+    labels: { singing: 'Singend', warm: 'Warm', bright: 'Hell' },
+    desc: 'Ein gerades konisches Messing-Saxophon in hoher Lage. Die schmale Bohrung und das einfache Rohrblatt formen einen ausdrucksstarken, gesanglichen Ton mit beweglichem Vibrato.' },
+  'baritone-sax': { title: 'Baritonsaxophon', category: 'Blas',
+    labels: { full: 'Voll', subtone: 'Subtone (weich)', growl: 'Growl' },
+    desc: 'Das tiefe Fundament der Saxophonfamilie mit langer, geschwungener Kegelbohrung. Vom luftigen Subtone bis zum kräftigen, knurrenden Growl trägt es Funk-, Jazz- und Bigband-Sätze.' },
+  'tin-whistle': { title: 'Tin Whistle', category: 'Blas',
+    labels: { 'high-d': 'High D', 'low-d': 'Low D', ornament: 'Mit Verzierung' },
+    desc: 'Eine irische Kernspaltflöte aus Metall mit hellem, luftigem Anblas-Chiff und klarer überblasener Oktave. Das Verzierungs-Preset spielt den typischen kurzen Cut-Vorschlag beim Tonansatz.' },
+  'irish-flute': { title: 'Irische Holzflöte', category: 'Blas',
+    labels: { wood: 'Holz', breathy: 'Luftig', hard: 'Kräftig' },
+    desc: 'Eine konische Querflöte aus Grenadill- oder Buchsbaumholz. Gegenüber der modernen Metallflöte klingt sie erdiger, holziger und rauer im tiefen Register mit deutlichem Atemanteil.' },
+  fujara: { title: 'Fujara', category: 'Welt',
+    labels: { overtone: 'Oberton-Ansatz', breathy: 'Luftig', call: 'Hirtenruf' },
+    desc: 'Eine fast zwei Meter lange slowakische Oberton-Bassflöte. Charakteristisch ist der dramatische, luftige Oberton-Ausbruch (Rozfuk) beim Anblasen, der in einen tiefen, meditativen Grundton abfällt.' },
+  duduk: { title: 'Duduk', category: 'Welt',
+    labels: { velvet: 'Samtig', mournful: 'Melancholisch', vibrato: 'Mit Vibrato' },
+    desc: 'Ein armenisches Doppelrohrblattinstrument aus Aprikosenholz mit breitem, weichem Rohrblatt. Es erzeugt einen dunklen, samtigen, celloähnlichen Klang mit warmen Formanten und langsamem Vibrato.' },
+  ney: { title: 'Ney', category: 'Welt',
+    labels: { breathy: 'Luftig', warm: 'Warm', intense: 'Intensiv' },
+    desc: 'Eine nahöstliche randgeblasene Rohrflöte aus Schilf. Der schräg über die Kante geleitete Atem umhüllt die hohlen, meditativen Obertöne mit einem unverwechselbaren Rauschschleier.' },
+
+  guzheng: { title: 'Guzheng', category: 'Welt',
+    labels: { pluck: 'Gezupft', bend: 'Mit Pitch-Bend', tremolo: 'Yaozhi (Tremolo)' },
+    desc: 'Eine chinesische Wölbbrettzither mit 21 Saiten über beweglichen Stegen. Kräftige Zupf-Transienten, pentatonisch mitschwingende Resonanzsaiten und ausdrucksvolle Tonhöhenbeugungen prägen den Klang.' },
+  pipa: { title: 'Pipa', category: 'Welt',
+    labels: { pick: 'Plektrum', lunzhi: 'Lunzhi (Roll-Tremolo)', snap: 'Schnalzer' },
+    desc: 'Eine chinesische viersaitige Birnenlaute mit hohem Steg und scharfem Nagel-Anschlag. Sie reicht von perkussiven Schnalzern bis zum dichten, fließenden Fünf-Finger-Tremolo (Lunzhi).' },
+  sarod: { title: 'Sarod', category: 'Welt',
+    labels: { pluck: 'Gezupft', meend: 'Meend (Gleiten)', bright: 'Hell' },
+    desc: 'Eine nordindische bundlose Laute mit poliertem Metallgriffbrett und Ziegenfell-Decke. Die tiefen Zupftöne gleiten nahtlos über das Metall, während sympathische Taraf-Saiten metallisch nachklingen.' },
+  santoor: { title: 'Santoor', category: 'Welt',
+    labels: { struck: 'Angeschlagen', tremolo: 'Riz (Tremolo)', soft: 'Weich' },
+    desc: 'Ein persisch-indisches Hackbrett mit vierfach bespannten Saitenchören, gespielt mit federleichten Holzklöppeln (Mezrab). Die minimal verstimmten Chöre erzeugen einen glitzernden, harfenartigen Schimmer.' },
+  mbira: { title: 'Mbira', category: 'Welt',
+    labels: { buzz: 'Mit Schnarrblech', clean: 'Rein', gourd: 'In Kalebasse' },
+    desc: 'Ein simbabwisches Lamellophon mit geschmiedeten Metallzungen auf Hartholz in einer Kalebasse. Lose Metallplättchen oder Muscheln schnarren beim Anschlag mit und verleihen den Tönen einen lebendigen Schleier.' },
+  marimbula: { title: 'Marimbula (Bass-Kalimba)', category: 'Welt',
+    labels: { thumb: 'Daumen', slap: 'Slap', warm: 'Warm' },
+    desc: 'Ein großes karibisch-afrikanisches Bass-Lamellophon aus einer Holzkiste mit breiten Federstahl-Zungen. Die Luft im Kasten schwingt als Helmholtz-Resonator mit und liefert runde, holzige Basstöne.' },
+  berimbau: { title: 'Berimbau', category: 'Welt',
+    labels: { open: 'Offen', buzz: 'Chiado (Schnarren)', muted: 'Gedämpft' },
+    desc: 'Ein brasilianischer Musikbogen mit Stahlsaite, geschlagen mit Holzstab (Baqueta) und Stein (Dobrão). Die Kalebassen-Öffnung vor dem Bauch filtert den Klang wie ein akustisches Wah-Pedal, begleitet vom Caxixi-Rasseln.' },
+  bansuri: { title: 'Bansuri', category: 'Welt',
+    labels: { bamboo: 'Bambus', meend: 'Meend (Gleiten)', breathy: 'Luftig' },
+    desc: 'Eine indische Bambus-Querflöte mit großen Grifflöchern für fließende Tonhöhenübergänge (Meend). Ihr Klang verbindet einen warmen, samtigen Kern mit einem weichen Atem-Halo.' },
+  suona: { title: 'Suona (Schalmei)', category: 'Welt',
+    labels: { festive: 'Festlich', vibrato: 'Starkes Vibrato', soft: 'Weich' },
+    desc: 'Eine chinesische Kegeloboe mit Doppelrohrblatt und aufgesetztem Messingtrichter. Markante Vokalformanten, ein einschleifender Tonansatz und weites Vibrato machen sie extrem durchsetzungsfähig.' },
+  udu: { title: 'Udu (Tontrommel)', category: 'Welt',
+    labels: { bass: 'Bass (Loch)', side: 'Seite', slap: 'Slap', pitchBend: 'Pitch-Bend', finger: 'Finger', rim: 'Rand' },
+    desc: 'Eine nigerianische Gefäßtrommel aus gebranntem Ton mit seitlicher Öffnung. Schlägt die Hand auf das Loch, entsteht ein wässriger, nach unten gleitender Helmholtz-Bass, ergänzt von trockenen Keramik-Taps.' },
+
+  almglocken: { title: 'Almglocken', category: 'Schlagwerk',
+    labels: { mallet: 'Schlägel', clapper: 'Klöppel', muted: 'Gedämpft' },
+    desc: 'Chromatisch gestimmte geschmiedete Bronzeglocken aus dem Alpenraum. Ihre dichten, leicht unharmonischen Metallmoden und der holzige Anschlag erzeugen einen warmen, glockigen Klang.' },
+  agogo: { title: 'Agogô-Glocken', category: 'Schlagwerk',
+    labels: { high: 'Hoch', low: 'Tief', muteHigh: 'Hoch gedämpft', muteLow: 'Tief gedämpft', squeeze: 'Zusammendrücken' },
+    desc: 'Ein brasilianisches Paar konischer Stahlglocken aus dem Samba. Mit einem Holzstab angeschlagen schneiden ihre trockenen, klaren Metalltöne mühelos durch jedes Percussion-Arrangement.' },
+  woodblock: { title: 'Holzblock & Claves', category: 'Schlagwerk',
+    labels: { woodblock: 'Holzblock', clave: 'Claves', granite: 'Granitblock' },
+    desc: 'Chromatisch gestimmte geschlitzte Hartholzblöcke und Palisander-Claves. Scharf fokussierte Hohlraum- und Stabresonanzen sorgen für präzise, trockene rhythmische Akzente.' },
+  cabasa: { title: 'Cabasa & Güiro', category: 'Schlagwerk',
+    labels: { shake: 'Schütteln', twist: 'Drehen', accent: 'Akzent', guiroLong: 'Güiro lang', guiroShort: 'Güiro kurz', afuche: 'Afuche' },
+    desc: 'Stahlperlen-Ketten um einen geriffelten Zylinder (Cabasa) und gekerbter Kürbis-Schraper (Güiro). Aus dichten Mikro-Impulszügen durch resonante Körperfilter entstehen körnige Latin-Grooves.' },
+  cowbell: { title: 'Kuhglocke', category: 'Schlagwerk',
+    labels: { latin: 'Latin', rock: 'Rock', muted: 'Gedämpft' },
+    desc: 'Eine geschmiedete Stahl-Kuhglocke für Latin, Funk und Rock. Zwei leicht gegeneinander verschobene Platten-Moden und ein harter Stock-Click bilden den unverkennbaren, trockenen Metallschlag.' },
+  cuica: { title: 'Cuíca', category: 'Welt',
+    labels: { whoop: 'Whoop', short: 'Kurz', laugh: 'Lachen' },
+    desc: 'Eine brasilianische Reibtrommel, in deren Fellmitte ein Bambusstab befestigt ist. Durch Reiben mit einem feuchten Tuch und Fingerdruck aufs Fell entstehen die typischen vokalartigen Samba-Quietscher.' },
+  surdo: { title: 'Surdo', category: 'Welt',
+    labels: { open: 'Offen', muffled: 'Gedämpft', rim: 'Rand', malletSoft: 'Weicher Schlägel', highOpen: 'Hoch offen' },
+    desc: 'Die große brasilianische Samba-Basstrommel. Ihr tiefer, weit tragender Membran-Boom auf dem Puls wechselt mit handgedämpften Schlägen und metallischen Rand-Clicks.' },
+  timbales: { title: 'Timbales', category: 'Welt',
+    labels: { highOpen: 'Hoch offen', lowOpen: 'Tief offen', rimshot: 'Rimshot', cascara: 'Cáscara (Kessel)', muffled: 'Gedämpft' },
+    desc: 'Flache, hoch gestimmte lateinamerikanische Trommeln mit offenen Metallkesseln. Typisch sind knallende Rimshots, singende hohe Felle und das trockene Cáscara-Spiel direkt auf dem Messingkessel.' },
+  bodhran: { title: 'Bodhrán', category: 'Welt',
+    labels: { open: 'Offen', bass: 'Bass', bendUp: 'Bend aufwärts', tipperRoll: 'Tipper-Wirbel', rim: 'Rahmen' },
+    desc: 'Eine irische Rahmentrommel mit Ziegenfell, gespielt mit dem doppelendigen Holzstab (Tipper). Die Hand hinter dem Fell beugt die Tonhöhe fließend zwischen warmem Bass und hohem Ton.' },
+  flexatone: { title: 'Flexaton & Singende Säge', category: 'Schlagwerk',
+    labels: { flexatone: 'Flexaton', saw: 'Singende Säge', wobble: 'Wobble' },
+    desc: 'Ein biegsames Federstahlblech, das beim Biegen die Tonhöhe stufenlos gleiten lässt — als schnell rasselndes Flexaton mit Holzkugeln oder als schwebende, gestrichene Singende Säge.' },
+
+  'moog-bass': { title: 'Analog Ladder Bass', category: 'Elektronisch',
+    labels: { fat: 'Fett', punchy: 'Punchy', acid: 'Acid' },
+    desc: 'Ein klassischer monophoner Analogbass aus drei leicht verstimmten Oszillatoren mit analogem Drift durch ein nichtlineares 24-dB-Transistor-Kaskadenfilter und knackige Filterhüllkurve.' },
+  'juno-pad': { title: 'Analog Chorus Pad', category: 'Elektronisch',
+    labels: { warm: 'Warm', strings: 'Streicher', shimmer: 'Shimmer' },
+    desc: 'Eine breite Analogfläche der Achtziger aus Pulsbreiten-Sägezahn und Sub-Oszillator durch ein warmes Resonanzfilter und einen zweistimmigen analogen Eimerketten-Stereo-Chorus.' },
+  'prophet-brass': { title: 'Poly Brass Synth', category: 'Elektronisch',
+    labels: { classic: 'Klassisch', fanfare: 'Fanfare', soft: 'Weich' },
+    desc: 'Klassische polyphone Analog-Bläser aus leicht verstimmten Sägezähnen mit eigener Stimmen-Drift, typischem Filter-Bloom beim Anschlag und breiter Stereo-Wärme.' },
+  'dx-epiano': { title: '6-Op FM E-Piano', category: 'Elektronisch',
+    labels: { tine: 'Tine', bell: 'Glocke', chorus: 'Chorus' },
+    desc: 'Das glockige 6-Operatoren-FM-E-Piano der Achtziger. Ein dynamischer Modulator-Index erzeugt beim harten Anschlag den glasigen Tine-Attack über einem warmen Sinus-Körper mit Stereo-Chorus.' },
+  'karplus-synth': { title: 'Physical Pluck Synth', category: 'Elektronisch',
+    labels: { crystal: 'Kristall', warm: 'Warm', bowed: 'Gestrichen' },
+    desc: 'Ein erweiterter Karplus-Strong-Wellenleiter-Synthesizer mit dynamischem Anregungsimpuls, Allpass-Dispersion und leicht verstimmtem Stereo-Doppelstrang für kristalline Zupfklänge.' },
+  'granular-pad': { title: 'Granular-Fläche', category: 'Elektronisch',
+    labels: { cloud: 'Wolke', glass: 'Glas', dark: 'Dunkel' },
+    desc: 'Eine schwebende Stereo-Klangwolke aus dutzenden überlappenden, gefensterten Mikro-Grains mit feinen Quint- und Oktav-Obertönen und organischer Raumbewegung.' },
+  'vocoder-synth': { title: 'Formant-Vocoder', category: 'Elektronisch',
+    labels: { robot: 'Roboter', choir: 'Chor', sweep: 'Vokal-Sweep' },
+    desc: 'Ein obertonreicher Sägezahn-/Puls-Träger durch eine zwölfbandige resonante Vokal-Formantbank mit animiertem Vokal-Morphing und breitem Stereo-Feld.' },
+  'sub-drone': { title: 'Cinematic Sub Drone', category: 'Elektronisch',
+    labels: { abyss: 'Abyss', metal: 'Metallisch', pulse: 'Pulsierend' },
+    desc: 'Ein tiefes filmisches Sub-Bass-Fundament, geschichtet mit langsam atmenden metallischen Obertönen, sanfter LFO-Filterbewegung und weiter Stereo-Tiefe.' },
+  'electro-tom': { title: 'Synth-Toms', category: 'Elektronisch',
+    labels: { high: 'Hoch', mid: 'Mitte', low: 'Tief', floor: 'Standtom', laserTom: 'Laser-Tom' },
+    desc: 'Elektronische Achtziger-Toms im Stil hexagonaler Drum-Pads: ein schnell abfallender Pitch-Drop-Oszillator kombiniert mit gefiltertem Rausch-Slap und druckvoller Sättigung.' },
+  'zap-perc': { title: 'Modular Synth Percussion', category: 'Elektronisch',
+    labels: { zap: 'Zap', blip: 'Blip', metalHit: 'Metall-Hit', click: 'Click', noiseSnap: 'Noise-Snap', fmBell: 'FM-Glocke' },
+    desc: 'Modulare elektronische Percussion aus schnellen FM-Sweeps, Phasenmodulations-Pings, resonanten Filter-Impulsen und präzisen Rausch-Transienten.' },
 };
 
 export const CATEGORY_ORDER = ['Tasten', 'Saiten', 'Blas', 'Schlagwerk', 'Welt', 'Elektronisch', 'Sonstiges'];
@@ -375,7 +533,48 @@ export const PAD_LABELS = {
   pitched: 'Hochgepitcht', choir: 'Chor', ghost: 'Ghost', hat: 'Hi-Hat',
   euphoric: 'Euphoric', raw: 'Raw', 'reverse-bass': 'Reverse Bass',
   riser: 'Riser', downlifter: 'Downlifter', impact: 'Impact', snareRoll: 'Snare-Roll', laser: 'Laser', sweep: 'Sweep',
+  // Pads used by several groups in ui/libraries/.
+  crossstick: 'Cross-Stick', hihatPedal: 'Hi-Hat Pedal', hihatHalf: 'Hi-Hat halb offen', rideBell: 'Ride-Glocke',
+  claves: 'Claves', cowbell: 'Cowbell', tambourine: 'Tamburin', maracas: 'Maracas',
+  conga: 'Conga', congaHigh: 'Conga hoch', congaLow: 'Conga tief', bongoHigh: 'Bongo hoch', bongoLow: 'Bongo tief',
+  cajonBass: 'Cajón Bass', cajonSlap: 'Cajón Slap', agogoHigh: 'Agogo hoch', agogoLow: 'Agogo tief',
 };
+
+// Recorded instruments and their free sample libraries, one file per group in ui/libraries/.
+// scripts/build-samples.mjs checks each library's license before use.
+export const LIBRARIES = {};
+for (const [group, g] of Object.entries(GROUPS)) {
+  const into = (target, add, what) => {
+    for (const [k, v] of Object.entries(add)) {
+      if (k in target && target[k] !== v) throw new Error(`ui/libraries/${group}.mjs: ${what} ${k} gibt es schon`);
+      target[k] = v;
+    }
+  };
+  into(LIBRARIES, g.libraries, 'Bibliothek');
+  into(CATALOG, g.instruments, 'Instrument');
+  into(PAD_LABELS, g.padLabels, 'Pad-Label');
+}
+for (const [id, lib] of Object.entries(LIBRARIES)) {
+  if (!LICENSES[lib.license]) throw new Error(`Bibliothek ${id}: Lizenz ${lib.license} ist nicht erlaubt (erlaubt: ${Object.keys(LICENSES).join(', ')})`);
+}
+for (const [id, c] of Object.entries(CATALOG)) {
+  if (c.library && !LIBRARIES[c.library]) throw new Error(`${id}: Bibliothek ${c.library} fehlt in ui/libraries`);
+}
+
+// Where an instrument comes from. Entries with `library` are recordings, all others are synthesized.
+export function originOf(id) {
+  const lib = CATALOG[id] && CATALOG[id].library && LIBRARIES[CATALOG[id].library];
+  if (!lib) return { kind: 'ai-generated', tags: ['KI-generiert'] };
+  const lic = LICENSES[lib.license];
+  return {
+    kind: 'open-source', libraryId: CATALOG[id].library, library: lib.name, license: lib.license, licenseName: lic.name,
+    licenseUrl: lic.url, attributionRequired: lic.attribution, author: lib.author, url: lib.url,
+    ...(lib.copyright ? { copyright: lib.copyright } : {}),
+    attribution: creditLine(lib),
+    ...(lib.note ? { note: lib.note } : {}),
+    tags: ['Open Source', lic.short, lib.name],
+  };
+}
 
 // Extra render options shown as selects. `value` is what the instrument receives.
 const ORGAN_COMBOS = [

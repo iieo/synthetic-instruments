@@ -21,8 +21,9 @@ import { useTransport } from '@/lib/audio/Transport';
 import { formatPosition } from '@/lib/model/time';
 import { useStudio } from '@/lib/store';
 import { cn } from '@/lib/utils';
-import { useShellStatus } from '../shell/commands';
-import IconButton, { MOD } from '../shell/IconButton';
+import { stopToStart, toggleRecording, useShellStatus } from '../shell/commands';
+import IconButton from '../shell/IconButton';
+import { kbd } from '../shell/shortcuts';
 import PatternCombobox from './PatternCombobox';
 import ProjectMenu from './ProjectMenu';
 import TempoPopover, { BpmField } from './TempoPopover';
@@ -40,10 +41,10 @@ export default function TransportBar() {
       <div className="flex min-w-0 items-center gap-1">
         <ProjectMenu />
         <Separator orientation="vertical" className="h-4" />
-        <IconButton label="Rückgängig" kbd={`${MOD}Z`} disabled={!canUndo} onClick={() => useStudio.getState().undo()}>
+        <IconButton label="Rückgängig" kbd={kbd('undo')} disabled={!canUndo} onClick={() => useStudio.getState().undo()}>
           <Undo2 />
         </IconButton>
-        <IconButton label="Wiederholen" kbd={`${MOD}⇧Z`} disabled={!canRedo} onClick={() => useStudio.getState().redo()}>
+        <IconButton label="Wiederholen" kbd={kbd('redo')} disabled={!canRedo} onClick={() => useStudio.getState().redo()}>
           <Redo2 />
         </IconButton>
       </div>
@@ -79,20 +80,21 @@ function TransportButtons() {
     <ButtonGroup aria-label="Transport">
       <TipButton
         label={busy ? 'Anhalten' : 'Abspielen'}
-        kbd="Leertaste"
+        kbd={kbd('play')}
         className={cn(playing && 'bg-success/20 text-success hover:bg-success/30 hover:text-success', preparing && 'animate-pulse')}
         onClick={() => void t().togglePlay()}
       >
         {busy ? <Pause /> : <Play />}
       </TipButton>
-      <TipButton label="Stopp" onClick={() => t().stop()}>
+      <TipButton label="Stopp und zum Anfang" kbd={kbd('stop')} onClick={stopToStart}>
         <Square />
       </TipButton>
       <TipButton
         label={recording ? 'Aufnahme beenden' : 'Aufnahme'}
+        kbd={kbd('record')}
         aria-pressed={recording}
         className={cn('text-destructive hover:text-destructive', recording && 'bg-destructive/20')}
-        onClick={() => t().setRecording(!recording)}
+        onClick={toggleRecording}
       >
         <Circle className={cn(recording && 'fill-current')} />
       </TipButton>
@@ -126,7 +128,7 @@ function MetronomeToggle() {
           <Metronome />
         </Toggle>
       </TooltipTrigger>
-      <TooltipContent side="bottom">Metronom {metronome ? 'aus' : 'ein'}</TooltipContent>
+      <TooltipContent side="bottom">Metronom {metronome ? 'aus' : 'ein'}<Kbd>{kbd('metronome')}</Kbd></TooltipContent>
     </Tooltip>
   );
 }
@@ -134,18 +136,23 @@ function MetronomeToggle() {
 function ModeToggle() {
   const mode = useTransport((s) => s.mode);
   return (
-    <ToggleGroup
-      type="single"
-      variant="outline"
-      size="sm"
-      spacing={0}
-      value={mode}
-      onValueChange={(v) => { if (v === 'pattern' || v === 'song') getEngine().transport.setMode(v); }}
-      aria-label="Wiedergabemodus"
-    >
-      <ToggleGroupItem value="pattern" className="px-2 text-xs data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">Pattern</ToggleGroupItem>
-      <ToggleGroupItem value="song" className="px-2 text-xs data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">Song</ToggleGroupItem>
-    </ToggleGroup>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          spacing={0}
+          value={mode}
+          onValueChange={(v) => { if (v === 'pattern' || v === 'song') getEngine().transport.setMode(v); }}
+          aria-label="Wiedergabemodus"
+        >
+          <ToggleGroupItem value="pattern" className="px-2 text-xs data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">Pattern</ToggleGroupItem>
+          <ToggleGroupItem value="song" className="px-2 text-xs data-[state=on]:bg-primary data-[state=on]:text-primary-foreground">Song</ToggleGroupItem>
+        </ToggleGroup>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">Pattern oder Song abspielen<Kbd>{kbd('mode:toggle')}</Kbd></TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -210,7 +217,7 @@ function SearchField() {
     >
       <Search />
       <span className="min-w-0 flex-1 truncate text-left">Suchen oder KI fragen …</span>
-      <Kbd className="text-2xs">{MOD === '⌘' ? '⌘K' : 'Strg K'}</Kbd>
+      <Kbd className="text-2xs">{kbd('ai:command')}</Kbd>
     </Button>
   );
 }
@@ -225,7 +232,7 @@ function AiToggle() {
   return (
     <IconButton
       label={noKey ? 'KI-Seitenleiste (keine Anmeldung eingetragen)' : open ? 'KI-Seitenleiste ausblenden' : 'KI-Seitenleiste einblenden'}
-      kbd="F8"
+      kbd={kbd('ai:sidebar')}
       aria-pressed={open}
       variant={open ? 'secondary' : 'ghost'}
       className={cn('relative', open && 'text-primary')}

@@ -66,7 +66,7 @@ export function render({
   const T = [], D = [];
   let k = 0, nextTick = r() * TICK, release = false, vpos = 0;
   // The channel's period counter runs freely, so the first fetch comes somewhere within one period.
-  let vol = Math.round(64 * vel), held = 0, level = 0, per = period, pos = 0, t = Math.floor(r() * period);
+  let vol = vel > 0 ? Math.max(1, Math.round(64 * vel ** 1.2)) : 0, held = 0, level = 0, per = period, pos = 0, t = Math.floor(r() * period);
   const gate = dur * CLK, vib = P.vibrato;
   const emit = (time, l) => { if (l !== level) { T.push(time); D.push(l - level); level = l; } };
   while (vol > 0) {
@@ -95,7 +95,7 @@ export function render({
 
   // Output stage: fixed RC low-pass at 4.4 kHz, optional two-pole filter at 3.3 kHz, coupling
   // capacitor as a 10 Hz high-pass.
-  const lp = new RC(4420), led = filter === 'led' ? new LP2(3275, 0.707) : null, hp = new RC(10), g = 10 ** (GAIN_DB[preset] / 20);
+  const lp = new RC(420 + 4200 * vel * vel), led = filter === 'led' ? new LP2(3275, 0.707) : null, hp = new RC(10), g = 10 ** ((GAIN_DB[preset] - 6) / 20);
   for (let i = 0; i < n; i++) {
     let v = lp.lp(y[i]);
     if (led) v = led.tick(v);

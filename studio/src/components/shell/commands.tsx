@@ -1,8 +1,9 @@
 'use client';
 
 import {
-  Copy, Download, Drum, FilePlus, FolderOpen, Grid3x3, Library, ListMusic, MessageSquare, Metronome, PanelBottom,
-  Pause, Piano, Plus, Redo2, Save, Settings, SlidersVertical, Sparkles, Square, Undo2, WandSparkles, type LucideIcon,
+  Circle, Copy, Download, Drum, FilePlus, FolderOpen, Grid3x3, Keyboard, Library, ListMusic, MessageSquare, Metronome, PanelBottom,
+  Pause, Pencil, Piano, Plus, Redo2, Repeat, Save, SaveAll, Scale, Settings, SlidersVertical, Sparkles, Square, Undo2, WandSparkles,
+  type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { create } from 'zustand';
@@ -11,12 +12,15 @@ import { getEngine } from '@/lib/audio/engine';
 import { applyMasteringChain, MASTERING_STYLES, type MasteringStyle } from '@/lib/audio/fx/presets';
 import { useTransport } from '@/lib/audio/Transport';
 import { useAiUi } from '@/lib/ai/ui';
-import { exportProjectWav, openProjectFile, saveProjectFile } from '@/lib/project-files';
+import { exportProjectWav, hasUnsavedChanges, openProjectFile, saveProjectFile } from '@/lib/project-files';
 import { useStudio } from '@/lib/store';
 import { resolveCurrentPatternId, useSession } from '@/lib/store/session';
 import { focusComposer, openAiSettings } from '../ai/panelState';
 import { useBrowserUi } from '../browser/state';
-import { MOD } from './IconButton';
+import { vocalCommand } from '../recording/vocalCommand';
+import { confirmAction } from './ConfirmDialog';
+import { openLicenses } from './LicensesDialog';
+import { useShortcutsUi } from './ShortcutsDialog';
 import { useWindows } from './windows';
 
 /** Label of the file action that is running, for the spinner in the header. Errors and results go to toasts. */
@@ -58,8 +62,40 @@ export async function runAction<T>(label: string, fn: (report: Report) => Promis
   }
 }
 
-export const openProject = () => runAction('Projekt öffnen', openProjectFile, () => 'Projekt geöffnet');
-export const saveProject = () => runAction('Speichern', saveProjectFile, () => 'Projekt gespeichert');
+/** Asks before unsaved changes would be lost. True means go ahead. */
+export async function confirmDiscard(action: string): Promise<boolean> {
+  if (!hasUnsavedChanges()) return true;
+  return confirmAction({
+    title: 'Ungespeicherte Änderungen verwerfen?',
+    description: `„${useStudio.getState().project.name}“ hat Änderungen, die noch nicht gespeichert sind. ${action} verwirft sie.`,
+    confirmLabel: 'Verwerfen',
+    destructive: true,
+  });
+}
+
+export async function newProject(demo = false) {
+  if (await confirmDiscard(demo ? 'Die Demo zu laden' : 'Ein neues Projekt')) useStudio.getState().newProject(demo);
+}
+export async function openProject() {
+  if (!(await confirmDiscard('Ein anderes Projekt zu öffnen'))) return;
+  await runAction('Projekt öffnen', openProjectFile, () => 'Projekt geöffnet');
+}
+export const saveProject = () => runAction('Speichern', () => saveProjectFile(), () => 'Projekt gespeichert');
+export const saveProjectAs = () => runAction('Speichern unter', () => saveProjectFile(true), () => 'Projekt gespeichert');
+
+/** Inline renaming of the project name in the header (ProjectMenu). */
+export const useProjectRename = create<{ editing: boolean }>()(() => ({ editing: false }));
+export const renameProject = () => useProjectRename.setState({ editing: true });
+
+export function stopToStart() {
+  const t = getEngine().transport;
+  t.stop();
+  t.seek(0);
+}
+export const toggleRecording = () => getEngine().transport.setRecording(!useTransport.getState().recording);
+export const toggleMetronome = () => getEngine().transport.setMetronome(!useTransport.getState().metronome);
+export const togglePlayMode = () => getEngine().transport.setMode(useTransport.getState().mode === 'song' ? 'pattern' : 'song');
+export const openShortcuts = () => useShortcutsUi.getState().setOpen(true);
 export const exportWavFile = () => runAction('WAV-Export', (report) => exportProjectWav({
   patternId: resolveCurrentPatternId(),
   onProgress: (p) => report(
@@ -96,7 +132,7 @@ export function clonePattern() {
   if (id) useSession.getState().setCurrentPattern(id);
 }
 
-export const COMMAND_GROUPS = ['Ansicht', 'Wiedergabe', 'Datei', 'Mastering', 'Bearbeiten', 'KI'] as const;
+export const COMMAND_GROUPS = ['Ansicht', 'Wiedergabe', 'Datei', 'Mastering', 'Bearbeiten', 'KI', 'Hilfe'] as const;
 export type CommandGroup = (typeof COMMAND_GROUPS)[number];
 
 export interface Command {
@@ -104,6 +140,7 @@ export interface Command {
   label: string;
   group: CommandGroup;
   icon?: LucideIcon;
+  /** Shortcut text; by default the registry entry with the same id (shortcuts.ts). */
   shortcut?: string;
   /** Extra words for the filter. */
   keywords?: string;
@@ -115,27 +152,32 @@ export function buildCommands(): Command[] {
   const t = () => getEngine().transport;
   const w = () => useWindows.getState();
   return [
-    { id: 'ai:sidebar', label: 'KI-Seitenleiste ein/aus', group: 'KI', icon: Sparkles, shortcut: 'F8', keywords: 'assistent chat', run: () => useAiUi.getState().toggleSidebar() },
-    { id: 'ai:focus', label: 'Nachricht an die KI schreiben', group: 'KI', icon: MessageSquare, shortcut: `${MOD}L`, keywords: 'chat assistent', run: focusComposer },
+    { id: 'ai:sidebar', label: 'KI-Seitenleiste ein/aus', group: 'KI', icon: Sparkles, keywords: 'assistent chat', run: () => useAiUi.getState().toggleSidebar() },
+    { id: 'ai:focus', label: 'Nachricht an die KI schreiben', group: 'KI', icon: MessageSquare, keywords: 'chat assistent', run: focusComposer },
     { id: 'ai:settings', label: 'KI-Einstellungen (Anmeldung)', group: 'KI', icon: Settings, keywords: 'key schlüssel anthropic denktiefe api-key setup-token claude abo', run: openAiSettings },
 
-    { id: 'view:playlist', label: 'Playlist', group: 'Ansicht', icon: ListMusic, shortcut: 'F5', keywords: 'arrangement song fenster', run: () => w().showMain('playlist') },
-    { id: 'view:channelRack', label: 'Channel Rack', group: 'Ansicht', icon: Grid3x3, shortcut: 'F6', keywords: 'channels steps fenster', run: () => w().showMain('channelRack') },
-    { id: 'view:pianoRoll', label: 'Piano Roll', group: 'Ansicht', icon: Piano, shortcut: 'F7', keywords: 'noten fenster', run: () => w().showMain('pianoRoll') },
-    { id: 'view:mixer', label: 'Mixer ein/aus', group: 'Ansicht', icon: SlidersVertical, shortcut: 'F9', keywords: 'dock spuren fenster', run: toggleMixerDock },
+    { id: 'view:playlist', label: 'Playlist', group: 'Ansicht', icon: ListMusic, keywords: 'arrangement song fenster', run: () => w().showMain('playlist') },
+    { id: 'view:channelRack', label: 'Channel Rack', group: 'Ansicht', icon: Grid3x3, keywords: 'channels steps fenster', run: () => w().showMain('channelRack') },
+    { id: 'view:pianoRoll', label: 'Piano Roll', group: 'Ansicht', icon: Piano, keywords: 'noten fenster', run: () => w().showMain('pianoRoll') },
+    { id: 'view:mixer', label: 'Mixer ein/aus', group: 'Ansicht', icon: SlidersVertical, keywords: 'dock spuren fenster', run: toggleMixerDock },
     { id: 'view:dock', label: 'Dock ein/aus', group: 'Ansicht', icon: PanelBottom, keywords: 'unten leiste', run: () => w().setDockOpen(!w().dockOpen) },
     { id: 'view:browser', label: 'Instrumente ein/aus', group: 'Ansicht', icon: Library, keywords: 'browser seitenleiste links', run: () => useBrowserUi.getState().toggle() },
 
-    { id: 'play', label: 'Abspielen / Anhalten', group: 'Wiedergabe', icon: Pause, shortcut: 'Leertaste', keywords: 'play pause start', run: () => void t().togglePlay() },
-    { id: 'stop', label: 'Stopp', group: 'Wiedergabe', icon: Square, keywords: 'stop', run: () => t().stop() },
-    { id: 'metronome', label: 'Metronom ein/aus', group: 'Wiedergabe', icon: Metronome, keywords: 'klick', run: () => t().setMetronome(!useTransport.getState().metronome) },
+    { id: 'play', label: 'Abspielen / Anhalten', group: 'Wiedergabe', icon: Pause, keywords: 'play pause start', run: () => void t().togglePlay() },
+    { id: 'stop', label: 'Stopp und zum Anfang', group: 'Wiedergabe', icon: Square, keywords: 'stop anfang', run: stopToStart },
+    { id: 'record', label: 'Aufnahme scharf schalten', group: 'Wiedergabe', icon: Circle, keywords: 'record aufnehmen mikrofon', run: toggleRecording },
+    vocalCommand,
+    { id: 'metronome', label: 'Metronom ein/aus', group: 'Wiedergabe', icon: Metronome, keywords: 'klick', run: toggleMetronome },
+    { id: 'mode:toggle', label: 'Pattern / Song umschalten', group: 'Wiedergabe', icon: Repeat, keywords: 'modus playlist', run: togglePlayMode },
     { id: 'mode:pattern', label: 'Pattern abspielen', group: 'Wiedergabe', keywords: 'modus', run: () => t().setMode('pattern') },
     { id: 'mode:song', label: 'Song abspielen', group: 'Wiedergabe', keywords: 'modus playlist', run: () => t().setMode('song') },
 
-    { id: 'file:new', label: 'Neues Projekt', group: 'Datei', icon: FilePlus, keywords: 'leer new', run: () => s().newProject(false) },
+    { id: 'file:new', label: 'Neues Projekt', group: 'Datei', icon: FilePlus, keywords: 'leer new', run: () => void newProject(false) },
     { id: 'file:open', label: 'Projekt öffnen …', group: 'Datei', icon: FolderOpen, keywords: 'laden open', run: () => void openProject() },
     { id: 'file:save', label: 'Projekt speichern', group: 'Datei', icon: Save, keywords: 'save sichern', run: () => void saveProject() },
-    { id: 'file:demo', label: 'Demo-Projekt laden', group: 'Datei', keywords: 'beispiel', run: () => s().newProject(true) },
+    { id: 'file:saveAs', label: 'Speichern unter …', group: 'Datei', icon: SaveAll, keywords: 'save as kopie sichern', run: () => void saveProjectAs() },
+    { id: 'file:rename', label: 'Projekt umbenennen …', group: 'Datei', icon: Pencil, keywords: 'name titel', run: renameProject },
+    { id: 'file:demo', label: 'Demo-Projekt laden', group: 'Datei', keywords: 'beispiel', run: () => void newProject(true) },
     { id: 'file:wav', label: 'Als WAV exportieren', group: 'Datei', icon: Download, keywords: 'export audio rendern', run: () => void exportWavFile() },
     { id: 'file:beat', label: 'Neuer Beat …', group: 'Datei', icon: Drum, keywords: 'beat generator genre', run: openNewBeat },
 
@@ -144,9 +186,12 @@ export function buildCommands(): Command[] {
       run: () => applyMastering(m.id),
     })),
 
-    { id: 'undo', label: 'Rückgängig', group: 'Bearbeiten', icon: Undo2, shortcut: `${MOD}Z`, keywords: 'undo', run: () => s().undo() },
-    { id: 'redo', label: 'Wiederholen', group: 'Bearbeiten', icon: Redo2, shortcut: `${MOD}⇧Z`, keywords: 'redo', run: () => s().redo() },
+    { id: 'undo', label: 'Rückgängig', group: 'Bearbeiten', icon: Undo2, keywords: 'undo', run: () => s().undo() },
+    { id: 'redo', label: 'Wiederholen', group: 'Bearbeiten', icon: Redo2, keywords: 'redo', run: () => s().redo() },
     { id: 'pattern:new', label: 'Neues Pattern', group: 'Bearbeiten', icon: Plus, keywords: 'pattern anlegen', run: addPattern },
     { id: 'pattern:clone', label: 'Pattern klonen', group: 'Bearbeiten', icon: Copy, keywords: 'pattern kopieren duplizieren', run: clonePattern },
+
+    { id: 'help:shortcuts', label: 'Tastenkürzel anzeigen', group: 'Hilfe', icon: Keyboard, keywords: 'shortcuts tasten hilfe kürzel', run: openShortcuts },
+    { id: 'help:licenses', label: 'Lizenzen und Quellen', group: 'Hilfe', icon: Scale, keywords: 'lizenz quellen namensnennung credits copyright samples aufnahmen open source cc0 cc-by mit', run: () => openLicenses() },
   ];
 }

@@ -1,4 +1,5 @@
 import { SR, rng } from '../lib/audio.mjs';
+import { ceilPeak } from './synth/dsp.mjs';
 import { STEEL, C_L, C_T, hertzContact, modalBank, concatModes, finish, biquad } from './metal/modal.mjs';
 import { beamBending, axialModes, shellModes, plateModes, clampedDisk, cavityModes } from './metal/objects.mjs';
 import { chain } from './metal/chain.mjs';
@@ -39,7 +40,7 @@ function anvil({ velocity, size, damping, rand }) {
   horn.phi = horn.phi.map((p) => p * 0.6);
   const modes = radiate(concatModes(vert, lat, tors, lon, horn), 60, (f) => (f < 8000 ? 1 : Math.exp(-(f - 8000) / 3000)));
   const Kc = (4 / 3) * (E / (2 * (1 - nu * nu))) * Math.sqrt(0.06);
-  let v = 1 + 6 * velocity, t = 0;
+  let v = 0.6 + 6.4 * velocity ** 1.15, t = 0;
   const hits = [];
   const gEff = 180 + 160 * rand();
   for (let b = 0; b < 5 && v > 0.35; b++) {
@@ -65,7 +66,7 @@ function pipe({ velocity, size, damping, rand }) {
   lon.phi = lon.phi.map((p) => p * 0.12);
   const modes = radiate(concatModes(bend, shell, lon), 150, (f) => (f < 10000 ? 1 : Math.exp(-(f - 10000) / 3000)));
   const Kc = (4 / 3) * (E / (2 * (1 - nu * nu))) * Math.sqrt(0.012);
-  const c = hertzContact({ mass: 0.35, K: Kc * 0.3, v: 1 + 6 * velocity, e: 0.6 });
+  const c = hertzContact({ mass: 0.35, K: Kc * 0.3, v: 0.6 + 6.4 * velocity ** 1.15, e: 0.6 });
   const hits = [{ t: 0, imp: c.imp, phi: modes.phi }];
   if (rand() < 0.5) hits.push({ t: c.T + 0.006 + 0.01 * rand(), imp: c.imp.map((x) => x * 0.08), phi: modes.phi });
   return modalBank(modes, strikes(hits), Math.round(Math.min(8, 6 / damping) * SR));
@@ -82,7 +83,7 @@ function sheet({ velocity, size, damping, rand }) {
     fAll: 400 / size, fMax: 12000, keep: 1100, eta0: 2.2e-3 * damping, eta1: 8e-4 * damping, cap: 4.5, gain: 1, rand,
   });
   radiate(modes, 70, (f) => Math.sqrt(Math.min(1, f / 400)) * (f < 9000 ? 1 : Math.exp(-(f - 9000) / 2500)));
-  const c = hertzContact({ mass: 0.5, K: 6e7, v: 1 + 6 * velocity, e: 0.5, maxMs: 40 });
+  const c = hertzContact({ mass: 0.5, K: 6e7, v: 0.6 + 6.4 * velocity ** 1.15, e: 0.5, maxMs: 40 });
   const k1 = modes.kk[0];
   modes.imp0 = modes.kk.map((k2) => 3e-3 * size * (rand() * 2 - 1) * Math.sqrt(k1 / k2));
   const kappa = 5e-4;
@@ -103,7 +104,7 @@ function barrel({ velocity, size, damping, rand }) {
   air.m = air.m.map(() => 0.02);
   shell.kk = shell.kk.map(() => 0);
   const modes = radiate(concatModes(shell, head, air), 40, (f) => (f < 7000 ? 1 : Math.exp(-(f - 7000) / 2500)));
-  const c = hertzContact({ mass: 0.4, K: 4e8, v: 1 + 6 * velocity, e: 0.45 });
+  const c = hertzContact({ mass: 0.4, K: 4e8, v: 0.6 + 6.4 * velocity ** 1.15, e: 0.45 });
   const berger = { coef: (3.5e-3 * E) / (2 * rho * (1 - nu * nu)), lpHz: 60 };
   return modalBank(modes, strikes([{ t: 0, imp: c.imp, phi: modes.phi }]), Math.round(Math.min(4, 3 / damping) * SR), { berger });
 }
@@ -150,8 +151,13 @@ export function render({ voice, velocity = 0.8, seed = 1, size = 1, damping, dur
   else if (voice === 'barrel') y = barrel(args);
   else if (voice === 'chain') y = chain(args);
   else y = scrape({ ...args, dur: clamp(Number.isFinite(duration) ? duration : 1.4, RANGE.duration) });
-  y = biquad(biquad(y, 'hp', 25), 'lp', 15500, 0.6);
-  const g = CAL[voice] * 10 ** (trimDb(voice, size) / 20) * Math.min(1, d) ** DAMP_EXP[voice];
-  for (let i = 0; i < y.length; i++) y[i] *= g;
-  return finish(y, { release: voice === 'chain' ? 0.08 : 0.25 });
+  y = biquad(biquad(y, 'hp', 25), 'lp', 2200 + 13300 * vel ** 1.3, 0.65);
+  const g = CAL[voice] * 2.9 * 10 ** (trimDb(voice, size) / 20) * Math.min(1, d) ** DAMP_EXP[voice]
+    * (0.12 + 0.88 * vel ** 0.85);
+  const vRef = Math.max(0.15, 0.12 + 0.88 * vel ** 1.35);
+  for (let i = 0; i < y.length; i++) {
+    const s = y[i] * g;
+    y[i] = s / (1 + (0.65 * Math.abs(s)) / vRef);
+  }
+  return ceilPeak([finish(y, { release: voice === 'chain' ? 0.08 : 0.25 })], -0.9)[0];
 }

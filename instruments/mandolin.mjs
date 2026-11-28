@@ -25,7 +25,7 @@ export const meta = {
 };
 
 const W = 'mandolin.render';
-const OUT = 1.02;
+const OUT = 1.32;
 
 // Carved spruce top over a shallow body. Estimated: the small body puts the air mode near 290 Hz,
 // the first top modes above it, then a dense, fixed set of weaker plate modes.
@@ -83,10 +83,12 @@ export function render({
     const fk = f0 * 2 ** ((k ? 0.5 : -0.5) * detune / 1200);
     const list = strokes.map((st) => {
       const beta = pp == null ? Math.min(0.45, P.from * (0.9 + 0.2 * r()) / L) : Math.min(0.5, Math.min(pp, 1 - pp));
+      const velCut = Math.min(P.lp ?? 9000, (320 + 8800 * v ** 2.2) * (0.75 + fk / 420));
       return {
         at: st.t + ((k === 0) === st.down ? 0 : gap),
         amp: amp * st.amp * (st.down ? 1 : -1),
-        beta, widthSec: P.contact * (1 + (1 - v)) * (0.85 + 0.3 * r()) / c + 0.00002 + (P.release || 0), noise: 0.05 * v,
+        beta, widthSec: P.contact * (1 + (1 - v)) * (0.85 + 0.3 * r()) / c + 0.00002 + (P.release || 0),
+        noise: 0.05 * v ** 1.3, velCut,
       };
     });
     const damp = lossCurve(length, { release: duration, releaseT60: 0.1, f0: fk, stops: list.slice(1).map((x) => x.at), keep: 0.3 });

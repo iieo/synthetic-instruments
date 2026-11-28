@@ -11,10 +11,12 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
-/** "+ Channel": searchable instrument list (same data as the browser). */
-export default function AddChannel() {
+/** "+ Channel": searchable instrument list (same data as the browser). `open`/`onOpenChange` make it controllable from outside. */
+export default function AddChannel({ open: openProp, onOpenChange }: { open?: boolean; onOpenChange?: (open: boolean) => void } = {}) {
   const { manifest, error } = useManifest();
-  const [open, setOpen] = useState(false);
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (o: boolean) => { setOpenState(o); onOpenChange?.(o); };
 
   const groups = useMemo(() => {
     if (!manifest) return [];

@@ -7,7 +7,7 @@ import { join, resolve, sep, extname, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Pool } from './pool.mjs';
-import { CATALOG, PAD_LABELS, OPTIONS, CATEGORY_ORDER } from './catalog.mjs';
+import { CATALOG, PAD_LABELS, OPTIONS, CATEGORY_ORDER, originOf } from './catalog.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DIRS = {
@@ -215,7 +215,8 @@ async function listInstruments() {
       description = await docCache.get(doc);
     }
     const demo = (await exists(join(DIRS.out, `${id}.wav`))) ? `${id}.wav` : null;
-    return { ...info, doc, description, demo, demoScript: await findDemoScript(id) };
+    const { tags, ...origin } = originOf(id);
+    return { ...info, doc, description, demo, demoScript: await findDemoScript(id), origin, tags };
   }))).filter(Boolean);
   result.sort((a, b) => {
     const ca = CATEGORY_ORDER.indexOf(a.category), cb = CATEGORY_ORDER.indexOf(b.category);
@@ -556,6 +557,7 @@ async function route(req, res) {
     if (!file) throw new HttpError(400, 'ungültiger Pfad');
     return sendFile(req, res, file);
   }
+  if (path === '/api/notices' && isGet) return sendFile(req, res, join(ROOT, 'THIRD_PARTY_NOTICES.md'));
   if (path.startsWith('/api/demo/')) {
     if (req.method !== 'POST') throw new HttpError(405, 'nur POST');
     return handleDemo(path.slice('/api/demo/'.length), res);

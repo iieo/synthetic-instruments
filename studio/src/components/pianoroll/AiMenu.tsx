@@ -10,17 +10,17 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Kbd } from '@/components/ui/kbd';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { kbd, matches } from '../shell/shortcuts';
 
 /** Shared AI entry points of the editors (Piano Roll, Channel Rack, Mixer, Playlist). */
 
 /** @deprecated The AI symbol is the lucide `Sparkles` icon now. */
 export const SPARK = '✦';
 
-export const aiKeyHint = () =>
-  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘I' : 'Strg+I';
+export const aiKeyHint = () => kbd('ai:inline');
 
-export const isAiShortcut = (e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }) =>
-  (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'i';
+export const isAiShortcut = (e: { key: string; code: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }) =>
+  matches(e, 'ai:inline');
 
 export interface Point { x: number; y: number }
 

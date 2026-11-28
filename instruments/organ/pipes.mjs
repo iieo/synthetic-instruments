@@ -82,16 +82,19 @@ function footPressure(i, nRel, tRise, tFall) {
  */
 export function flue({ f, dur, rand, stopped = false, Q = 30, lpCut = 6000, y0 = 0.25, b = 0.6, drive = 1.6,
   octave = 0.4, chiff = 0.25, noise = 0.012, tilt = 0.6, direct = 0.02, outLp = 9000, gain = 1 }) {
-  const res = makeResonator(f, stopped, Q, lpCut);
+  // Lower pipes have slightly lower Q (wider mouth radiation) so they speak in ~60-90 ms instead of sluggishly.
+  const qEff = Q * Math.min(1, (f / 280) ** 0.35);
+  const res = makeResonator(f, stopped, qEff, lpCut);
   // Bigger pipes speak more slowly; the jet needs a number of periods to lock onto the resonator.
-  const tSpeak = 0.012 + 5 / f;
-  const tRise = 0.008 + 0.9 / f + 0.01;
+  const tSpeak = 0.006 + 1.35 / f;
+  const tRise = 0.005 + 0.35 / f + 0.004;
   const tFall = 0.006;
   const nRel = Math.max(1, Math.round(dur * SR));
   const tail = Math.min(2.5, Math.max(0.06, res.t60 * 1.1));
   const n = nRel + Math.round(tail * SR);
   const out = new Float64Array(n);
   const wobble = slowNoise(rand);
+  const wobble2 = slowNoise(rand);
   const hpSrc = onePoleHP(f * 0.3);
   const hpOut = onePoleHP(12);
   const lpOut = onePoleLP(outLp);
@@ -103,10 +106,11 @@ export function flue({ f, dur, rand, stopped = false, Q = 30, lpCut = 6000, y0 =
   const off = Math.tanh(-y0 / b);
   for (let i = 0; i < n; i++) {
     const t = i / SR;
-    const w = 1 + 0.004 * wobble();
+    // Organic windchest pressure fluctuation (bellows/trunk turbulence).
+    const w = 1 + 0.028 * wobble();
     const p = footPressure(i, nRel, tRise, tFall) * w;
-    // Jet velocity goes as sqrt(p); pipe pitch rises slightly with blowing pressure.
-    const fi = f * (1 + 0.02 * (w - 1));
+    // Jet velocity goes as sqrt(p); pipe pitch drifts ~1.2-2.2 cents with wind pressure & eddy jitter.
+    const fi = f * (1 + 0.085 * (w - 1) + 0.00085 * wobble2());
     phase += (2 * Math.PI * fi) / SR;
     if (phase > 2 * Math.PI) phase -= 2 * Math.PI;
     a += kA * (drive * Math.sqrt(Math.max(0, p)) - a);
@@ -115,14 +119,14 @@ export function flue({ f, dur, rand, stopped = false, Q = 30, lpCut = 6000, y0 =
     // second mode (the octave), which then dies away as the fundamental takes over.
     const u = t / tOct;
     const oct = octave * u * Math.exp(1 - u) * Math.sin(2 * phase + 0.7);
-    const turb = (2 * rand() - 1) * p * (noise + chiff * Math.exp(-t / (0.5 * tSpeak + 0.01)));
+    const turb = (2 * rand() - 1) * p * (noise * (1 + 0.35 * wobble2()) + chiff * Math.exp(-t / (0.5 * tSpeak + 0.01)));
     const s = hpSrc(jet * Math.sqrt(Math.max(0, p)) + oct + turb);
     // The mouth also radiates the jet flow directly, without the resonator's filtering; this is
     // what keeps a little of the even harmonics in a stopped pipe.
     const y = res.tick(s) + direct * res.peakGain * s;
     // Radiated pressure goes as the time derivative of the volume flow at low frequency.
     const r = y - tilt * prev; prev = y;
-    out[i] = hpOut(lpOut(r + 0.3 * lpNoise(turb))) * norm;
+    out[i] = hpOut(lpOut(r + 0.45 * lpNoise(turb))) * norm;
   }
   return finish(out);
 }

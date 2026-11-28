@@ -3,8 +3,8 @@ import { flue, reed, pipeHash } from './organ/pipes.mjs';
 
 // Each stop is a set of ranks. `shift` is the pitch offset of the rank in semitones relative to
 // 8' pitch (16' = -12, 4' = +12, 2 2/3' = +19, 2' = +24, 1 1/3' = +31, 1' = +36).
-const PRINCIPAL = { Q: 32, lpCut: 9000, y0: 0.75, b: 0.5, drive: 3, tilt: 0.9, direct: 0.02, octave: 1.0, chiff: 0.35, noise: 0.015 };
-const GEDACKT = { Q: 40, lpCut: 4000, y0: 0.2, b: 0.6, drive: 2, tilt: 0.5, direct: 0.03, octave: 0.3, chiff: 0.9, noise: 0.025 };
+const PRINCIPAL = { Q: 22, lpCut: 8500, y0: 0.72, b: 0.5, drive: 2.9, tilt: 0.88, direct: 0.02, octave: 1.0, chiff: 0.45, noise: 0.024 };
+const GEDACKT = { Q: 30, lpCut: 4000, y0: 0.2, b: 0.6, drive: 2, tilt: 0.5, direct: 0.03, octave: 0.3, chiff: 0.9, noise: 0.03 };
 const STOPS = {
   principal8: { kind: 'flue', ranks: [0], voice: PRINCIPAL, gain: 1.2 },
   gedackt8: { kind: 'flue', stopped: true, ranks: [0], voice: GEDACKT, gain: 0.186, slope: 1.2 },
@@ -20,8 +20,8 @@ const STOPS = {
 
 export const meta = { name: 'Pipe Organ', range: [36, 96], stops: Object.keys(STOPS) };
 
-// Fixed output scale: full organ (all stops) at velocity 1 peaks near -3 dBFS on any key.
-const OUT_GAIN = 0.59;
+// Fixed output scale: full organ (all stops) at velocity 1 peaks safely below 0 dBFS.
+const OUT_GAIN = 1.08;
 
 const STOP_IDS = Object.fromEntries(Object.keys(STOPS).map((k, i) => [k, i + 1]));
 
@@ -58,7 +58,9 @@ export function render({ midi = 60, velocity = 0.8, duration = 1, seed = 1, stop
   }
   const n = Math.max(...voices.map((x) => x.length));
   const out = new Float64Array(n);
-  for (const x of voices) for (let i = 0; i < x.length; i++) out[i] += x[i] * velocity * OUT_GAIN;
+  // Swell-box expression curve (~12 dB dynamic span from vel 0.35 to 0.85).
+  const velGain = Math.max(0.01, Math.min(1, velocity)) ** 1.5 * OUT_GAIN;
+  for (const x of voices) for (let i = 0; i < x.length; i++) out[i] += x[i] * velGain;
   return out;
 }
 

@@ -16,7 +16,7 @@ const SCALE = 0.82;
 const MAX_STOP = 24;
 // Peak of the radiated bachi hit on the skin per unit of the preset's skin level.
 const SKIN_PEAK = 0.3;
-const OUT_GAIN = 30;
+const OUT_GAIN = 44;
 const SYM = 0.05;
 // Share of the sawari contact push in the bridge force (see docs/shamisen.md).
 const CONTACT = 0.3;
@@ -132,9 +132,11 @@ export function render({
   }
 
   // Same force on every string: the excursion shrinks with the stopped length and near the end.
-  const amp = 0.8 * v ** 1.2 * (midiToHz(ICHI) / f0) * beta * (1 - beta) / (0.1 * 0.9);
+  const amp = 0.8 * v ** 1.28 * (midiToHz(ICHI) / f0) * beta * (1 - beta) / (0.1 * 0.9);
   const c = 2 * L * f0;
   const excite = pluckWaves(Pn, beta, P.width * (1 + 0.8 * (1 - v)) / c * FS);
+  const velCut = Math.min(8800, f0 * (1.08 + 14 * v ** 2.7));
+  design('lp', velCut, 0.7, 0, FS).run(excite);
   for (let i = 0; i < excite.length; i++) excite[i] *= amp;
 
   const damp = new Float64Array(n).fill(1);
@@ -179,6 +181,9 @@ export function render({
     const gs = P.skin * SKIN_PEAK * v ** 1.5 / pk;
     for (let i = 0; i < len; i++) y[i] += gs * sk[i];
   }
-  for (let i = 0; i < y.length; i++) y[i] *= P.out;
+  for (let i = 0; i < y.length; i++) {
+    const sOut = y[i] * P.out;
+    y[i] = Math.abs(sOut) > 0.85 ? Math.sign(sOut) * (0.85 + 0.1 * Math.tanh((Math.abs(sOut) - 0.85) / 0.1)) : sOut;
+  }
   return edges(y, 0.0005, 0.02);
 }

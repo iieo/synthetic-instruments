@@ -5,9 +5,9 @@ import { BODY, LO, HI, DING, NEIGHBOURS } from './handpan/body.mjs';
 import { biquad } from './drums/dsp.mjs';
 
 const PRESETS = {
-  soft: { tau: 2.2e-3, pos: 0, couple: 0.004, upper: 0.7, sustain: 1, dbl: 0.22, helm: 1, shell: 0.8, gain: 0.999 },
-  bright: { tau: 1.3e-3, pos: 0.18, couple: 0.009, upper: 1, sustain: 0.9, dbl: 0.18, helm: 0.8, shell: 1.2, gain: 0.852 },
-  ding: { tau: 2.1e-3, pos: -0.05, couple: 0.006, upper: 0.7, sustain: 1.3, dbl: 0.32, helm: 1.9, shell: 1.4, gain: 0.859 },
+  soft: { tau: 2.2e-3, pos: 0, couple: 0.004, upper: 0.7, sustain: 1, dbl: 0.28, helm: 1, shell: 0.8, gain: 1.15 },
+  bright: { tau: 1.3e-3, pos: 0.18, couple: 0.009, upper: 1, sustain: 0.9, dbl: 0.24, helm: 0.8, shell: 1.2, gain: 0.98 },
+  ding: { tau: 2.1e-3, pos: -0.05, couple: 0.006, upper: 0.7, sustain: 1.3, dbl: 0.36, helm: 1.9, shell: 1.4, gain: 0.98 },
 };
 const STRIKES = { center: 0.15, edge: 0.72, muted: 0.3 };
 
@@ -167,7 +167,10 @@ export function render({ midi = 57, velocity = 0.8, duration = 3, preset = 'soft
   const hp = biquad(biquad(out, 'hp', 20, 0.5412), 'hp', 20, 1.3066);
   const gain = 0.2 * P.gain;
   const fin = 24, fade = Math.round(0.03 * SR);
-  for (let i = 0; i < n; i++) out[i] = hp[i] * gain;
+  for (let i = 0; i < n; i++) {
+    const s = hp[i] * gain;
+    out[i] = Math.abs(s) > 0.84 ? Math.sign(s) * (0.84 + 0.1 * Math.tanh((Math.abs(s) - 0.84) / 0.1)) : s;
+  }
   for (let i = 0; i < fin; i++) out[i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fin);
   for (let i = 0; i < fade; i++) out[n - 1 - i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fade);
   return out;

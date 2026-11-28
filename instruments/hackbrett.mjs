@@ -13,8 +13,8 @@ export const meta = {
 // side is short and bright, the leather-covered side about three times longer.
 // Like piano hammers, the contact gets shorter towards the treble.
 const HAMMER = {
-  wood: { tau: (v, f) => clamp(0.2 / f, 0.00022, 0.0008) * (1 - 0.4 * v), knock: 0.05, gain: 1 },
-  leather: { tau: (v, f) => clamp(0.5 / f, 0.0004, 0.0026) * (1 - 0.35 * v), knock: 0.01, gain: 2 },
+  wood: { tau: (v, f) => clamp(0.24 / f, 0.00022, 0.0009) * (1 - 0.52 * v), knock: 0.06, gain: 1 },
+  leather: { tau: (v, f) => clamp(0.55 / f, 0.0004, 0.0028) * (1 - 0.45 * v), knock: 0.012, gain: 2 },
 };
 // the blows of a roll pile up in the ringing strings
 HAMMER.tremolo = { ...HAMMER.wood, gain: 0.6 };
@@ -29,7 +29,7 @@ const BOARD = bodyModes({
 
 // Output scale and a register balance: short treble strings would otherwise peak about 12 dB
 // above the bass for the same blow.
-const OUT_GAIN = 17;
+const OUT_GAIN = 30;
 const balance = (f0) => Math.min(1, (f0 / 100) ** -0.5);
 
 function num(name, v, def, lo, hi) {
@@ -94,8 +94,10 @@ export function render({ midi = 67, velocity = 0.8, duration, seed = 1, preset =
       k++;
     }
   } else {
-    addBlow(ex, pre, f0, beta, H.tau(vel, f0), vel ** 1.2);
+    addBlow(ex, pre, f0, beta, H.tau(vel, f0), vel ** 1.05);
   }
+  const velCut = Math.min(8800, f0 * (1.45 + 14 * vel ** 2.5));
+  lowpass(velCut, 0.7).run(ex);
 
   // A course of three (bass) or four (treble) unison strings, each with two polarisations. The
   // small mistuning makes the slow beats and the two-stage decay of a free-ringing course.
@@ -132,7 +134,7 @@ export function render({ midi = 67, velocity = 0.8, duration, seed = 1, preset =
   for (let i = 0; i < nk; i++) {
     k1 += 0.5 * ((r() * 2 - 1) - k1);
     k2 += 0.5 * (k1 - k2);
-    course[pre + i] += H.knock * vel * k2 * Math.sin(Math.PI * i / nk) ** 2;
+    course[pre + i] += H.knock * vel ** 1.6 * k2 * Math.sin(Math.PI * i / nk) ** 2;
   }
 
   const y = applyBody(course, BOARD, 0.6);
@@ -140,6 +142,9 @@ export function render({ midi = 67, velocity = 0.8, duration, seed = 1, preset =
   lowpass(9000, 0.7).run(y);
   dcBlock(y, 10);
   const g = OUT_GAIN * H.gain * balance(f0);
-  for (let i = 0; i < length; i++) y[i] *= g;
+  for (let i = 0; i < length; i++) {
+    const sOut = y[i] * g;
+    y[i] = Math.abs(sOut) > 0.78 ? Math.sign(sOut) * (0.78 + 0.11 * Math.tanh((Math.abs(sOut) - 0.78) / 0.11)) : sOut;
+  }
   return fadeEdges(y, 0.0005, 0.05);
 }

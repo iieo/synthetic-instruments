@@ -45,7 +45,7 @@ function highpass(x, fc) {
   return y;
 }
 
-export function soundbox(force, { direct = 0.55, modal = 0.5, cutoff = 110 } = {}) {
+export function soundbox(force, { direct = 0.52, modal = 0.55, cutoff = 165 } = {}) {
   const out = highpass(force, cutoff);
   for (let i = 0; i < out.length; i++) out[i] *= direct;
   for (const { a1, a2, b1 } of MODES) {

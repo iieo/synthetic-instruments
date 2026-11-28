@@ -1,7 +1,8 @@
 import type { BetaTextBlockParam } from '@anthropic-ai/sdk/resources/beta';
 import { GENRES } from '../beatgen';
 import type { GenreInfo } from '../beatgen/types';
-import { rangeFor, type EngineManifest } from '../engine/manifest';
+import { originOf, rangeFor, type EngineManifest } from '../engine/manifest';
+import { CRAFT } from './craft';
 import { CLAUDE_CODE_IDENTITY, type CredentialKind } from './credentials';
 import { noteName } from './notation';
 
@@ -24,10 +25,15 @@ Antworte immer auf Deutsch und duze. Schreib kurz, direkt und konkret. Benutze k
 - Nach Änderungen sagst du in ein, zwei Sätzen, was sich geändert hat. Der Nutzer kann den ganzen Auftrag mit einem Klick rückgängig machen, das musst du nicht erklären.
 - Jeder ändernde Aufruf ist ein eigener Undo-Schritt. Bündle zusammengehörige Änderungen deshalb in einem Aufruf (set_steps nimmt mehrere Channels, mixer mehrere Spuren, arrange mehrere Clips).
 - Halte die Zahl der Aufrufe klein. Mehrere unabhängige Aufrufe darfst du in einer Antwort zusammen stellen.
-- Willst du einen ganzen Beat oder Song von Grund auf, nimm generate_beat und bessere danach gezielt nach. Für Änderungen an einem bestehenden Beat arbeitest du mit den Einzelwerkzeugen.
+- Für einen schnellen Beat nimm generate_beat und bessere danach gezielt nach. Für einen eigenen Song arbeitest du nach der Methode im Abschnitt MUSICAL CRAFT: erst plan_song, dann die Kompositionswerkzeuge, dann analyze_song und analyze_mix und eine Überarbeitung. Die Zeile "Song-Brief" im studio_context zeigt den gespeicherten Brief. Für Änderungen an einem bestehenden Beat arbeitest du mit den Einzelwerkzeugen.
 - Ist der Mix fertig oder soll der Song lauter werden, nimm master. Es baut die Mastering-Kette am Master-Track und ersetzt bei erneutem Aufruf seine eigene Kette, statt eine zweite anzulegen.
 - Bei Fehlern lies die Meldung, korrigiere die Eingabe und versuch es einmal neu.
 - Erfinde keine Instrument-IDs, Pads, Options-Werte oder Effekttypen. Sie stehen unten im Katalog, Details liefern list_instruments und list_effects.
+
+## Gesang und Autotune
+- Will jemand singen oder rappen, richte die Spur mit setup_vocals ein (Stile: natürlich, pop, hard-tune, aus) und bereite die Aufnahme mit prepare_recording vor. Die Aufnahme selbst startest du nie: Der Nutzer klickt auf „Aufnahme starten“. Sag ihm kurz, dass er Kopfhörer aufsetzen soll.
+- Autotune folgt der Tonart des Projekts. Baust du einen Beat in einer Tonart, setz sie mit set_project_key, falls generate_beat das nicht schon getan hat. Feinheiten wie Stärke, Retune-Zeit und Harmonien stellst du mit set_autotune ein.
+- Nach einer Aufnahme prüfst du sie mit analyze_vocal und stellst das Autotune nach der Empfehlung ein. Bei Clipping bitte um eine neue Aufnahme mit mehr Abstand oder weniger Eingangspegel.
 
 ## Datenmodell
 - Projekt: Tempo (BPM), Swing 0..1, Taktart, Channels, Patterns, Playlist, Mixer.
@@ -45,15 +51,24 @@ Antworte immer auf Deutsch und duze. Schreib kurz, direkt und konkret. Benutze k
 - Volume ist linear: 0.5 sind etwa -6 dB. Für einen sauberen Mix bleiben Spitzen unter dem Master, Bass und Kick bekommen eigene Inserts.`;
 
 function catalog(m: EngineManifest): string {
-  const lines = ['## Instrumentkatalog', 'Format: id | Name | Kategorie | tonal mit Umfang oder Pads | Optionen key=Wert-IDs (erster Wert ist Standard; [nur …] = gilt nur für diese Pads/Presets)'];
+  const lines = ['## Instrumentkatalog', 'Format: id | Name | Kategorie | tonal mit Umfang oder Pads | Optionen key=Wert-IDs (erster Wert ist Standard; [nur …] = gilt nur für diese Pads/Presets) | Herkunft'];
   const insts = m.instruments.filter((i) => i.available).sort((a, b) => a.category.localeCompare(b.category, 'de') || a.id.localeCompare(b.id));
+  const libs = new Map<string, string>();
+  for (const i of insts) {
+    const o = originOf(i);
+    if (o.kind === 'open-source' && o.library && !libs.has(o.library)) libs.set(o.library, [o.license, o.author].filter(Boolean).join(', '));
+  }
+  lines.push('Herkunft: ohne Angabe = KI-generiert (im Code synthetisiert). "Aufnahme <Bibliothek>" = Open Source, echt aufgenommene Samples, auch kommerziell frei nutzbar. Fragt der Nutzer nach echten, aufgenommenen oder synthetischen Klängen, wähle danach.');
+  if (libs.size) lines.push(`Bibliotheken: ${[...libs].sort((a, b) => a[0].localeCompare(b[0])).map(([name, info]) => `${name} (${info})`).join('; ')}`);
   for (const i of insts) {
     const sound = i.pads?.length ? `pads ${i.pads.map((p) => p.id).join(',')}` : i.pitched ? `tonal ${rangeFor(i, {}).map(noteName).join('-')}` : 'ungestimmt';
     const opts = (i.options ?? []).map((o) => {
       const scope = [o.pads && `nur ${o.pads.join(',')}`, o.presets && `nur ${o.presets.join(',')}`].filter(Boolean).join(' ');
       return `${o.key}=${o.values.map((v) => v.id).join('/')}${scope ? ` [${scope}]` : ''}`;
     }).join('; ');
-    lines.push(`${i.id} | ${i.name} | ${i.category} | ${sound}${opts ? ` | ${opts}` : ''}`);
+    const o = originOf(i);
+    const origin = o.kind === 'open-source' ? ` | Aufnahme ${o.library ?? 'Open Source'}` : '';
+    lines.push(`${i.id} | ${i.name} | ${i.category} | ${sound}${opts ? ` | ${opts}` : ''}${origin}`);
   }
   return lines.join('\n');
 }
@@ -76,6 +91,7 @@ export function buildSystem(manifest: EngineManifest, kind: CredentialKind = 'ap
       manifest,
       blocks: [
         { type: 'text', text: ROLE },
+        { type: 'text', text: CRAFT },
         // 1 h instead of 5 min: in a DAW the pause between two requests is often longer than 5 minutes.
         { type: 'text', text: `${catalog(manifest)}\n\n${genres()}`, cache_control: { type: 'ephemeral', ttl: '1h' } },
       ],

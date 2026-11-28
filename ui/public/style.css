@@ -96,6 +96,10 @@ input[type="range"] { accent-color: var(--accent); }
 .doc th, .doc td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
 .doc th { background: var(--panel-2); }
 .doc blockquote { margin: 8px 0; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+.origin { font-size: 0.85rem; color: var(--muted); margin: 4px 0; overflow-wrap: anywhere; }
+.origin .credit { display: block; margin-top: 4px; }
+.notices { margin-bottom: 16px; }
+.notices pre { max-height: 320px; white-space: pre-wrap; }
 
 /* toolbar */
 .toolbar {

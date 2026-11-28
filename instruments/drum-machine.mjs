@@ -8,8 +8,8 @@ export const meta = {
 
 // T60 in seconds for each voice's main envelope.
 const DECAY = { hatClosed: 0.11, hatOpen: 0.75, ride: 2.4, clap: 0.6, snare: 0.2, rim: 0.05, perc: 0.55 };
-// Calibrated so that the loudest full-velocity hit of each voice over all documented option ranges and seeds peaks near -3 dBFS.
-const LEVEL = { hatClosed: 1.99, hatOpen: 1.91, ride: 1.28, clap: 1.4, snare: 1.11, rim: 1.17, perc: 20.4 };
+// Calibrated for punchy drum-machine levels with a transparent soft ceiling below 0.86.
+const LEVEL = { hatClosed: 6.2, hatOpen: 4.2, ride: 2.8, clap: 3.1, snare: 2.5, rim: 2.6, perc: 42 };
 
 // Six free-running oscillators whose pairwise ratios avoid small integers, so the summed
 // spectrum is a dense inharmonic cluster instead of a chord.
@@ -166,8 +166,12 @@ export function render({ voice, velocity = 0.8, seed = 1, tune = 0, decay, drive
   else if (voice === 'snare') y = snare(r, vel, tune, t60, snappy);
   else if (voice === 'rim') y = rim(r, vel, tune, t60);
   else y = perc(r, vel, tune, t60);
-  const g = LEVEL[voice] * vel ** 1.5;
+  const g = LEVEL[voice] * (0.05 + 0.95 * vel ** 1.35);
   for (let i = 0; i < y.length; i++) y[i] *= g;
   if (drive > 0) y = filter(diodeClipper(y, drive), 'hp', 25, 0.7);
+  for (let i = 0; i < y.length; i++) {
+    const a = Math.abs(y[i]);
+    if (a > 0.72) y[i] = Math.sign(y[i]) * (0.72 + 0.14 * Math.tanh((a - 0.72) / 0.14));
+  }
   return finish(y);
 }

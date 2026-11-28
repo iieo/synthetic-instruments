@@ -6,8 +6,8 @@ import { lowpass, highpass, dcBlock } from './strings-plucked/filters.mjs';
 export const meta = { name: 'Bass (fingered electric / upright)', range: [28, 67] };
 
 const OPEN = [28, 33, 38, 43];
-// Fixed output scale: the loudest note at velocity 1 (any style, string, pluck point or seed) peaks near -3 dBFS.
-const OUT_GAIN = 0.68;
+// Fixed output scale: balanced RMS with headroom at velocity 1.
+const OUT_GAIN = 0.74;
 
 const STYLES = {
   electric: {
@@ -60,7 +60,8 @@ export function render({ midi = 40, velocity = 0.8, duration = 1, seed = 1, styl
   duration = Math.max(0, finite(W, 'duration', duration));
   const fret = Math.max(0, midi - OPEN[s]);
   const L = T.scale * 2 ** (-fret / 12);
-  const f0 = midiToHz(midi) * 2 ** ((r() - 0.5) * 1.6 / 1200);
+  const detuneCents = 1.8 + 1.2 * r();
+  const f0 = midiToHz(midi) * 2 ** (((r() - 0.5) * 1.4 - 0.45 * detuneCents) / 1200);
   const P = SR / f0;
   const B = T.B[s] * 2 ** (2 * fret / 12);
   const beta = Math.min(0.45, pluckPosition ?? (T.pluckFromBridge * (0.9 + 0.2 * r())) / L);
@@ -70,23 +71,26 @@ export function render({ midi = 40, velocity = 0.8, duration = 1, seed = 1, styl
 
   const length = Math.round((duration + 0.3) * SR);
   const widthSec = T.contact(v) * (0.85 + 0.3 * r()) / (2 * L * f0) + T.release;
-  const excite = pluckExcitation({ f0, beta, widthSec, noise: 0.03 * v, rand: r });
-  const amp = v ** 1.4;
+  const excite = pluckExcitation({ f0, beta, widthSec, noise: 0.04 * v ** 1.3, rand: r });
+  // Velocity-dependent finger/pluck brightness: pitch-tracking so soft plucks stay warm & fundamental-rich.
+  const velCut = Math.min(4800, f0 * (1.05 + 14 * v ** 2.8));
+  lowpass(velCut, 0.7).run(excite);
+  const amp = v ** 1.25;
   for (let i = 0; i < excite.length; i++) excite[i] *= amp;
 
   const { out } = renderTwoPolarisations({
     f0, B, nDisp: fret < 7 ? 16 : 10, t60lo: lo * jitter, t60hi: hi * jitter, fh: T.fh,
     excite, length, damp: dampCurve(length, duration, T.damp),
-    angle: Math.PI * (0.15 + 0.1 * r()), detuneCents: 0.3 + 0.4 * r(), decayRatio: 0.7, weakGain: 0.5,
+    angle: Math.PI * (0.28 + 0.12 * r()), detuneCents, decayRatio: 0.85, weakGain: 0.75,
   });
 
   // Fingertip leaving the string: soft low-passed noise thump.
   const click = Math.round(0.006 * SR);
   let c1 = 0, c2 = 0;
   for (let i = 0; i < click; i++) {
-    c1 += 0.2 * ((r() * 2 - 1) - c1);
-    c2 += 0.2 * (c1 - c2);
-    out[i] += T.click * v * c2 * Math.sin(Math.PI * i / click) ** 2;
+    c1 += 0.25 * ((r() * 2 - 1) - c1);
+    c2 += 0.25 * (c1 - c2);
+    out[i] += T.click * 1.35 * v ** 1.6 * c2 * Math.sin(Math.PI * i / click) ** 2;
   }
 
   let y;

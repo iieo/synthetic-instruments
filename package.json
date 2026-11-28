@@ -4,10 +4,12 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Musikinstrumente, von Grund auf aus Physik synthetisiert, ohne Samples.",
+  "description": "Musikinstrumente, von Grund auf aus Physik synthetisiert, dazu aufgenommene Instrumente aus freien Sample-Bibliotheken.",
   "scripts": {
     "start": "node ui/server.mjs",
-    "demos": "node ui/run-demos.mjs"
+    "demos": "node ui/run-demos.mjs",
+    "samples": "node scripts/build-samples.mjs",
+    "test:samples": "node scripts/test-sampled.mjs"
   },
   "engines": {
     "node": ">=22"

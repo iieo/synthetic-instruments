@@ -50,9 +50,9 @@ const STROKE = {
 // Per-pad gains: the loudest of several seeds over the press, bend and jingle settings at velocity 1
 // peaks near -3 dBFS, the rim click and the up-stroke a little lower.
 const GAIN = {
-  'bodhran-down': 0.002065, 'bodhran-up': 0.002925, 'bodhran-triplet': 0.001935, 'bodhran-rim': 0.003827,
-  'tar-dum': 0.004946, 'tar-tek': 0.006773, 'tar-slap': 0.0009559, 'riq-dum': 0.005589,
-  'riq-tek': 0.005205, 'riq-shake': 0.01275,
+  'bodhran-down': 0.0115, 'bodhran-up': 0.0135, 'bodhran-triplet': 0.0095, 'bodhran-rim': 0.009,
+  'tar-dum': 0.018, 'tar-tek': 0.019, 'tar-slap': 0.0042, 'riq-dum': 0.016,
+  'riq-tek': 0.0145, 'riq-shake': 0.025,
 };
 
 function hit(drum, kind, vel, r, pressOpts = {}) {
@@ -114,5 +114,6 @@ export function render(args = {}) {
       y = layer([{ y: skin, at: 0 }, { y: jy, at: 0, g: (ja * 1.2 * peakOf(skin)) / (peakOf(jy) || 1) }]);
     }
   }
-  return ceilPeak([finish(y, GAIN[voice])], -0.5)[0];
+  const tame = kind === 'shake' || kind === 'rim' ? 0.2 : 1.1;
+  return ceilPeak([finish(y, GAIN[voice], 6, vel, { tame })], -0.9)[0];
 }

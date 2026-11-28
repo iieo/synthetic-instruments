@@ -8,7 +8,7 @@ import { num, pick, design, edges, OnePole } from './electric-guitar/dsp.mjs';
 const E = 64, A = 69;
 const SCALE = 0.435;
 const MAX_FRET = 24;
-const OUT_GAIN = 1;
+const OUT_GAIN = 1.85;
 
 const PRESETS = {
   // Brenchanie: the index finger strikes down with the nail close to the bridge.
@@ -93,8 +93,10 @@ export function render({
     const vb = v * g;
     const bb = Math.min(0.45, beta * (dir > 0 ? 1 : 1.15));
     const widthSec = P.contact * (1 + (1 - vb)) * (0.85 + 0.3 * r()) / c + 0.00002;
-    const ex = pluckExcitation({ f0, beta: bb, widthSec, noise: 0.05 * vb, rand: r });
-    const amp = dir * vb ** 1.3;
+    const ex = pluckExcitation({ f0, beta: bb, widthSec, noise: 0.06 * vb ** 1.3, rand: r });
+    const velCut = Math.min(9000, f0 * (1.1 + 14 * vb ** 2.7));
+    design('lp', velCut, 0.7).run(ex);
+    const amp = dir * vb ** 1.28;
     for (let i = 0; i < ex.length && at + i < length; i++) excite[at + i] += ex[i] * amp;
     if (at > 0) {
       const w = Math.round(1.5 * Pn), s0 = Math.max(0, at - w);
@@ -112,7 +114,7 @@ export function render({
     const { out } = renderTwoPolarisations({
       f0: f0 * 2 ** (dc * spread / 1200), B, nDisp: onA ? 3 : 0, t60lo, t60hi, fh,
       excite: g === 1 ? excite : excite.map((x) => x * g), length, damp,
-      angle: Math.PI * (0.2 + 0.15 * r()), detuneCents: 0.3 + 0.5 * r(), decayRatio: 0.6, weakGain: 0.5,
+      angle: Math.PI * (0.22 + 0.14 * r()), detuneCents: 0.7 + 0.8 * r(), decayRatio: 0.45, weakGain: 0.55,
     });
     for (let i = 0; i < length; i++) sum[i] += out[i];
   }
@@ -122,7 +124,7 @@ export function render({
     const m = Math.round(0.0025 * SR);
     for (const [t, , g] of list) {
       const at = Math.round(t * SR), bp = design('bp', 3800 + 1500 * r(), 1.1);
-      for (let i = 0; i < m && at + i < length; i++) sum[at + i] += P.nail * v * g * bp.step(r() * 2 - 1) * Math.sin(Math.PI * i / m) ** 2;
+      for (let i = 0; i < m && at + i < length; i++) sum[at + i] += P.nail * v ** 1.5 * g * bp.step(r() * 2 - 1) * Math.sin(Math.PI * i / m) ** 2;
     }
   }
 
@@ -132,6 +134,9 @@ export function render({
   for (let i = 0; i < y.length; i++) y[i] = tilt.hp(y[i]);
   design('lp', 9500, 0.7).run(y);
   const g = OUT_GAIN * P.out;
-  for (let i = 0; i < y.length; i++) y[i] *= g;
+  for (let i = 0; i < y.length; i++) {
+    const sOut = y[i] * g;
+    y[i] = Math.abs(sOut) > 0.85 ? Math.sign(sOut) * (0.85 + 0.1 * Math.tanh((Math.abs(sOut) - 0.85) / 0.1)) : sOut;
+  }
   return edges(y, 0.0005, 0.015);
 }

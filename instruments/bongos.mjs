@@ -51,8 +51,8 @@ const STROKE = {
 // Per-pad gains: the loudest of several seeds at velocity 1 peaks near -3 dBFS for open and slap,
 // muffled and tip strokes sit lower.
 const GAIN = {
-  'macho-open': 0.001652, 'macho-slap': 0.001421, 'macho-tip': 0.001258, 'macho-muffled': 0.002443,
-  'hembra-open': 0.001922, 'hembra-slap': 0.001398, 'hembra-tip': 0.001472, 'hembra-muffled': 0.002695,
+  'macho-open': 0.0024, 'macho-slap': 0.00205, 'macho-tip': 0.00185, 'macho-muffled': 0.0034,
+  'hembra-open': 0.0028, 'hembra-slap': 0.00205, 'hembra-tip': 0.00215, 'hembra-muffled': 0.00375,
 };
 
 export function render(args = {}) {
@@ -71,5 +71,5 @@ export function render(args = {}) {
     T0: jit(s.T0, 0.08), mass: jit(s.mass, 0.08),
   };
   const { y } = strike(drums[drum], st, { vel: jit(vel, 0.03), r, tune: 2 ** (tune / 12) });
-  return ceilPeak([finish(y, GAIN[voice])], -0.5)[0];
+  return ceilPeak([finish(y, GAIN[voice], 6, vel)], -0.9)[0];
 }

@@ -15,7 +15,7 @@ const SLICES = 8, SLICE_LEN = 12;
 const OS = 2, RS = SR * OS;              // the shock fronts need headroom above the audio band
 // Output scale outside the feedback loop, so it does not change tuning: the loudest case over the
 // option range (velocity 1, scoop 3) peaks near -3 dBFS.
-const OUT_GAIN = 2e-5;
+const OUT_GAIN = 2.85e-5;
 const SCOOP_MAX = 3, FALL_MAX = 12;
 
 export const tune = {
@@ -23,8 +23,8 @@ export const tune = {
   qLip: 6, mu: 3, muExp: 2,
   gR: 0.93, bellFc: 1400,
   p0: 800, p1: 15000,
-  kick: 1.5, over: 0.5,
-  noise: 0.03,
+  kick: 0.85, over: 0.12,
+  noise: 0.016,
   correct: true,
 };
 
@@ -79,27 +79,36 @@ export function render({ midi = 60, velocity = 0.8, duration = 1, seed = 1, vibr
   const pitchScale = 1 + 0.03 * (midi - 60);
   const pressure = (v) => (T.p0 + T.p1 * v ** 2.2) * pitchScale;
   const rand = rng(seed * 104729 + midi * 13 + 7);
-  const wanderP = new Wander(rand, 3, RS), wanderL = new Wander(rand, 1.5, RS);
-  const turbHp = new OnePoleHP(400, RS), turbLp = new OnePoleLP(4000, RS);
-  const vibDepth = vibrato === undefined ? (duration > 0.7 ? 0.6 : 0) : vibrato;
-  const vibRate = 5.2 + 0.6 * (rand() - 0.5);
-  const vibDelay = Math.min(0.5, duration * 0.35);
+  const wanderP = new Wander(rand, 2.2, RS), wanderL = new Wander(rand, 1.6, RS);
+  const turbHp = new OnePoleHP(400, RS), turbLp = new OnePoleLP(2500, RS);
+  const vibDepth = vibrato === undefined ? (duration > 0.5 ? 0.65 : 0) : vibrato;
+  const vibRate = 5.1 + 0.6 * (rand() - 0.5);
+  const vibDelay = Math.min(0.35, duration * 0.25);
+  const breathRate = 1.9 + 0.8 * rand();
+  const breathPhase = 2 * Math.PI * rand();
 
-  const outHp = new OnePoleHP(40, RS), outLp = new OnePoleLP(12000, RS);
+  const outHp = new OnePoleHP(45, RS);
+  // Warm bell radiation body & directivity rolloff (outside feedback loop so tuning is untouched).
+  const bodyPeak = Biquad.peak(1050, 0.85, 2.2, RS);
+  const radLp2 = Biquad.lowpass(Math.min(3200, Math.max(1200, f * 3.2 + 250)), 0.58, RS);
+  const radDyn = new OnePoleLP(1200, RS);
+  const outLp = new OnePoleLP(6000, RS);
   const muteF = mute === 'cup' ? [Biquad.peak(250, 1.2, -14, RS), Biquad.peak(1500, 1.5, 5, RS), Biquad.lowpass(3200, 0.7, RS)] : [];
   const out = new Float64Array(total);
+  const lowRad = 0.18;
+  const tiltGain = (392 / f) ** 0.35;
 
-  let pm = 0;
-  // Tongue release: the lips are already pressed open by the pressure built up behind the tongue,
-  // so they start from a displaced position instead of rest.
-  const attackTc = 0.006 + 0.024 * (1 - tg);
-  y = (0.5 + (T.kick - 0.5) * tg) * pressure(clampV(v0)) / (mu * wl0 * wl0);
+  let pm = 0, envBloom = 0;
+  // Tongue release: gentle lip opening that blooms into full oscillation.
+  const attackTc = (0.025 * (392 / f) ** 0.45) + 0.024 * (1 - tg);
+  const bloomAlpha = 1 - Math.exp(-1 / (Math.max(0.045, attackTc * 1.8) * RS));
+  y = (0.35 + (T.kick - 0.35) * tg) * pressure(clampV(v0)) / (mu * wl0 * wl0);
   for (let i = 0; i < total; i++) {
     const t = i / RS;
     const vNow = clampV(v0 + (v1 - v0) * smooth(t / duration));
     const P = pressure(vNow);
     const sounding = i < noteEnd;
-    let target = sounding ? P * (1 + tg * T.over * Math.exp(-t / 0.025)) : 0;
+    let target = sounding ? P * (1 + tg * T.over * Math.exp(-t / 0.035)) : 0;
 
     // Pitch path in semitones: scoop up into the note, fall off after it.
     let bend = 0;
@@ -109,11 +118,14 @@ export function render({ midi = 60, velocity = 0.8, duration = 1, seed = 1, vibr
       bend -= fall * q * q;
       target = P * (1 - q) ** 1.5;
     }
-    const vib = vibDepth ? vibDepth * smooth((t - vibDelay) / 0.4) * Math.sin(2 * Math.PI * vibRate * t) : 0;
+    const vib = vibDepth ? vibDepth * smooth((t - vibDelay) / 0.35) * Math.sin(2 * Math.PI * vibRate * t) : 0;
+    const breath = 0.055 * Math.sin(2 * Math.PI * breathRate * t + breathPhase) * smooth(t / 0.15);
+    const wp = wanderP.tick();
     const corr = T.correct ? tuningCents(midi, vNow) : 0;
     const scale = 2 ** ((bend - corr / 100) / 12);
     const tc = sounding || fall ? attackTc : release;
-    pm += (target * (1 + 0.012 * wanderP.tick() + 0.04 * vib) - pm) * (1 - Math.exp(-1 / (tc * RS)));
+    pm += (target * (1 + 0.042 * wp + 0.075 * vib + breath) - pm) * (1 - Math.exp(-1 / (tc * RS)));
+    envBloom += ((sounding ? 1 : 0.4) - envBloom) * bloomAlpha;
 
     const pminus = ret.read(Math.max(2, baseLoop / scale - filterDelay - fwd));
     const h = y > 0 ? y : 0;
@@ -129,7 +141,7 @@ export function render({ midi = 60, velocity = 0.8, duration = 1, seed = 1, vibr
     const p = 2 * pminus + ZC * u;
     const pplus = pminus + ZC * u;
 
-    const wl = wl0 * scale * (1 + 0.0015 * wanderL.tick() + 0.06 * vib);
+    const wl = wl0 * scale * (1 + 0.0018 * wanderL.tick() + 0.032 * vib);
     yv += ((pm - p) / mu - (wl / T.qLip) * yv - wl * wl * y) / RS;
     y += yv / RS;
 
@@ -137,11 +149,30 @@ export function render({ midi = 60, velocity = 0.8, duration = 1, seed = 1, vibr
     for (let j = 0; j < SLICES; j++) s = slices[j].tick(s);
     const lp = bellLp.tick(s);
     ret.write(T.gR * pedalHp.tick(lp));
-    let o = outLp.tick(outHp.tick(s - lp));
+
+    // Velocity- and bloom-dependent radiation lowpass: warm at attack/mp, blooming bright at ff.
+    if ((i & 31) === 0) {
+      const dynFc = (420 + 1350 * vNow ** 1.8) * (0.45 + 0.55 * envBloom) + f * 1.25;
+      radDyn.set(Math.min(5500, dynFc));
+    }
+    let o = outHp.tick(s - lp + lowRad * lp);
+    o = outLp.tick(radDyn.tick(radLp2.tick(bodyPeak.tick(o))));
+    // Natural breath/embouchure amplitude phrasing & vibrato intensity modulation.
+    o *= 1 + 0.14 * vib + 0.1 * breath + 0.045 * wp;
     for (const mf of muteF) o = mf.tick(o);
-    out[i] = o * OUT_GAIN;
+    out[i] = o * OUT_GAIN * tiltGain;
   }
   const y48 = decimate(out, OS);
+  // Subtle acoustic room early reflections (warm hall body, fits inside tail).
+  const erD1 = Math.round(0.011 * SR), erD2 = Math.round(0.019 * SR), erD3 = Math.round(0.031 * SR);
+  const erLp = new OnePoleLP(2400, SR);
+  const dryCopy = Float64Array.from(y48);
+  for (let i = 0; i < y48.length; i++) {
+    const r1 = i >= erD1 ? dryCopy[i - erD1] : 0;
+    const r2 = i >= erD2 ? dryCopy[i - erD2] : 0;
+    const r3 = i >= erD3 ? dryCopy[i - erD3] : 0;
+    y48[i] = dryCopy[i] + 0.16 * erLp.tick(0.55 * r1 - 0.4 * r2 + 0.3 * r3);
+  }
   for (let i = 0; i < 24; i++) y48[i] *= i / 24;
   const fadeN = Math.round(0.005 * SR);
   for (let i = 0; i < fadeN; i++) y48[y48.length - 1 - i] *= i / fadeN;

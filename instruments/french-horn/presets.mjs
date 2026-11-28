@@ -19,16 +19,19 @@ export function fingering(midi) {
 
 const OPEN = {
   boreR: 0.006, lipW: 0.011, stiff: 2.6e6, lam: 0.88, qLip: 7, qHi: 3,
-  nlLen: 1.0, gR: 0.93, bellFc: 800, bellQ: 0.6, lowRad: 0.25,
+  nlLen: 1.0, gR: 0.93, bellFc: 800, bellQ: 0.6, lowRad: 0.0,
   p0: 700, p1: 5200, pSlope: 0.02, fRef: 175,
-  kick: 1.4, over: 0.35, attack: 0.012,
-  noise: 0.03, noiseLo: 200, noiseHi: 2500,
+  kick: 0.85, over: 0.08, attack: 0.058,
+  noise: 0.02, noiseLo: 200, noiseHi: 2200,
   vib: 0, vibRate: 5,
-  // The bell points backwards and the right hand sits in it: most of what reaches the listener
-  // above about 1.5 kHz is lost.
-  rad: [['lp', 1500, 0.7], ['peak', 400, 0.9, 3]],
-  outLp: 6000,
-  gain: 1, tilt: 0.35,
+  wanderP: 0.045, wanderL: 0.0045, boreDrift: 0.0009, breathMod: 0.042,
+  // The bell points backwards and the right hand sits in it: weak low radiation below ~260 Hz,
+  // golden horn resonance around 500-650 Hz, and steep velocity-sensitive rolloff above ~1 kHz.
+  rad: [['hp1', 260], ['lp', 1100, 0.65], ['peak', 540, 0.8, 5.5]],
+  dynLp: [280, 1450], dynLpTrack: 1.9,
+  roomWet: 0.24, roomDamp: 1400,
+  outLp: 4200,
+  gain: 1, tilt: 0.8,
 };
 
 export const PRESETS = {

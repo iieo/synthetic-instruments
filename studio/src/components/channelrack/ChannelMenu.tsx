@@ -2,13 +2,14 @@
 
 import { useRef, type ReactNode } from 'react';
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Eraser, Grid3x3, Headphones, Pencil, Piano, Settings2, Sparkles, Trash2,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Copy, Eraser, FlipHorizontal2, Grid3x3, Headphones, Pencil, Piano, Settings2, Sparkles, Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { askAi } from '@/lib/ai/ask';
 import type { AiScope } from '@/lib/ai/ui';
 import { getEngine } from '@/lib/audio/engine';
 import { getInstrument } from '@/lib/engine/manifest';
+import { invertSteps } from '@/lib/music';
 import { useStudio } from '@/lib/store';
 import { useSession } from '@/lib/store/session';
 import {
@@ -16,14 +17,17 @@ import {
   ContextMenuShortcut, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger,
 } from '@/components/ui/context-menu';
 import { aiKeyHint, openInlineAt, type Point } from '../pianoroll/AiMenu';
+import { kbd, kbdAll } from '../shell/shortcuts';
 import { openInPianoRoll } from './nav';
 
-const mac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
-export const keyLabel = {
-  alt: () => (mac() ? '⌥' : 'Alt+'),
-  shift: () => (mac() ? '⇧' : 'Umschalt+'),
-  del: () => (mac() ? '⌦' : 'Entf'),
-};
+/** Switches every step of the channel in the pattern on or off the other way round. */
+export function invertChannelSteps(patternId: string, channelId: string) {
+  const a = useStudio.getState();
+  const pat = a.project.patterns.find((p) => p.id === patternId);
+  if (!pat) return;
+  const steps = pat.data[channelId]?.steps ?? Array.from({ length: pat.stepCount }, () => ({ on: false, velocity: 0.8 }));
+  a.setSteps(patternId, channelId, invertSteps(steps));
+}
 
 /** Removes a channel and offers to undo it. */
 export function removeChannelWithUndo(id: string) {
@@ -78,6 +82,7 @@ export default function ChannelMenu({ channelId: id, patternId, onRename, onOpti
         <ContextMenuGroup>
           <ContextMenuItem className={item} onSelect={() => openInPianoRoll(id)}>
             <Piano /> In Piano Roll öffnen
+            <ContextMenuShortcut className="text-2xs">{kbd('cr:pianoRoll')}</ContextMenuShortcut>
           </ContextMenuItem>
           <ContextMenuItem className={item} onSelect={() => onOptions(id)}>
             <Settings2 /> Optionen …
@@ -96,16 +101,19 @@ export default function ChannelMenu({ channelId: id, patternId, onRename, onOpti
             <ContextMenuSeparator />
             <ContextMenuItem className={item} onSelect={() => a().rotateSteps(patternId, id, -1)}>
               <ArrowLeft /> Nach links schieben
-              <ContextMenuShortcut className="text-2xs">{keyLabel.shift()}←</ContextMenuShortcut>
+              <ContextMenuShortcut className="text-2xs">{kbdAll('cr:rotate')[0]}</ContextMenuShortcut>
             </ContextMenuItem>
             <ContextMenuItem className={item} onSelect={() => a().rotateSteps(patternId, id, 1)}>
               <ArrowRight /> Nach rechts schieben
-              <ContextMenuShortcut className="text-2xs">{keyLabel.shift()}→</ContextMenuShortcut>
+              <ContextMenuShortcut className="text-2xs">{kbdAll('cr:rotate')[1]}</ContextMenuShortcut>
+            </ContextMenuItem>
+            <ContextMenuItem className={item} onSelect={() => invertChannelSteps(patternId, id)}>
+              <FlipHorizontal2 /> Invertieren
             </ContextMenuItem>
             <ContextMenuSeparator />
             <ContextMenuItem className={item} onSelect={() => a().clearChannelInPattern(patternId, id)}>
               <Eraser /> Leeren
-              <ContextMenuShortcut className="text-2xs">{keyLabel.alt()}{keyLabel.del()}</ContextMenuShortcut>
+              <ContextMenuShortcut className="text-2xs">{kbd('cr:clear')}</ContextMenuShortcut>
             </ContextMenuItem>
           </ContextMenuSubContent>
         </ContextMenuSub>
@@ -118,22 +126,23 @@ export default function ChannelMenu({ channelId: id, patternId, onRename, onOpti
               onSelect={() => { const nid = a().cloneChannel(id); if (nid) useSession.getState().selectChannel(nid); }}
             >
               <Copy /> Klonen
+              <ContextMenuShortcut className="text-2xs">{kbd('cr:clone')}</ContextMenuShortcut>
             </ContextMenuItem>
             <ContextMenuSeparator />
             <ContextMenuItem className={item} onSelect={() => a().moveChannel(id, Math.max(0, index() - 1))}>
               <ArrowUp /> Nach oben
-              <ContextMenuShortcut className="text-2xs">{keyLabel.alt()}↑</ContextMenuShortcut>
+              <ContextMenuShortcut className="text-2xs">{kbdAll('cr:move')[0]}</ContextMenuShortcut>
             </ContextMenuItem>
             <ContextMenuItem className={item} onSelect={() => a().moveChannel(id, index() + 1)}>
               <ArrowDown /> Nach unten
-              <ContextMenuShortcut className="text-2xs">{keyLabel.alt()}↓</ContextMenuShortcut>
+              <ContextMenuShortcut className="text-2xs">{kbdAll('cr:move')[1]}</ContextMenuShortcut>
             </ContextMenuItem>
           </ContextMenuSubContent>
         </ContextMenuSub>
         <ContextMenuSeparator />
         <ContextMenuItem className={item} variant="destructive" onSelect={() => removeChannelWithUndo(id)}>
           <Trash2 /> Löschen
-          <ContextMenuShortcut className="text-2xs">{keyLabel.del()}</ContextMenuShortcut>
+          <ContextMenuShortcut className="text-2xs">{kbd('cr:delete')}</ContextMenuShortcut>
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>

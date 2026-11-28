@@ -36,8 +36,16 @@ const WIND = {
 // Bar chimes: 28 solid rods, 10 mm, from 24 cm down to 7.5 cm, hung by one end.
 const BAR = { rods: 28, r: 0.005, L0: 0.24, L1: 0.075, t60: 3.2 };
 const MODES = 5, MAX_LEN = 14;
-// Fixed output scale: the loudest pad (gust, velocity 1) peaks near -3 dBFS.
-const OUT_GAIN = 3.2e-5;
+// Fixed output scale with soft-ceiling headroom across all voices.
+const OUT_GAIN = 2.6e-4;
+const VOICE_GAIN = {
+  breeze: 2.3,
+  wind: 1.4,
+  gust: 0.95,
+  strike: 1.25,
+  'bar-up': 0.55,
+  'bar-down': 0.55,
+};
 
 function num(name, v, def, lo, hi) {
   if (v === undefined || v === null) return def;
@@ -79,10 +87,15 @@ export function render({ voice = 'wind', velocity = 0.8, seed = 1, tuning = 'pen
   // Each sounding body: its modes, its stereo position and its force signal.
   const bodies = [];
   let tLast = 0;
+  // Nonlinear velocity curve for ~10-11 dB dynamic range and brighter, crisper impacts at high velocity.
+  const velGain = 0.1 + 0.9 * vel ** 1.15;
+  const velT0Scale = 1.65 - 0.95 * vel;
   // Hertz contact of the striker (mass m, contact time T0 at 1 m/s) with speed `speed`.
   const pulseInto = (buf, t, speed, m, T0 = 2e-4) => {
     const i = Math.round(t * SR);
-    const p = hertzPulse(contactTime(T0, 1.5, Math.max(speed, 0.02)), 1.5, m * speed * 1.5);
+    if (i < 0 || i >= buf.length) return;
+    const effSpeed = Math.max(speed * velGain, 0.01);
+    const p = hertzPulse(contactTime(T0 * velT0Scale, 1.5, Math.max(effSpeed, 0.02)), 1.5, m * effSpeed * 1.5);
     for (let k = 0; k < p.length && i + k < buf.length; k++) buf[i + k] += p[k];
   };
   let n;
@@ -90,7 +103,7 @@ export function render({ voice = 'wind', velocity = 0.8, seed = 1, tuning = 'pen
   if (bars) {
     n = Math.round(Math.min(MAX_LEN, 2.2 + BAR.t60 + 0.5) * SR);
     const k = BAR.r / 2, A = Math.PI * BAR.r * BAR.r;
-    const dur = 1.5 - 0.9 * vel, sweep = 0.15 + 0.6 * vel;
+    const dur = 1.5 - 0.9 * vel, sweep = 0.55;
     for (let j = 0; j < BAR.rods; j++) {
       const L = BAR.L0 + (BAR.L1 - BAR.L0) * (j / (BAR.rods - 1));
       const f1 = (BETA1 * BETA1 * k * C_BAR) / (2 * Math.PI * L * L);
@@ -101,8 +114,8 @@ export function render({ voice = 'wind', velocity = 0.8, seed = 1, tuning = 'pen
     const order = [...bodies.keys()];
     if (voice === 'bar-down') order.reverse();
     order.forEach((j, i) => {
-      const t = 0.01 + (dur * i) / (BAR.rods - 1) + 0.006 * (2 * rand() - 1);
-      pulseInto(bodies[j].F, t, sweep * (0.85 + 0.3 * rand()), 0.025, 5e-4);
+      const t = 0.008 + (dur * i) / (BAR.rods - 1) + 0.006 * (2 * rand() - 1);
+      pulseInto(bodies[j].F, Math.max(0.002, t), sweep * (0.85 + 0.3 * rand()), 0.025, 5e-4);
       for (let b = 0; b < 3; b++) {
         const nb = j + (rand() < 0.5 ? -1 : 1);
         if (nb < 0 || nb >= BAR.rods) continue;
@@ -121,9 +134,12 @@ export function render({ voice = 'wind', velocity = 0.8, seed = 1, tuning = 'pen
     // Tubes are hung around the ring in a shuffled order, as on most chimes.
     const ringOrder = [0, 3, 6, 1, 4, 7, 2, 5];
     const hits = voice === 'strike'
-      ? strikerHits({ tubes: 8, R, rTube: S.ro, rStriker: R_STRIKER, wind: null, push: { speed: 0.18 + 0.45 * vel }, len: 3, rand })
+      ? strikerHits({ tubes: 8, R, rTube: S.ro, rStriker: R_STRIKER, wind: null, push: { speed: 0.55 }, len: 3, rand })
       : strikerHits({ tubes: 8, R, rTube: S.ro, rStriker: R_STRIKER, len: WIND[voice].len + 1.5, rand,
-        wind: { speed: (t) => WIND[voice].speed(t) * (0.9 + 0.3 * vel) * (t < WIND[voice].len ? 1 : Math.max(0, 1 - (t - WIND[voice].len))), gusty: WIND[voice].gusty } });
+        wind: { speed: (t) => WIND[voice].speed(t) * 1.15 * (t < WIND[voice].len ? 1 : Math.max(0, 1 - (t - WIND[voice].len))), gusty: WIND[voice].gusty } });
+    // Trim leading pendulum dead-time so the first chime speaks promptly (~12 ms) instead of silence.
+    const tShift = hits.length > 0 && hits[0].t > 0.02 ? hits[0].t - 0.012 : 0;
+    for (const h of hits) h.t = Math.max(0, h.t - tShift);
     for (const h of hits) tLast = Math.max(tLast, h.t);
     const t60max = 8 * (523 / midiToHz(S.root)) ** 0.4;
     n = Math.round(Math.min(MAX_LEN, tLast + t60max * 0.8 + 0.3) * SR);
@@ -136,7 +152,7 @@ export function render({ voice = 'wind', velocity = 0.8, seed = 1, tuning = 'pen
         pan: 0.75 * Math.sin(ang), F: new Float64Array(n), trim: S.trim,
       });
     }
-    for (const h of hits) pulseInto(bodies[h.tube].F, h.t + 0.01, h.speed, 0.05);
+    for (const h of hits) pulseInto(bodies[h.tube].F, h.t + 0.004, h.speed, 0.05);
   }
 
   const L = new Float64Array(n), Rch = new Float64Array(n), tmp = new Float64Array(n);
@@ -149,10 +165,15 @@ export function render({ voice = 'wind', velocity = 0.8, seed = 1, tuning = 'pen
     const th = ((b.pan + 1) * Math.PI) / 4, gl = Math.cos(th) * (b.trim ?? 1), gr = Math.sin(th) * (b.trim ?? 1);
     for (let i = 0; i < n; i++) { L[i] += tmp[i] * gl; Rch[i] += tmp[i] * gr; }
   }
+  const gain = OUT_GAIN * (VOICE_GAIN[voice] ?? 1);
+  const velLpHz = 3600 + 12400 * vel ** 1.3;
   return [L, Rch].map((x) => {
     let y = biquad(x, 'hp', 60, 0.7);
-    y = biquad(y, 'lp', 16000, 0.6);
-    for (let i = 0; i < n; i++) y[i] *= OUT_GAIN;
+    y = biquad(y, 'lp', velLpHz, 0.65);
+    for (let i = 0; i < n; i++) {
+      const s = y[i] * gain;
+      y[i] = Math.abs(s) > 0.8 ? Math.sign(s) * (0.8 + 0.14 * Math.tanh((Math.abs(s) - 0.8) / 0.14)) : s;
+    }
     const fo = Math.min(n, Math.round(1.5 * SR));
     for (let i = 0; i < fo; i++) y[n - 1 - i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fo);
     y[0] = 0; y[n - 1] = 0;

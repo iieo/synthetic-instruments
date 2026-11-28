@@ -8,9 +8,10 @@ const RANGES = { soprano: [81, 101], alto: [69, 89], bass: [57, 77] };
 export const meta = { name: 'Ocarina', range: [57, 101], presets: Object.keys(RANGES), ranges: RANGES, articulation: ['tongue', 'legato'] };
 
 const BASE = {
-  vessel: true, release: 0.05, ring: 0.2, attack: 0.02, vibRate: 5.2, vibDelay: 0.3, vibRise: 0.4, vibP: 0.05, vib: 0.6,
-  wander: 0.012, kickT: 0.025, chiffT: 0.012, puffT: 0.004, puff: 1.5, yuriRate: 0,
-  p0: 0.6, p1: 0.4, kick: 0.3, chiff: 2,
+  vessel: true, release: 0.05, ring: 0.2, attack: 0.022, vibRate: 5.2, vibDelay: 0.26, vibRise: 0.38, vibP: 0.055, vib: 0.7,
+  vibAmp: 0.06, breathMod: 0.026, pitchWander: 0.001, roomWet: 0.16, roomDamp: 2000,
+  wander: 0.015, kickT: 0.025, chiffT: 0.014, puffT: 0.004, puff: 1.5, yuriRate: 0,
+  p0: 0.6, p1: 0.4, kick: 0.3, chiff: 2.2,
 };
 // Q: quality of the cavity resonance. Small vessels lose more through the window, large ones have
 // thicker clay walls and a darker voice.
@@ -40,12 +41,14 @@ export function render({ midi = 76, velocity = 0.8, duration = 1, seed = 1, pres
   const f = midiToHz(midi);
   const engine = {
     Q: P.Q, tauRatio: 0.45, jetGain: 0.15, jetSlope: 1.5, jetBias: 0.5, dqAmt: 0.3, jetLpMul: 3,
-    turbFc: 1500 + 2 * f, turbQ: 0.6, noiseAmt: P.noise, breathAmt: P.breath, breathFc: 2500, breathQ: 0.6,
-    edgeAmt: P.edge, outFc: Math.min(6000, 4 * f),
+    turbFc: 1500 + 2 * f, turbQ: 0.6, noiseAmt: P.noise,
+    breathAmt: P.breath * (0.15 + 2.4 * v ** 2.0), breathFc: 2900, breathQ: 0.55,
+    edgeAmt: P.edge * (0.15 + 2.1 * v ** 1.8), outFc: Math.min(6800, 5.5 * f),
   };
   const cents = tune.correct ? -tableCents(TUNING[preset], midi, v) : 0;
-  const gain = 0.42 * P.gain * (0.4 + 0.6 * v);
+  const gain = 0.19 * P.gain * (0.1 + 0.9 * v ** 1.45);
+  const dynLp = [Math.min(4000, 1.05 * f), Math.min(6800, 5.5 * f)];
   return jetNote('ocarina-' + preset, P, {
-    midi, v, duration: dur, seed, cents, vibrato: vib, tongued: articulation === 'tongue', engine, gain,
+    midi, v, duration: dur, seed, cents, vibrato: vib, tongued: articulation === 'tongue', engine, dynLp, gain,
   });
 }

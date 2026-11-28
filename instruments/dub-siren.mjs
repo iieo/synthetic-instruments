@@ -87,7 +87,7 @@ export function render({
     if (P.wave === 'triangle') { tri = tri * leak + 4 * dt * sq; osc[i] = tri; } else osc[i] = sq;
   }
   const down = decimate(osc, OS), dry = new Float64Array(n);
-  const tone = new SVF(); tone.set(P.tone, 0.6);
+  const tone = new SVF(); tone.set(P.tone * (0.32 + 0.8 * vel), 0.6);
   const atk = 1 - Math.exp(-1 / (0.003 * SR)), relK = 1 - Math.exp(-1 / (0.012 * SR));
   let env = 0;
   for (let i = 0; i < down.length; i++) {
@@ -102,7 +102,7 @@ export function render({
   const loss = new OnePole(3200), loss2 = new OnePole(5200), hp = new OnePole(110), lossB = new OnePole(3200);
   const wowR = 0.55 + 0.2 * rand(), flR = 6.5 + rand(), wowP = rand(), flP = rand();
   const L = new Float64Array(n), R = new Float64Array(n);
-  const drive = 0.9 + 0.8 * vel, g = P.gain * (0.35 + 0.65 * vel);
+  const drive = 0.9 + 0.8 * vel, g = P.gain * 1.15 * (0.05 + 0.95 * vel ** 1.3);
   for (let i = 0; i < n; i++) {
     const t = i / SR;
     // Delay offsets sized so the speed (and pitch) wanders by about 0.3 % with wow, 0.06 % with flutter.

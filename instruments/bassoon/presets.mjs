@@ -12,8 +12,9 @@ const BASSOON = {
   kick: 0.6, kickT: 0.05, tongueAt: 0.01, tongueN: 0.004, legatoAttack: 0.035,
   turb: [500, 4000],
   // The bassoon's fixed formants: a strong one near 500 Hz, a weaker one near 1.2 kHz.
-  formant: [[480, 1.4, 9], [1200, 2, 5], [2600, 2.5, 2]],
-  radHp: 220, lp: 4200,
+  formant: [[480, 1.35, 9.5], [1180, 1.9, 5.5], [2500, 2.4, 2]],
+  radHp: 220, lp: 4600,
+  dynLp: [180, 4400], breathMod: 0.025, roomWet: 0.18, roomDamp: 1600,
   vib: 0.45, vibRate: 4.9,
   ring: 0.3, slide: 0.004,
 };
@@ -31,7 +32,7 @@ export const PRESETS = {
     zeta: 1.35, gamma: [0.5, 0.7],
     latticeFc: 300, latticeSlope: 8, endHp: 4,
     formant: [[250, 1.3, 8], [650, 1.8, 5], [1500, 2, 2]],
-    radHp: 90, lp: 2600,
+    radHp: 90, lp: 2600, dynLp: [280, 2200],
     kick: 0.7, kickT: 0.07, legatoAttack: 0.045,
     vib: 0.25, vibRate: 4.6,
     ring: 0.4,

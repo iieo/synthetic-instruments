@@ -4,9 +4,9 @@ import { finish, lowpass } from './reese/osc.mjs';
 const OS = 4, FS = SR * OS;
 
 const PRESETS = {
-  clean: { drop: 6, dropTau: 0.028, decay: 1.6, tri: 0, h2: 0.03, drive: 0, slide: 0.06, release: 0.09, gain: 0.8 },
-  distorted: { drop: 9, dropTau: 0.032, decay: 1.4, tri: 0.25, h2: 0.08, drive: 4, post: 3800, slide: 0.06, release: 0.08, gain: 0.675 },
-  slide: { drop: 4, dropTau: 0.025, decay: 2, tri: 0.1, h2: 0.05, drive: 1.5, post: 5000, slide: 0.11, slideFrom: -5, slideDelay: 0.03, release: 0.1, gain: 0.76 },
+  clean: { drop: 6, dropTau: 0.028, decay: 1.6, tri: 0, h2: 0.05, drive: 0, slide: 0.06, release: 0.09, gain: 0.44 },
+  distorted: { drop: 9, dropTau: 0.032, decay: 1.4, tri: 0.25, h2: 0.09, drive: 4, post: 3800, slide: 0.06, release: 0.08, gain: 0.38 },
+  slide: { drop: 4, dropTau: 0.025, decay: 2, tri: 0.1, h2: 0.06, drive: 1.5, post: 5000, slide: 0.11, slideFrom: -5, slideDelay: 0.03, release: 0.1, gain: 0.42 },
 };
 
 export const meta = { name: '808 Sub Bass', presets: Object.keys(PRESETS), range: [24, 60] };
@@ -53,7 +53,7 @@ function core(p, notes, total) {
         pitch = e.slideFrom != null ? e.slideFrom : e.midi;
         target = e.midi;
         slideHold = e.slideFrom != null ? Math.round((e.slideDelay ?? 0) * FS) : 0;
-        from = level; peak = 0.55 + 0.45 * vel; atk = 0; decay = 1; tDrop = 0;
+        from = level; peak = 0.05 + 0.95 * vel ** 1.35; atk = 0; decay = 1; tDrop = 0;
       }
     }
     if (i === off) { rel = 0; relFrom = level; }
@@ -73,14 +73,18 @@ function core(p, notes, total) {
       if (rel > nRel) { level = 0; rel = -1; off = -1; atk = -1; }
     }
 
-    const drop = p.drop * (0.5 + 0.5 * vel) * Math.exp(-tDrop / (p.dropTau * FS));
+    const drop = p.drop * (0.4 + 0.7 * vel) * Math.exp(-tDrop / (p.dropTau * FS));
+    const harmEnv = 0.45 + 0.55 * Math.exp(-tDrop / (0.65 * FS));
     tDrop++;
     ph += midiToHz(pitch + drop) / FS;
     ph -= Math.floor(ph);
-    let y = (1 - p.tri) * Math.sin(2 * Math.PI * ph) + p.tri * tri(ph) + p.h2 * Math.sin(4 * Math.PI * ph);
+    const h2 = (p.h2 * 0.4 + 0.32 * vel * vel * vel) * harmEnv;
+    const h3 = 0.22 * vel * vel * vel * harmEnv;
+    let y = (1 - p.tri) * Math.sin(2 * Math.PI * ph) + p.tri * tri(ph)
+      + h2 * Math.sin(4 * Math.PI * ph) + h3 * Math.sin(6 * Math.PI * ph);
     y *= level;
     if (p.drive) {
-      const d = p.drive * (0.4 + 0.6 * vel);
+      const d = p.drive * (0.35 + 0.75 * vel);
       y = (Math.tanh(d * (y + 0.03)) - Math.tanh(d * 0.03)) / Math.tanh(d);
       y = post[1].tick(post[0].tick(y));
     } else if (post) y = post[1].tick(post[0].tick(y));

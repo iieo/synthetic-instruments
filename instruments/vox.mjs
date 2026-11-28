@@ -33,7 +33,7 @@ function voice({ P, f0, v, gate, n, r, vowel, bend, glide, form }) {
   const detune = P.detune * (2 * r() - 1);
   const pm = pitchCurve(n, SR, { bend, glide: glide ?? 0.05, from: P.scoop, extra });
   const fDet = f0 * 2 ** (detune / 1200);
-  const tl = P.tilt[0] + P.tilt[1] * v;
+  const tl = P.tilt[0] * (0.5 + 0.6 * v) + P.tilt[1] * v * v;
   const { voiced, breath } = glottalSource({
     fs: SR, n, r, jitter: P.jitter, shimmer: P.shimmer,
     freq: (t) => fDet * pm[Math.min(n - 1, Math.round(t * SR))], tilt: () => tl,
@@ -74,9 +74,10 @@ export function render({ preset = 'lead', midi = 69, velocity = 0.8, duration = 
   }
   const env = adsr({ a: P.a, d: 1, s: 1, r: P.r, gate });
   const hl = new SVF(SR), hr = new SVF(SR), dl = new SVF(SR), dr = new SVF(SR);
-  hl.set(110, 0.6); hr.set(110, 0.6); dl.set(P.dark || 16000, 0.6); dr.set(P.dark || 16000, 0.6);
+  const darkHz = Math.min(P.dark || 16000, 1200 + 9500 * v * v);
+  hl.set(110, 0.6); hr.set(110, 0.6); dl.set(darkHz, 0.6); dr.set(darkHz, 0.6);
   const vowelTrim = TRIM[vowel] ?? Math.sqrt((TRIM[vowel[0]] ?? 1) * (TRIM[vowel.at(-1)] ?? 1));
-  const g = P.gain * vowelTrim * (0.4 + 0.6 * v);
+  const g = P.gain * 0.56 * vowelTrim * (0.05 + 0.95 * v ** 1.3);
   for (let i = 0; i < n; i++) {
     const e = env(i / SR) * g;
     hl.tick(L[i]); hr.tick(R[i]);

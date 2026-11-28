@@ -12,8 +12,8 @@ const SIZES = { small: { L: 0.42, d: 0.008 }, standard: { L: 0.57, d: 0.0095 }, 
 // 1/3. Open strokes hit the base from outside, the roll alternates inside the hanging corner.
 const BASE = 0.82, ROLL = [1 / 3 - 0.06, 1 / 3 + 0.07];
 const F_MAX = 16000;
-// Fixed output scale per pad: velocity 1 peaks near -3 dBFS.
-const GAIN = { open: 1.1, muted: 1.1, roll: 0.37, small: 0.62, large: 1.68 };
+// Fixed output scale per pad with soft-ceiling headroom at velocity 1.
+const GAIN = { open: 1.32, muted: 1.32, roll: 0.44, small: 0.74, large: 1.95 };
 
 function num(name, v, def, lo, hi) {
   if (v === undefined || v === null) return def;
@@ -82,13 +82,17 @@ export function render({ preset = 'open', velocity = 0.8, seed = 1, roll = 1.5 }
     : [{ x: BASE + 0.02 * (rand() - 0.5), inPlane: 1, across: 0.3 }];
   const { modes, phis } = rodModes(size, strikes, rand, muted);
   const drives = hits.map((h) => {
-    const c = hertzContact({ mass: 0.02, K: Kc, v: 0.3 + 2.7 * h.v, e: 0.8, maxMs: 2 });
+    const c = hertzContact({ mass: 0.02, K: Kc, v: 0.1 + 2.9 * h.v ** 1.55, e: 0.8, maxMs: 2 });
     return { start: 2 + Math.round(h.t * SR), imp: c.imp, phi: phis[preset === 'roll' ? h.side : 0] };
   });
   const ring = muted ? 0.6 : Math.min(7, Math.max(...modes.t60));
   const n = Math.round(((preset === 'roll' ? rollLen : 0) + ring) * SR);
   let y = modalBank(modes, drives, n, { floorDb: -90 });
-  y = biquad(y, 'lp', 12000, 0.6);
-  for (let i = 0; i < y.length; i++) y[i] *= GAIN[preset];
+  y = biquad(y, 'lp', 9500 + 5500 * vel, 0.6);
+  const g = GAIN[preset];
+  for (let i = 0; i < y.length; i++) {
+    const s = y[i] * g;
+    y[i] = Math.abs(s) > 0.84 ? Math.sign(s) * (0.84 + 0.1 * Math.tanh((Math.abs(s) - 0.84) / 0.1)) : s;
+  }
   return finish(y, { floorDb: -75, release: muted ? 0.02 : 0.15, attack: 4 });
 }

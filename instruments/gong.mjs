@@ -116,7 +116,7 @@ export function render({ midi, velocity = 0.8, duration = 8, preset = 'tamtam', 
   if (!y) y = modalBank(modes, drives, nMax, { floorDb: -110 });
   y = biquad(biquad(y, 'hp', 30, 0.7), 'lp', 14000, 0.6);
 
-  const g = 10 ** (trimDb(preset, midi) / 20);
+  const g = 10 ** ((trimDb(preset, midi) + 2.5) / 20);
   const muteAt = Math.round(dur * SR), muteTau = 0.12 * SR, muteIn = Math.round(0.04 * SR);
   let end = y.length;
   if (muteAt < y.length) end = Math.min(y.length, muteAt + Math.round(muteTau * 9.2));
@@ -124,7 +124,8 @@ export function render({ midi, velocity = 0.8, duration = 8, preset = 'tamtam', 
   for (let i = 0; i < end; i++) {
     let env = 1;
     if (i > muteAt) { const u = i - muteAt; env = Math.exp(-(u < muteIn ? (u * u) / (2 * muteIn) : u - muteIn / 2) / muteTau); }
-    out[i] = g * y[i] * env;
+    const s = g * y[i] * env;
+    out[i] = Math.abs(s) > 0.84 ? Math.sign(s) * (0.84 + 0.1 * Math.tanh((Math.abs(s) - 0.84) / 0.1)) : s;
   }
   const fade = Math.min(end, Math.round(0.08 * SR));
   for (let i = 0; i < fade; i++) out[end - 1 - i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fade);

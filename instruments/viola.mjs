@@ -14,40 +14,42 @@ export const meta = {
 // high relative to the strings: the air mode A0 near 230 Hz lies above the C string, which gives
 // the weak, veiled low register and the nasal middle.
 const modes = [
-  { f: 228, q: 16, g: 1.0 },   // A0
-  { f: 335, q: 20, g: 0.25 },  // CBR
-  { f: 392, q: 22, g: 1.15 },  // B1-
-  { f: 468, q: 24, g: 1.0 },   // B1+
-  { f: 560, q: 26, g: 0.5 },
-  { f: 650, q: 28, g: 0.45 },
-  { f: 760, q: 28, g: 0.4 },
-  { f: 880, q: 30, g: 0.3 },
+  { f: 228, q: 13, g: 0.95 },  // A0
+  { f: 335, q: 15, g: 0.35 },  // CBR
+  { f: 392, q: 16, g: 1.30 },  // B1-
+  { f: 468, q: 17, g: 1.25 },  // B1+
+  { f: 560, q: 18, g: 0.70 },
+  { f: 650, q: 20, g: 0.65 },
+  { f: 760, q: 20, g: 0.60 },
+  { f: 880, q: 22, g: 0.48 },
 ];
 
 const body = {
   modes,
   dense: {
-    from: 950, to: 8000, count: 26, q: 21,
-    envelope: (f) => 0.1 + 0.55 * Math.exp(-0.5 * (Math.log2(f / 2200) / 0.5) ** 2),
+    from: 950, to: 8000, count: 26, q: 16,
+    envelope: (f) => 0.13 + 0.72 * Math.exp(-0.5 * (Math.log2(f / 2150) / 0.54) ** 2),
   },
-  lowpassHz: 6000, lowpassOrder: 2,
+  lowpassHz: 7500, lowpassOrder: 1,
   seed: 31,
 };
 
 export const config = {
   beta: 0.15,
-  vMin: 0.06, vMax: 0.32,
+  vMin: 0.022, vMax: 0.34, velExp: 1.58,
   pressure: 0.7,
-  attack: 0.13,
+  attack: 0.22, catchTime: 0.014, catchRatio: 0.28,
   muS: 0.8, muD: 0.3, v0: 0.25,
-  hfLoss: 0.62,
+  hfLoss: 0.36, velHfLoss: 0.44,
+  velLpMin: 900, velLpMax: 7800,
   t60: 2.0, t60Release: 0.4,
   bowNoise: 0.035,
+  bowMod: 0.19, rosinAir: 0.012, rosinCatch: 0.030, roomMix: 0.17,
   torsion: 0.4, torsionSpeed: 5, torsionLoss: 0.6,
-  vibrato: { rate: 5.4, cents: 17, delay: 0.32, ramp: 0.48 },
+  vibrato: { rate: 5.4, cents: 17, delay: 0.22, ramp: 0.36 },
   body,
   highpassHz: 150, highpassStages: 2,
-  gain: 0.27,
+  gain: 0.38,
   tail: 0.55,
 };
 
@@ -56,14 +58,15 @@ export const config = {
 // dominate and the fundamental steps back, which gives the glassy, whistling colour.
 export const ponticelloConfig = {
   ...config,
-  beta: 0.04, pressure: 0.4, hfLoss: 0.1, bowNoise: 0.1,
+  beta: 0.04, pressure: 0.4, hfLoss: 0.1, velHfLoss: 0.25, bowNoise: 0.1,
+  velLpMin: 2200, velLpMax: 12000,
   body: {
     ...body,
     lowpassHz: 12000, lowpassOrder: 1,
     dense: { ...body.dense, envelope: (f) => 0.15 + 0.8 * Math.exp(-0.5 * (Math.log2(f / 3500) / 0.7) ** 2) },
   },
   highpassHz: 380,
-  gain: 0.09,
+  gain: 0.13,
 };
 
 const arco = makeInstrument(config);

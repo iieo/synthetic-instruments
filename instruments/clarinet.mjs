@@ -38,7 +38,11 @@ export function render({ midi, velocity = 0.8, duration = 1, seed = 1, vibrato =
   const v = Math.max(0.05, Math.min(1, velocity));
   const mode = midi >= CLARION ? 3 : 1;
 
-  // Open-end reflection: low-pass for radiation and the tone-hole lattice cutoff (about 1.5 kHz).
+  // Throat-tone region (upper chalumeau, ~F4-Bb4): short effective bore with open tone holes
+  // has lower Q and much softer upper harmonics than the low chalumeau.
+  const throat = mode === 1 ? Math.max(0, Math.min(1, (midi - 58) / 7)) : 0;
+
+  // Open-end reflection: low-pass for radiation and the tone-hole lattice cutoff.
   const latticeFc = 1500 + 20 * (midi - 50);
   const endLp = new OnePole(latticeFc);
   const wallLoss = 0.985 - 0.0015 * mode;
@@ -60,37 +64,54 @@ export function render({ midi, velocity = 0.8, duration = 1, seed = 1, vibrato =
   let uh = 0;
 
   const release = 0.06;
-  const ring = 0.35;
+  const ring = 0.08;
   const n = Math.round((duration + release + ring) * SR);
   const tongued = articulation !== 'legato';
-  const env = breathEnvelope(n, tongued ? 0.02 : 0.045, duration, release);
+  // Keep reed pressure ramp fast enough to cross oscillation threshold cleanly, then shape
+  // the smooth clarinet breath bloom on the radiated output.
+  const env = breathEnvelope(n, tongued ? 0.03 : 0.055, duration, release);
 
-  const gamma0 = 0.40 + 0.26 * v;
+  const gamma0 = 0.40 + 0.25 * v;
   const zeta0 = 0.28 + 0.08 * v;
-  const tongueN = Math.round(0.012 * SR);
+  const tongueN = Math.round(0.015 * SR);
 
   const r = rng(seed * 7919 + midi);
   const breathNoise = new OnePole(3000);
   const turb = new Resonator(2200, 0.7);
-  const wanderG = new Wander(seed * 31 + 1, 0.8), wanderP = new Wander(seed * 31 + 2, 0.4);
+  const wanderG = new Wander(seed * 31 + 1, 1.1), wanderP = new Wander(seed * 31 + 2, 0.7);
   const vibDepth = vibrato ? (typeof vibrato === 'number' ? vibrato : 0.4) : 0;
-  const outLp = new OnePole(4500), outLp2 = new OnePole(4500), dc = new DcBlock(30);
+  // Radiation filter: warm & fundamental-focused in throat register, balanced in chalumeau & clarion.
+  const outFcBase = mode === 3
+    ? 1950 + 850 * v
+    : (1 - throat) * (2400 + 1600 * v) + throat * (580 + 180 * v);
+  const outLp = new OnePole(outFcBase), outLp2 = new OnePole(outFcBase), outLp3 = new OnePole(throat > 0.1 ? outFcBase * 1.1 : 6000);
+  const dc = new DcBlock(30);
+  // In the clarion register (mode 3), the register vent, barrel/mouthpiece taper, and bell flare
+  // strongly radiate even harmonics (especially H2 and H4) from the asymmetric reed-channel pressure.
+  const clarionEvenMix = mode === 3 ? 8.5 + 3.0 * v : 0;
+  const evenDc = new DcBlock(60);
+  const evenLp = new OnePole(1.65 * f);
+  const bloomSec = mode === 3
+    ? (tongued ? 0.08 : 0.12)
+    : (tongued ? 0.25 : 0.32);
 
   const y = new Float64Array(n);
-  let prevVel = 0;
+  let prevVel = 0, prevEven = 0;
   for (let i = 0; i < n; i++) {
     const t = i / SR;
     const nz = r() * 2 - 1;
     const bn = breathNoise.tick(nz);
     const vib = vibDepth ? Math.sin(2 * Math.PI * 5.2 * t) * Math.min(1, t / 0.4) : 0;
-    const gamma = env[i] * gamma0 * (1 + 0.012 * wanderG.tick() + 0.03 * bn + 0.02 * vib * vibDepth);
+    const wG = wanderG.tick();
+    const breathShimmer = 0.014 * Math.sin(2 * Math.PI * 4.5 * t) * Math.min(1, t / 0.35);
+    const gamma = env[i] * gamma0 * (1 + 0.032 * wG + breathShimmer + 0.025 * bn + 0.02 * vib * vibDepth);
     const zeta = zeta0 * (tongued ? Math.min(1, i / tongueN) ** 1.5 : 1);
-    const pitch = 1 + 0.0007 * wanderP.tick() + 0.0012 * vib * vibDepth;
+    const pitch = 1 + 0.0014 * wanderP.tick() + 0.0012 * vib * vibDepth;
 
     const pm = A_b.read(d1);
     const a1 = A_f.read(d1), a2 = B_b.read(d2 / pitch);
     const x = B_f.read(d2 / pitch);
-    const u = solveReed(gamma - 2 * pm, zeta) * (1 + 0.04 * turb.tick(nz) * Math.min(1, gamma * 2));
+    const u = solveReed(gamma - 2 * pm, zeta) * (1 + 0.035 * turb.tick(nz) * Math.min(1, gamma * 2));
     const pp = pm + u;
     A_f.write(pp);
 
@@ -101,13 +122,31 @@ export function render({ midi, velocity = 0.8, duration = 1, seed = 1, vibrato =
 
     const refl = -wallLoss * endLp.tick(x);
     B_b.write(refl);
-    // Radiated pressure ~ d/dt of the volume flow leaving the bore (arriving minus reflected wave).
+
+    // Smooth breath bloom & brightness opening during attack.
+    const bNorm = Math.min(1, t / bloomSec);
+    const bloom = bNorm * bNorm * (3 - 2 * bNorm);
+    const bloomGain = 0.14 + 0.86 * bloom;
+    const ampMod = 1 + 0.03 * wG + 0.018 * Math.sin(2 * Math.PI * 4.5 * t) * Math.min(1, t / 0.35);
+    if ((i & 31) === 0) {
+      const fcNow = outFcBase * (0.45 + 0.55 * bloom);
+      outLp.set(fcNow);
+      outLp2.set(fcNow);
+      if (throat > 0.1) outLp3.set(fcNow * 1.1);
+    }
+
+    // Radiated pressure ~ d/dt of the volume flow leaving the bore, plus clarion even-harmonic radiation.
     const vel = x - refl;
-    y[i] = dc.tick(outLp2.tick(outLp.tick(vel - prevVel)));
+    const evenSrc = clarionEvenMix ? evenDc.tick(vel * vel) : 0;
+    const clarionRad = clarionEvenMix ? clarionEvenMix * evenLp.tick(evenSrc - prevEven) : 0;
+    prevEven = evenSrc;
+    const sig = outLp3.tick(outLp2.tick(outLp.tick(dc.tick(vel - prevVel + clarionRad))));
+    y[i] = sig * bloomGain * ampMod;
     prevVel = vel;
   }
   // Radiated level also follows embouchure and reed opening beyond what the reed model captures.
-  const g = 2.5 * (0.35 + 0.65 * v);
+  const regGain = mode === 3 ? 1.55 : 6.4 + 1.4 * throat;
+  const g = regGain * (0.05 + 0.95 * v ** 1.32);
   for (let i = 0; i < n; i++) y[i] *= g;
-  return fadeEdges(y, 1, 30);
+  return fadeEdges(y, 1, 25);
 }

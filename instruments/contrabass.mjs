@@ -10,41 +10,44 @@ export const meta = {
 // the main corpus modes between 95 and 150 Hz, so the lowest octave (E1 at 41 Hz) is carried by
 // its harmonics. Values are orders of magnitude from the literature, not one measured instrument.
 const modes = [
-  { f: 61, q: 10, g: 0.7 },   // A0
-  { f: 96, q: 14, g: 0.9 },   // B1-
-  { f: 118, q: 16, g: 1.0 },
-  { f: 146, q: 18, g: 0.9 },  // B1+
-  { f: 190, q: 20, g: 0.55 },
-  { f: 240, q: 22, g: 0.5 },
-  { f: 300, q: 24, g: 0.4 },
-  { f: 380, q: 26, g: 0.35 },
+  { f: 61, q: 9, g: 0.95 },   // A0
+  { f: 94, q: 11, g: 1.05 },  // B1-
+  { f: 122, q: 12, g: 1.10 },
+  { f: 152, q: 12, g: 0.95 }, // B1+
+  { f: 195, q: 13, g: 0.65 },
+  { f: 245, q: 14, g: 0.55 },
+  { f: 310, q: 14, g: 0.40 },
+  { f: 390, q: 15, g: 0.30 },
 ];
 
 const body = {
   modes,
+  direct: 0.14,
   dense: {
-    from: 420, to: 3600, count: 24, q: 18,
-    envelope: (f) => 0.1 + 1.0 * Math.exp(-0.5 * (Math.log2(f / 1100) / 0.55) ** 2),
+    from: 340, to: 2200, count: 20, q: 14,
+    envelope: (f) => 0.06 + 0.36 * Math.exp(-0.5 * (Math.log2(f / 580) / 0.52) ** 2),
   },
-  lowpassHz: 2600, lowpassOrder: 2,
+  lowpassHz: 1850, lowpassOrder: 1,
   seed: 41,
 };
 
 export const config = {
-  beta: 0.13,
-  vMin: 0.06, vMax: 0.34,
-  pressure: 0.75,
-  attack: 0.16,
+  beta: 0.14,
+  vMin: 0.03, vMax: 0.34, velExp: 1.55,
+  pressure: 0.64,
+  attack: 0.22, catchTime: 0.015, catchRatio: 0.36,
   muS: 0.8, muD: 0.3, v0: 0.25,
-  hfLoss: 0.66,
+  hfLoss: 0.46, velHfLoss: 0.34,
+  velLpMin: 260, velLpMax: 1950,
   t60: 3.2, t60Release: 0.6,
-  bowNoise: 0.04,
-  torsion: 0.4, torsionSpeed: 5, torsionLoss: 0.6,
-  vibrato: { rate: 4.9, cents: 15, delay: 0.4, ramp: 0.55 },
+  bowNoise: 0.032,
+  bowMod: 0.22, rosinAir: 0.012, rosinCatch: 0.028, roomMix: 0.14,
+  torsion: 0.45, torsionSpeed: 5, torsionLoss: 0.6,
+  vibrato: { rate: 4.8, cents: 15, delay: 0.18, ramp: 0.32 },
   body,
-  highpassHz: 36, highpassStages: 2,
-  gain: 0.22,
-  tail: 0.8,
+  highpassHz: 34, highpassStages: 1,
+  gain: 0.20,
+  tail: 0.7,
 };
 
 // Sul tasto: the bow over the end of the fingerboard (beta 0.26) excites fewer upper partials,

@@ -26,7 +26,7 @@ const PRESETS = {
 export const meta = { name: 'Lute', range: [OPEN[0], OPEN[5] + MAX_FRET], presets: Object.keys(PRESETS) };
 
 const W = 'lute.render';
-const OUT = 1.58;
+const OUT = 1.48;
 
 // Thin spruce belly with a carved rose over a stiff bowl of ribs: air mode near 120 Hz, then belly
 // modes from 200 Hz on that are less damped than on a guitar.
@@ -62,9 +62,9 @@ export function render({
   const length = Math.round((duration + 0.3) * SR);
   const amp = v ** 1.3;
   const beta0 = pp == null ? P.from * (0.88 + 0.24 * r()) / L : Math.min(pp, 1 - pp);
-  // The finger meets the course's upper string first; the octave string lies on that side.
-  const gap = (0.002 + 0.003 * (1 - v)) * (0.8 + 0.4 * r());
-  const detune = 0.5 + r();
+  // Tight double-course finger release (independent of velocity to avoid phase comb-filtering).
+  const gap = (0.0004 + 0.0004 * r());
+  const detune = 0.8 + 1.0 * r();
   const strings = COURSE[c];
   const force = new Float64Array(length);
   strings.forEach((oct, k) => {
@@ -75,18 +75,20 @@ export function render({
     const t60hi = interp(f0, 98, 0.6, 392, 0.5) * Math.max(0.4, P.t60);
     // Thin octave strings are lighter and are hit a little harder for the same finger force.
     const g = octave ? 0.7 : 1;
+    const velCut = Math.min(P.lp, f0 * (0.92 + 15 * v ** 2.9));
     const stroke = {
       at: strings.length === 1 ? 0 : strings[1] === 12 ? (octave ? 0 : gap) : (k ? gap : 0),
       amp: amp * g, beta: Math.min(0.5, beta0 * (0.95 + 0.1 * r())),
-      widthSec: P.contact * (1 + (1 - v)) * (0.85 + 0.3 * r()) / (2 * L * f0) + 0.00004 + (P.release || 0), noise: 0.03 * v,
+      widthSec: P.contact * (1 + (1 - v)) * (0.85 + 0.3 * r()) / (2 * L * f0) + 0.00004 + (P.release || 0),
+      noise: 0.035 * v ** 1.3, velCut,
     };
     const damp = lossCurve(length, { release: duration, releaseT60: 0.1, f0 });
     const y = playString({
-      f0, B, nDisp: 2, t60lo, t60hi, fh: P.fh, strokes: [stroke], length, damp, r, decayRatio: 0.6, weakGain: 0.6,
+      f0, B, nDisp: 2, t60lo, t60hi, fh: P.fh, strokes: [stroke], length, damp, r, decayRatio: 0.8, weakGain: 0.7,
     });
     for (let i = 0; i < length; i++) force[i] += y[i];
   });
-  addClick(force, { at: 0, level: P.click * v * 0.1, ms: 3, fc: 2000 + 800 * r(), r });
+  addClick(force, { at: 0, level: P.click * v ** 1.5 * 0.12, ms: 3, fc: 2000 + 800 * r(), r });
 
   const y = radiate(force, { modes: MODES, direct: 0.3, hp: 95, tilt: 700, lp: P.lp });
   const g = OUT * P.out;

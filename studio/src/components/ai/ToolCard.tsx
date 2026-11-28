@@ -13,6 +13,7 @@ import { getTool } from '@/lib/ai/tools';
 import { cn } from '@/lib/utils';
 import { useWindows } from '../shell/windows';
 import MixResult, { parseMixResult } from './MixResult';
+import RecordNowButton from '../recording/RecordNowButton';
 
 export const TOOL_LABELS: Record<string, string> = {
   get_project: 'Projekt lesen',
@@ -38,12 +39,17 @@ export const TOOL_LABELS: Record<string, string> = {
   analyze_mix: 'Mix analysieren',
   play: 'Abspielen',
   stop: 'Stopp',
+  setup_vocals: 'Gesangsspur einrichten',
+  set_autotune: 'Autotune',
+  set_project_key: 'Tonart',
+  prepare_recording: 'Aufnahme vorbereiten',
+  analyze_vocal: 'Gesang analysieren',
 };
 
 export const toolLabel = (name: string) => TOOL_LABELS[name] ?? name;
 
 /** Reading calls that only collect information; the run card folds them into one line. */
-export const isQuietTool = (b: ToolBlock) => !b.mutating && b.name !== 'analyze_mix' && b.name !== 'select';
+export const isQuietTool = (b: ToolBlock) => !b.mutating && b.name !== 'analyze_mix' && b.name !== 'select' && b.name !== 'prepare_recording' && b.name !== 'analyze_vocal';
 
 export function describe(block: ToolBlock): string[] {
   const tool = getTool(block.name);
@@ -95,6 +101,7 @@ export function ToolItem({ block }: { block: ToolBlock }) {
         status={getStatusBadge(state, label)}
       />
       {detail && <div className="-mt-1 truncate pr-2 pb-1.5 pl-7 text-xs text-muted-foreground">{detail}</div>}
+      {block.name === 'prepare_recording' && block.status === 'done' && <RecordNowButton />}
       <ToolContent>
         {mix ? <MixResult sections={mix} /> : (
           <>

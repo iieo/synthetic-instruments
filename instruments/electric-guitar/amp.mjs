@@ -56,14 +56,13 @@ export class PowerAmp {
 // cone presence region at 2 to 3.5 kHz and the fast roll-off above the cone breakup near 5 kHz.
 export function cabinet() {
   return [
-    design('hp', 72, 0.9),
-    design('peak', 110, 1.4, 3.5),
-    design('peak', 450, 1.1, -4),
-    design('peak', 2300, 1.4, 3.5),
-    design('peak', 3600, 3, 2.5),
-    design('lp', 5200, 0.9),
-    design('lp', 5600, 0.6),
-    design('lp', 9000, 0.7),
+    design('hp', 72, 0.85),
+    design('peak', 115, 1.3, 2.8),
+    design('peak', 450, 1.1, -2.5),
+    design('peak', 2100, 1.2, 2.0),
+    design('lp', 4200, 0.85),
+    design('lp', 5400, 0.65),
+    design('lp', 8000, 0.7),
   ];
 }
 

@@ -1,6 +1,6 @@
-import { midiToHz } from '../../lib/audio.mjs';
+import { SR, midiToHz } from '../../lib/audio.mjs';
 import { noteSeed } from '../synth/dsp.mjs';
-import { fadeEdges } from '../winds/dsp.mjs';
+import { fadeEdges, OnePole, Wander } from '../winds/dsp.mjs';
 import { RS, breath, wander, edgeTone, vesselTone } from './jet.mjs';
 
 // Bilinear lookup in a measured tuning table { lo, vel: [...], cents: [[per midi] per velocity] }.
@@ -39,7 +39,9 @@ export function jetNote(name, P, note) {
   const P0 = P.p0 + P.p1 * v;
 
   const pressure = new Float64Array(n), chiff = new Float64Array(n), puff = new Float64Array(n);
-  const ratio = bend || yuri ? new Float64Array(n) : null;
+  const pitchWander = P.pitchWander || 0;
+  const wPitch = pitchWander ? wander(s + 19, 0.8) : null;
+  const ratio = bend || yuri || pitchWander ? new Float64Array(n) : null;
   const puffN = Math.round(P.puffT * RS);
   const kick = tongued ? P.kick : P.kick * 0.25;
   const chiffAmt = tongued ? P.chiff : P.chiff * 0.3;
@@ -52,11 +54,54 @@ export function jetNote(name, P, note) {
     puff[i] = i < puffN ? (tongued ? P.puff : 0.1 * P.puff) * Math.sin(Math.PI * i / puffN) : 0;
     if (ratio) {
       const yv = yuri && i < holdN ? yuri * Math.min(1, Math.max(0, (t - 0.3) / 0.5)) * Math.sin(2 * Math.PI * P.yuriRate * t) : 0;
-      ratio[i] = 2 ** (((bend ? bend(t) : 0) + yv) / 12);
+      const pw = wPitch ? pitchWander * wPitch.tick() : 0;
+      ratio[i] = 2 ** (((bend ? bend(t) : 0) + yv) / 12) * (1 + pw);
     }
   }
   const engine = P.vessel ? vesselTone : edgeTone;
   const y = engine({ ...note.engine, f, fH: f, mode, stopped, pressure, chiff, puff, ratio, P0, seed: s });
+  const dynLp = note.dynLp ? new OnePole(note.dynLp[0]) : null;
+  const breathMod = P.breathMod || 0;
+  const vibAmp = P.vibAmp || 0;
+  if (dynLp || breathMod || vibAmp) {
+    const wB = new Wander(s + 41, 1.4);
+    const bRate = 1.6 + 0.7 * ((s % 997) / 997);
+    const bPhase = 2 * Math.PI * ((s % 751) / 751);
+    const bloomTc = Math.max(0.04, P.attack * 2.5);
+    const bloomA = 1 - Math.exp(-1 / (bloomTc * SR));
+    let bloom = 0;
+    for (let i = 0; i < y.length; i++) {
+      const t = i / SR;
+      const sounding = t < duration;
+      bloom += ((sounding ? 1 : 0.55) - bloom) * bloomA;
+      const wb = wB.tick();
+      const bEnv = Math.min(1, t / 0.18);
+      const br = breathMod ? breathMod * bEnv * (Math.sin(2 * Math.PI * bRate * t + bPhase) + 0.45 * wb) : 0;
+      const vEnv = vibAmp && vibDepth > 0 && sounding ? Math.min(1, Math.max(0, (t - P.vibDelay) / P.vibRise)) : 0;
+      const va = vEnv ? vibAmp * vEnv * vibDepth * Math.sin(2 * Math.PI * vibRate * t) : 0;
+      let o = y[i];
+      if (dynLp) {
+        if ((i & 15) === 0) {
+          const [loFc, hiFc] = note.dynLp;
+          const fc = Math.max(250, (loFc + (hiFc - loFc) * v ** 1.5) * (0.68 + 0.32 * bloom) * (1 + 0.18 * br + 0.08 * wb + 0.35 * va));
+          dynLp.set(fc);
+        }
+        o = dynLp.tick(o);
+      }
+      y[i] = o * (1 + br + va);
+    }
+  }
   for (let i = 0; i < y.length; i++) y[i] *= gain;
+  if (P.roomWet) {
+    const erD1 = Math.round(0.011 * SR), erD2 = Math.round(0.019 * SR), erD3 = Math.round(0.031 * SR);
+    const erLp = new OnePole(P.roomDamp || 2000);
+    const dry = Float64Array.from(y);
+    for (let i = 0; i < y.length; i++) {
+      const r1 = i >= erD1 ? dry[i - erD1] : 0;
+      const r2 = i >= erD2 ? dry[i - erD2] : 0;
+      const r3 = i >= erD3 ? dry[i - erD3] : 0;
+      y[i] = dry[i] + P.roomWet * erLp.tick(0.55 * r1 - 0.42 * r2 + 0.32 * r3);
+    }
+  }
   return fadeEdges(y, 1, 20);
 }

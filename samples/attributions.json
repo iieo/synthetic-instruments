@@ -1,0 +1,2554 @@
+{
+  "generated": "2026-11-28",
+  "changes": "auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife",
+  "libraries": [
+    {
+      "id": "drumgizmo-drskit",
+      "name": "DRSKit v1.0 (DrumGizmo)",
+      "author": "Lars Muldjord und Bent Bisballe Nyeng (DrumGizmo), Schlagzeug von Jes Eiler (DRSDrums), SFZ-Umsetzung: kinwie",
+      "copyright": null,
+      "license": "CC-BY-4.0",
+      "licenseName": "Creative Commons Namensnennung 4.0 International",
+      "licenseShort": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionRequired": true,
+      "attribution": "„DRSKit v1.0 (DrumGizmo)“ von Lars Muldjord und Bent Bisballe Nyeng (DrumGizmo), Schlagzeug von Jes Eiler (DRSDrums), SFZ-Umsetzung: kinwie, https://github.com/sfzinstruments/DrumGizmo.DRSKit, lizenziert unter CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Ältere Fassung des DRSKit für SFZ-Player, die aktuelle gibt es auf https://drumgizmo.org. Die Readme bittet, diese Fassung nicht mit der Software DrumGizmo zu verwenden und die ursprünglichen Autoren deswegen nicht zu kontaktieren.",
+      "url": "https://github.com/sfzinstruments/DrumGizmo.DRSKit",
+      "source": "https://github.com/sfzinstruments/DrumGizmo.DRSKit",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "b01448990a31f722542f1812e56159a97a6a2a82",
+      "sha256": null,
+      "licenseFile": "samples/drs-drums/LICENSE",
+      "instruments": [
+        {
+          "id": "drs-drums",
+          "title": "Schlagzeug (DRSKit)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "jrhodes3d",
+      "name": "jRhodes3d",
+      "author": "Jeff Learman",
+      "copyright": null,
+      "license": "CC-BY-4.0",
+      "licenseName": "Creative Commons Namensnennung 4.0 International",
+      "licenseShort": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionRequired": true,
+      "attribution": "Die Samples basieren auf jRhodes3d von Jeff Learman, https://github.com/sfzinstruments/jlearman.jRhodes3d, lizenziert unter CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Laut LICENSE dürfen Musiker die Klänge in ihrer eigenen Musik wie CC0 nutzen („License for musicians using this to make music: CC0“). CC BY 4.0 gilt für die Weitergabe der Samples selbst, etwa in einer Anwendung, und verlangt die Nennung von jRhodes3d mit Link, zum Beispiel im Info-Menü. Der Autor hat die Lizenz der Samples am 22.11.2026 von CC BY-NC 4.0 auf CC BY 4.0 geändert (Commit 4508215). Ältere Kommentare in den SFZ-Dateien nennen noch „CC-SA-BY“, maßgeblich ist die LICENSE-Datei.",
+      "url": "https://github.com/sfzinstruments/jlearman.jRhodes3d",
+      "source": "https://github.com/sfzinstruments/jlearman.jRhodes3d",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "4508215a0ec6613a2af19d6f4dc7b329e0e7bba0",
+      "sha256": null,
+      "licenseFile": "samples/jrhodes-epiano/LICENSE",
+      "instruments": [
+        {
+          "id": "jrhodes-epiano",
+          "title": "Tine-E-Piano (jRhodes3d)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "mtg-solo-sax",
+      "name": "MTG Solo Saxophones",
+      "author": "MTG (freesound.org), SFZ-Umsetzung: kinwie",
+      "copyright": null,
+      "license": "CC-BY-4.0",
+      "licenseName": "Creative Commons Namensnennung 4.0 International",
+      "licenseShort": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionRequired": true,
+      "attribution": "„MTG Solo Saxophones“ von MTG (freesound.org), SFZ-Umsetzung: kinwie, https://github.com/sfzinstruments/MTG.SoloSax, lizenziert unter CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Die Aufnahmen stammen aus den Freesound-Paketen „Sax Soprano/Alto/Tenor/Baritone single notes“ von MTG (https://freesound.org/people/MTG/packs/20251/, 20239, 20247, 20253), aufgenommen im Projekt good-sounds.org. Auf Freesound stehen sie unter „Attribution“ (CC BY).",
+      "url": "https://github.com/sfzinstruments/MTG.SoloSax",
+      "source": "https://github.com/sfzinstruments/MTG.SoloSax",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "b494d256549b3d088fdec176ce82867f8a1f58b2",
+      "sha256": null,
+      "licenseFile": "samples/mtg-soprano-sax/LICENSE",
+      "instruments": [
+        {
+          "id": "mtg-soprano-sax",
+          "title": "Sopransaxophon (MTG)"
+        },
+        {
+          "id": "mtg-tenor-sax",
+          "title": "Tenorsaxophon (MTG)"
+        },
+        {
+          "id": "mtg-baritone-sax",
+          "title": "Baritonsaxophon (MTG)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "sullivan-epianos",
+      "name": "Greg Sullivan's E-Pianos",
+      "author": "Greg Sullivan (SFZ-Umsetzung: kinwie)",
+      "copyright": null,
+      "license": "CC-BY-3.0",
+      "licenseName": "Creative Commons Namensnennung 3.0 Unported",
+      "licenseShort": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "attributionRequired": true,
+      "attribution": "„Greg Sullivan's E-Pianos“ von Greg Sullivan (SFZ-Umsetzung: kinwie), https://github.com/sfzinstruments/GregSullivan.E-Pianos, lizenziert unter CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Laut Readme mit Erlaubnis des Autors veröffentlicht, verbunden mit der Bitte um Namensnennung. Webseite des Autors: http://www.sullivang.net/",
+      "url": "https://github.com/sfzinstruments/GregSullivan.E-Pianos",
+      "source": "https://github.com/sfzinstruments/GregSullivan.E-Pianos",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "8c3e581acda3594b553948ff0222d4f84a698376",
+      "sha256": null,
+      "licenseFile": "samples/cp80-epiano/LICENSE",
+      "instruments": [
+        {
+          "id": "cp80-epiano",
+          "title": "E-Flügel (CP80)"
+        },
+        {
+          "id": "pianet-epiano",
+          "title": "Pianet"
+        },
+        {
+          "id": "wurli-epiano",
+          "title": "Wurli-E-Piano"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "salamander-grand",
+      "name": "Salamander Grand Piano V3",
+      "author": "Alexander Holm (SFZ-Umsetzung: kinwie)",
+      "copyright": null,
+      "license": "CC-BY-3.0",
+      "licenseName": "Creative Commons Namensnennung 3.0 Unported",
+      "licenseShort": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "attributionRequired": true,
+      "attribution": "„Salamander Grand Piano V3“ von Alexander Holm (SFZ-Umsetzung: kinwie), https://github.com/sfzinstruments/SalamanderGrandPiano, lizenziert unter CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Ursprüngliche Veröffentlichung: https://archive.org/details/SalamanderGrandPianoV3. Die Readme bittet: Wer die SFZ-Datei als Grundlage für eine eigene weitergibt, soll vermerken, dass sie aus diesem Repository stammt. Hier werden nur die Samples verwendet, nicht die SFZ-Datei.",
+      "url": "https://github.com/sfzinstruments/SalamanderGrandPiano",
+      "source": "https://github.com/sfzinstruments/SalamanderGrandPiano",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "3382bf9496bba2486f5ab0de55a264d1dfc38404",
+      "sha256": null,
+      "licenseFile": "samples/salamander-piano/LICENSE",
+      "instruments": [
+        {
+          "id": "salamander-piano",
+          "title": "Flügel (Salamander)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "musescore-general",
+      "name": "MuseScore General SoundFont",
+      "author": "S. Christian Collins, nach FluidR3 von Frank Wen und FluidR3Mono von Michael Cowgill",
+      "copyright": "FluidR3 (original version) by Frank Wen Copyright (c) 2000-02; Mono conversion (FluidR3Mono) by Michael Cowgill Copyright (c) 2014-17; Adaptation for MuseScore_General.sf2 by S. Christian Collins Copyright (c) 2018-19; Temple Blocks instrument provided by Ethan Winer Copyright (c) 2002; Drumline Cymbals provided by Michael Schorsch Copyright (c) 2016; Copyright (c) 2000-2002, 2008 Frank Wen; Mono version: Copyright (c) 2014-16 Michael Cowgill",
+      "license": "MIT",
+      "licenseName": "MIT License",
+      "licenseShort": "MIT",
+      "licenseUrl": "https://opensource.org/license/mit",
+      "attributionRequired": true,
+      "attribution": "„MuseScore General SoundFont“ von S. Christian Collins, nach FluidR3 von Frank Wen und FluidR3Mono von Michael Cowgill, FluidR3 (original version) by Frank Wen Copyright (c) 2000-02; Mono conversion (FluidR3Mono) by Michael Cowgill Copyright (c) 2014-17; Adaptation for MuseScore_General.sf2 by S. Christian Collins Copyright (c) 2018-19; Temple Blocks instrument provided by Ethan Winer Copyright (c) 2002; Drumline Cymbals provided by Michael Schorsch Copyright (c) 2016; Copyright (c) 2000-2002, 2008 Frank Wen; Mono version: Copyright (c) 2014-16 Michael Cowgill, https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/, lizenziert unter MIT (https://opensource.org/license/mit). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Version 0.2 (13. Mai 2020). Die Lizenzdatei verlangt, die Danksagungen und Copyright-Hinweise in jedes abgeleitete Werk zu übernehmen. Gerendert aus den SoundFont-Presets mit Stimmung, Schleife, Dämpfung, Tiefpass und Lautstärkehüllkurve, ohne Modulatoren und LFOs.",
+      "url": "https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/",
+      "source": "https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf2",
+      "sourceType": "url",
+      "licenseRepository": null,
+      "commit": null,
+      "sha256": "ee51d2c4b1525e70f19a45909c4fd7a2e26d91d115fa89dbf5a6bc413d8b9bf3",
+      "licenseFile": "samples/gm-celesta/LICENSE",
+      "instruments": [
+        {
+          "id": "gm-celesta",
+          "title": "Celesta (aufgenommen)"
+        },
+        {
+          "id": "gm-music-box",
+          "title": "Spieluhr (aufgenommen)"
+        },
+        {
+          "id": "gm-rock-organ",
+          "title": "Rockorgel (aufgenommen)"
+        },
+        {
+          "id": "gm-bandoneon",
+          "title": "Bandoneon (aufgenommen)"
+        },
+        {
+          "id": "gm-e-clavichord",
+          "title": "Elektrisches Clavichord (aufgenommen)"
+        },
+        {
+          "id": "gm-steel-guitar",
+          "title": "Westerngitarre (aufgenommen)"
+        },
+        {
+          "id": "gm-12-string",
+          "title": "Zwölfsaitige Gitarre (aufgenommen)"
+        },
+        {
+          "id": "gm-mandolin",
+          "title": "Mandoline (aufgenommen)"
+        },
+        {
+          "id": "gm-muted-guitar",
+          "title": "Gitarre abgedämpft (aufgenommen)"
+        },
+        {
+          "id": "gm-overdrive-guitar",
+          "title": "E-Gitarre Overdrive (aufgenommen)"
+        },
+        {
+          "id": "gm-fretless-bass",
+          "title": "Fretless-Bass (aufgenommen)"
+        },
+        {
+          "id": "gm-slap-bass",
+          "title": "Slap-Bass (aufgenommen)"
+        },
+        {
+          "id": "gm-strings",
+          "title": "Streicher (aufgenommen)"
+        },
+        {
+          "id": "gm-tremolo-strings",
+          "title": "Streicher Tremolo (aufgenommen)"
+        },
+        {
+          "id": "gm-banjo",
+          "title": "Banjo (aufgenommen)"
+        },
+        {
+          "id": "gm-dulcimer",
+          "title": "Hackbrett (aufgenommen)"
+        },
+        {
+          "id": "gm-brass-section",
+          "title": "Blechbläsersatz (aufgenommen)"
+        },
+        {
+          "id": "gm-muted-trumpet",
+          "title": "Trompete mit Dämpfer (aufgenommen)"
+        },
+        {
+          "id": "gm-english-horn",
+          "title": "Englischhorn (aufgenommen)"
+        },
+        {
+          "id": "gm-pan-flute",
+          "title": "Panflöte (aufgenommen)"
+        },
+        {
+          "id": "gm-choir-aahs",
+          "title": "Chor Aah (aufgenommen)"
+        },
+        {
+          "id": "gm-voice-oohs",
+          "title": "Chor Uuh (aufgenommen)"
+        },
+        {
+          "id": "gm-sitar",
+          "title": "Sitar (aufgenommen)"
+        },
+        {
+          "id": "gm-shamisen",
+          "title": "Shamisen (aufgenommen)"
+        },
+        {
+          "id": "gm-koto",
+          "title": "Koto (aufgenommen)"
+        },
+        {
+          "id": "gm-steel-drums",
+          "title": "Steel Drum (aufgenommen)"
+        },
+        {
+          "id": "gm-drums",
+          "title": "Schlagzeug (GM)"
+        },
+        {
+          "id": "gm-fx-perc",
+          "title": "Effekt-Schläge (GM)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "jlearman-steeldrum",
+      "name": "jSteelDrum",
+      "author": "jlearman",
+      "copyright": null,
+      "license": "Unlicense",
+      "licenseName": "The Unlicense",
+      "licenseShort": "Unlicense",
+      "licenseUrl": "https://unlicense.org/",
+      "attributionRequired": false,
+      "attribution": "„jSteelDrum“ von jlearman, https://github.com/jlearman/jSteelDrum2, lizenziert unter Unlicense (https://unlicense.org/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/jlearman/jSteelDrum2",
+      "source": "https://github.com/sfzinstruments/jlearman.SteelDrum",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "dc15a36ad69a43b0d240fcbd0cc78fbc61b2b47e",
+      "sha256": null,
+      "licenseFile": "samples/steel-drum/LICENSE",
+      "instruments": [
+        {
+          "id": "steel-drum",
+          "title": "Steel Drum (aufgenommen)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "publicsamples-microbrute",
+      "name": "publicsamples Arturia-Microbrute",
+      "author": "publicsamples",
+      "copyright": null,
+      "license": "Unlicense",
+      "licenseName": "The Unlicense",
+      "licenseShort": "Unlicense",
+      "licenseUrl": "https://unlicense.org/",
+      "attributionRequired": false,
+      "attribution": "„publicsamples Arturia-Microbrute“ von publicsamples, https://github.com/publicsamples/Arturia-Microbrute, lizenziert unter Unlicense (https://unlicense.org/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Die Marke des aufgenommenen Geräts gehört ihrem Inhaber. Es besteht keine Verbindung zu ihm.",
+      "url": "https://github.com/publicsamples/Arturia-Microbrute",
+      "source": "https://github.com/publicsamples/Arturia-Microbrute/releases/download/1.0/Audio.zip",
+      "sourceType": "url",
+      "licenseRepository": "https://github.com/publicsamples/Arturia-Microbrute (Commit 10577dcaa7ed94dc15580a87f34a5222ce205bb9)",
+      "commit": null,
+      "sha256": "b272292b9d13df62e3e87a9ef34473b5e8c22fa2691e9f9d90481ed32b4f999f",
+      "licenseFile": "samples/mono-sharp-bass/LICENSE",
+      "instruments": [
+        {
+          "id": "mono-sharp-bass",
+          "title": "Mono-Synth-Bass"
+        },
+        {
+          "id": "mono-saw-lead",
+          "title": "Mono-Synth-Lead"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "publicsamples-kraftzwerg",
+      "name": "publicsamples MFB-Kraftzwerg",
+      "author": "publicsamples",
+      "copyright": null,
+      "license": "Unlicense",
+      "licenseName": "The Unlicense",
+      "licenseShort": "Unlicense",
+      "licenseUrl": "https://unlicense.org/",
+      "attributionRequired": false,
+      "attribution": "„publicsamples MFB-Kraftzwerg“ von publicsamples, https://github.com/publicsamples/MFB-Kraftzwerg, lizenziert unter Unlicense (https://unlicense.org/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Die Marke des aufgenommenen Geräts gehört ihrem Inhaber. Es besteht keine Verbindung zu ihm.",
+      "url": "https://github.com/publicsamples/MFB-Kraftzwerg",
+      "source": "https://github.com/publicsamples/MFB-Kraftzwerg/releases/download/1.0/Audio.zip",
+      "sourceType": "url",
+      "licenseRepository": "https://github.com/publicsamples/MFB-Kraftzwerg (Commit affb547dafdd9ae9484ce425b2c45e40f0e39f49)",
+      "commit": null,
+      "sha256": "60a0869f9013c79e5db1d688f6b48c2c60c597e35960f1d0d362df50d9100ad9",
+      "licenseFile": "samples/mono-boo-bass/LICENSE",
+      "instruments": [
+        {
+          "id": "mono-boo-bass",
+          "title": "Mono-Synth-Bass rund"
+        },
+        {
+          "id": "mono-organic-lead",
+          "title": "Mono-Synth-Lead weich"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "publicsamples-juno6",
+      "name": "publicsamples Roland-Juno-6",
+      "author": "publicsamples",
+      "copyright": null,
+      "license": "Unlicense",
+      "licenseName": "The Unlicense",
+      "licenseShort": "Unlicense",
+      "licenseUrl": "https://unlicense.org/",
+      "attributionRequired": false,
+      "attribution": "„publicsamples Roland-Juno-6“ von publicsamples, https://github.com/publicsamples/Roland-Juno-6, lizenziert unter Unlicense (https://unlicense.org/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Die Marke des aufgenommenen Geräts gehört ihrem Inhaber. Es besteht keine Verbindung zu ihm.",
+      "url": "https://github.com/publicsamples/Roland-Juno-6",
+      "source": "https://github.com/publicsamples/Roland-Juno-6/releases/download/1.0/Audio.zip",
+      "sourceType": "url",
+      "licenseRepository": "https://github.com/publicsamples/Roland-Juno-6 (Commit e407c041a66312bf4140966fd69b49ce2be105b8)",
+      "commit": null,
+      "sha256": "b69d11cbacd8abb06b322407575470ef83ce0ab64db68dc6b0be4b51e179f95c",
+      "licenseFile": "samples/poly-saw-bass/LICENSE",
+      "instruments": [
+        {
+          "id": "poly-saw-bass",
+          "title": "Poly-Synth-Bass"
+        },
+        {
+          "id": "poly-pulse-bass",
+          "title": "Poly-Synth-Pulsbass"
+        },
+        {
+          "id": "poly-pluck",
+          "title": "Poly-Synth-Pluck"
+        },
+        {
+          "id": "poly-pad",
+          "title": "Poly-Synth-Fläche"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "uzu-drumkit",
+      "name": "uzu-drumkit",
+      "author": "TidalCycles (Mot4i, Switch Angel, Ludens)",
+      "copyright": null,
+      "license": "Unlicense",
+      "licenseName": "The Unlicense",
+      "licenseShort": "Unlicense",
+      "licenseUrl": "https://unlicense.org/",
+      "attributionRequired": false,
+      "attribution": "„uzu-drumkit“ von TidalCycles (Mot4i, Switch Angel, Ludens), https://github.com/tidalcycles/uzu-drumkit, lizenziert unter Unlicense (https://unlicense.org/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Der Ordner brk (Amen-Break) ist nicht verwendet.",
+      "url": "https://github.com/tidalcycles/uzu-drumkit",
+      "source": "https://github.com/tidalcycles/uzu-drumkit",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "2f3e05c70ab4d73ad053a1467adec89bd27377a0",
+      "sha256": null,
+      "licenseFile": "samples/kit-uzu/LICENSE",
+      "instruments": [
+        {
+          "id": "kit-uzu",
+          "title": "Elektro-Kit (uzu)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "aliexpress-erhu",
+      "name": "Aliexpress Erhu",
+      "author": "sfzinstruments (eingestellt von D. Smolken)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Aliexpress Erhu“ von sfzinstruments (eingestellt von D. Smolken), https://github.com/sfzinstruments/aliexpress-erhu, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/aliexpress-erhu",
+      "source": "https://github.com/sfzinstruments/aliexpress-erhu",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "6615047b2fd06126877483e97b8bb4af9d00b080",
+      "sha256": null,
+      "licenseFile": "samples/rec-erhu/LICENSE",
+      "instruments": [
+        {
+          "id": "rec-erhu",
+          "title": "Erhu (aufgenommen)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "body-percussion",
+      "name": "Body Percussion",
+      "author": "sfzinstruments (eingestellt von D. Smolken)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Body Percussion“ von sfzinstruments (eingestellt von D. Smolken), https://github.com/sfzinstruments/body_percussion, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/body_percussion",
+      "source": "https://github.com/sfzinstruments/body_percussion",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "4ac9d8966679c648b62fa10a188179e186b97f24",
+      "sha256": null,
+      "licenseFile": "samples/body-percussion/LICENSE",
+      "instruments": [
+        {
+          "id": "body-percussion",
+          "title": "Körperpercussion"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "cithara-barbarica",
+      "name": "Cithara Barbarica",
+      "author": "sfzinstruments (eingestellt von D. Smolken)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Cithara Barbarica“ von sfzinstruments (eingestellt von D. Smolken), https://github.com/sfzinstruments/cithara-barbarica, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/cithara-barbarica",
+      "source": "https://github.com/sfzinstruments/cithara-barbarica",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "a47c10dc4a26538a8a56d31d3436488138292ca2",
+      "sha256": null,
+      "licenseFile": "samples/cithara/LICENSE",
+      "instruments": [
+        {
+          "id": "cithara",
+          "title": "Leier (Cithara barbarica)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "dsmolken-double-bass",
+      "name": "D. Smolken Double Bass",
+      "author": "D. Smolken",
+      "copyright": "Copyright 2013 D. Smolken.",
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„D. Smolken Double Bass“ von D. Smolken, Copyright 2013 D. Smolken, https://github.com/sfzinstruments/dsmolken.double-bass, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/dsmolken.double-bass",
+      "source": "https://github.com/sfzinstruments/dsmolken.double-bass",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "c2985eb647109d2a8f30a70071e3e163339d7396",
+      "sha256": null,
+      "licenseFile": "samples/arco-bass/LICENSE",
+      "instruments": [
+        {
+          "id": "arco-bass",
+          "title": "Kontrabass gestrichen (Rubner)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-bagpipe",
+      "name": "FreePats Bagpipe",
+      "author": "Gilles Sadowski",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Bagpipe“ von Gilles Sadowski, http://freepats.zenvoid.org/Ethnic/bagpipe.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Ethnic/bagpipe.html",
+      "source": "https://github.com/freepats/bagpipe",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "496f2f6e82f226d650e270c0f0ad5febbebec249",
+      "sha256": null,
+      "licenseFile": "samples/fp-bagpipe/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-bagpipe",
+          "title": "Dudelsack (Spielpfeife)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-button-accordion-hn",
+      "name": "FreePats Button Accordion HN",
+      "author": "Jeff Stauffer (Aufnahme), michael02022 (Bearbeitung), FreePats",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Button Accordion HN“ von Jeff Stauffer (Aufnahme), michael02022 (Bearbeitung), FreePats, http://freepats.zenvoid.org/, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/",
+      "source": "https://github.com/freepats/button-accordion-HN",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "d70d16456fd99305d1c24c612b205ab38846eb0f",
+      "sha256": null,
+      "licenseFile": "samples/fp-accordion/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-accordion",
+          "title": "Knopfakkordeon"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-eguitar-fsbs-clean",
+      "name": "FreePats Electric Guitar FSBS (clean)",
+      "author": "FreePats",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Electric Guitar FSBS (clean)“ von FreePats, http://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html",
+      "source": "https://github.com/freepats/electric-guitar-FSBS-clean",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91",
+      "sha256": null,
+      "licenseFile": "samples/fp-eguitar-clean/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-eguitar-clean",
+          "title": "E-Gitarre clean (FSBS)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-eguitar-fsbs-dist1",
+      "name": "FreePats Electric Guitar FSBS (dist1)",
+      "author": "FreePats",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Electric Guitar FSBS (dist1)“ von FreePats, http://freepats.zenvoid.org/ElectricGuitar/distorted-electric-guitar.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/ElectricGuitar/distorted-electric-guitar.html",
+      "source": "https://github.com/freepats/electric-guitar-FSBS-dist1",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "bbae17f0ad16f5edd7ec22178d181f3e3f6696fa",
+      "sha256": null,
+      "licenseFile": "samples/fp-eguitar-dist/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-eguitar-dist",
+          "title": "E-Gitarre verzerrt (FSBS)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-eguitar-fsbs-jazz",
+      "name": "FreePats Electric Guitar FSBS (jazz)",
+      "author": "FreePats",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Electric Guitar FSBS (jazz)“ von FreePats, http://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html",
+      "source": "https://github.com/freepats/electric-guitar-FSBS-jazz",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "9a5430a220725ee26f272f62de1381de8da982ed",
+      "sha256": null,
+      "licenseFile": "samples/fp-eguitar-jazz/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-eguitar-jazz",
+          "title": "E-Gitarre Jazz (FSBS)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-electric-bass-yr",
+      "name": "FreePats Finger Bass YR",
+      "author": "Andrea Biasior",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Finger Bass YR“ von Andrea Biasior, http://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html",
+      "source": "https://github.com/freepats/electric-bass-YR",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "8dcb7ea9116f417273ef8c030d15e7b3aa654301",
+      "sha256": null,
+      "licenseFile": "samples/fp-electric-bass/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-electric-bass",
+          "title": "E-Bass Finger (YR)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-fm-piano1",
+      "name": "FreePats FM Synthesized Piano #1",
+      "author": "Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats FM Synthesized Piano #1“ von Roberto (FreePats), http://freepats.zenvoid.org/ElectricPiano/synthesized-piano.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/ElectricPiano/synthesized-piano.html",
+      "source": "https://github.com/freepats/fm-piano1",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "89a92d10b47aea841597408f5cf2e9c8164ecb00",
+      "sha256": null,
+      "licenseFile": "samples/fp-fm-piano1/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-fm-piano1",
+          "title": "FM-Piano 1"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-fm-piano2",
+      "name": "FreePats FM Synthesized Piano #2",
+      "author": "Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats FM Synthesized Piano #2“ von Roberto (FreePats), http://freepats.zenvoid.org/ElectricPiano/synthesized-piano.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/ElectricPiano/synthesized-piano.html",
+      "source": "https://github.com/freepats/fm-piano2",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "2e1241f5db3ff6b938b1645a2f2f82f7e510c708",
+      "sha256": null,
+      "licenseFile": "samples/fp-fm-piano2/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-fm-piano2",
+          "title": "FM-Piano 2"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-glass",
+      "name": "FreePats Glasses of water",
+      "author": "Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Glasses of water“ von Roberto (FreePats), http://freepats.zenvoid.org/ChromaticPercussion/glass.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/ChromaticPercussion/glass.html",
+      "source": "https://github.com/freepats/glass",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "8b2fd2c0dfc334b6c16eaac418c8e73020be1105",
+      "sha256": null,
+      "licenseFile": "samples/fp-glass/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-glass",
+          "title": "Wassergläser"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-hang-d-minor",
+      "name": "FreePats Hang D minor",
+      "author": "Gonzalo und Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Hang D minor“ von Gonzalo und Roberto (FreePats), http://freepats.zenvoid.org/ChromaticPercussion/hang.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/ChromaticPercussion/hang.html",
+      "source": "https://github.com/freepats/hang-D-minor",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "fdeca2ec981ab374607f250bccb1452b531ac13a",
+      "sha256": null,
+      "licenseFile": "samples/fp-hang/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-hang",
+          "title": "Hang in d-Moll"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-lately-bass",
+      "name": "FreePats Lately Bass",
+      "author": "Yingchun Soul (迎春心情), bearbeitet von FreePats",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Lately Bass“ von Yingchun Soul (迎春心情), bearbeitet von FreePats, http://freepats.zenvoid.org/Synthesizer/synth-bass.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Synthesizer/synth-bass.html",
+      "source": "https://github.com/freepats/lately-bass",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "e27530dec05161ec3b661e86f4feb2065e0675aa",
+      "sha256": null,
+      "licenseFile": "samples/fp-lately-bass/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-lately-bass",
+          "title": "Lately Bass"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-new-age",
+      "name": "FreePats New Age",
+      "author": "Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats New Age“ von Roberto (FreePats), http://freepats.zenvoid.org/Synthesizer/synth-pad.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Synthesizer/synth-pad.html",
+      "source": "https://github.com/freepats/new-age",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "f277fa2463180f2aee6f481c3d08644533f3ce98",
+      "sha256": null,
+      "licenseFile": "samples/fp-new-age/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-new-age",
+          "title": "New-Age-Pad"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-ocarina1",
+      "name": "FreePats Ocarina",
+      "author": "Xavimart, Gonzalo und Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Ocarina“ von Xavimart, Gonzalo und Roberto (FreePats), http://freepats.zenvoid.org/Wind/ocarina.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Wind/ocarina.html",
+      "source": "https://github.com/freepats/ocarina1",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "241bdfde388624d9ea598ac183c3e50071c89924",
+      "sha256": null,
+      "licenseFile": "samples/fp-ocarina/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-ocarina",
+          "title": "Okarina (aufgenommen)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-old-piano-fb",
+      "name": "FreePats Piano FB",
+      "author": "Piotr Barcz",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Piano FB“ von Piotr Barcz, http://freepats.zenvoid.org/Piano/honky-tonk-piano.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Piano/honky-tonk-piano.html",
+      "source": "https://github.com/freepats/old-piano-FB",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "9707673c65d8a52d7b374af807384005564a89f2",
+      "sha256": null,
+      "licenseFile": "samples/fp-old-piano/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-old-piano",
+          "title": "Altes Klavier (Piano FB)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-spanish-classical-guitar",
+      "name": "FreePats Spanish Classical Guitar",
+      "author": "Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Spanish Classical Guitar“ von Roberto (FreePats), http://freepats.zenvoid.org/Guitar/acoustic-guitar.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Guitar/acoustic-guitar.html",
+      "source": "https://github.com/freepats/spanish-classical-guitar",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "6f4eb1b092acc88f5448cea1a0001bd07b971af8",
+      "sha256": null,
+      "licenseFile": "samples/fp-spanish-guitar/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-spanish-guitar",
+          "title": "Konzertgitarre (FreePats)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-sweep-pad",
+      "name": "FreePats Sweep Pad",
+      "author": "Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Sweep Pad“ von Roberto (FreePats), http://freepats.zenvoid.org/Synthesizer/synth-pad.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Synthesizer/synth-pad.html",
+      "source": "https://github.com/freepats/sweep-pad",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "ed3e294fcec8c3ea3ec84471f8c7a75bc09eba04",
+      "sha256": null,
+      "licenseFile": "samples/fp-sweep-pad/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-sweep-pad",
+          "title": "Sweep-Pad"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-synth-bass-lead",
+      "name": "FreePats Synth Bass & Lead",
+      "author": "快乐爱的小精灵 (Elf of Happy and Love), bearbeitet von Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Synth Bass & Lead“ von 快乐爱的小精灵 (Elf of Happy and Love), bearbeitet von Roberto (FreePats), http://freepats.zenvoid.org/Synthesizer/synth-lead.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Synthesizer/synth-lead.html",
+      "source": "https://github.com/freepats/synth-bass-lead",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "426f32da700c42a4071b5061ee3bb2fc92de0680",
+      "sha256": null,
+      "licenseFile": "samples/fp-synth-bass-lead/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-synth-bass-lead",
+          "title": "Bass und Lead"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-synth-bass-1",
+      "name": "FreePats Synth Bass #1",
+      "author": "Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Synth Bass #1“ von Roberto (FreePats), http://freepats.zenvoid.org/Synthesizer/synth-bass.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Synthesizer/synth-bass.html",
+      "source": "https://github.com/freepats/synth-bass-1",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "17095d4d23e960b0566489dc506cc858e3b50e0b",
+      "sha256": null,
+      "licenseFile": "samples/fp-synth-bass-1/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-synth-bass-1",
+          "title": "Synth-Bass 1"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-synth-bass-2",
+      "name": "FreePats Synth Bass #2",
+      "author": "Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Synth Bass #2“ von Roberto (FreePats), http://freepats.zenvoid.org/Synthesizer/synth-bass.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Synthesizer/synth-bass.html",
+      "source": "https://github.com/freepats/synth-bass-2",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "66e5cee74977d2b7804ce9820c1667e7aaf3737f",
+      "sha256": null,
+      "licenseFile": "samples/fp-synth-bass-2/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-synth-bass-2",
+          "title": "Synth-Bass 2 (DX7)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-synth-brass-1",
+      "name": "FreePats Synth Brass #1",
+      "author": "Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Synth Brass #1“ von Roberto (FreePats), http://freepats.zenvoid.org/Synthesizer/synth-brass.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Synthesizer/synth-brass.html",
+      "source": "https://github.com/freepats/synth-brass-1",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "a2d2111daae3e45761c5cabd480f4c60258bd645",
+      "sha256": null,
+      "licenseFile": "samples/fp-synth-brass/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-synth-brass",
+          "title": "Synth-Brass"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-synth-goblins",
+      "name": "FreePats Synth Goblins",
+      "author": "快乐爱的小精灵 (Elf of Happy and Love), bearbeitet von Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Synth Goblins“ von 快乐爱的小精灵 (Elf of Happy and Love), bearbeitet von Roberto (FreePats), http://freepats.zenvoid.org/Synthesizer/synth-effects.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Synthesizer/synth-effects.html",
+      "source": "https://github.com/freepats/synth-goblins",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "f6034596936ddb8f94832106a6d13c19d7ac07ea",
+      "sha256": null,
+      "licenseFile": "samples/fp-goblins/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-goblins",
+          "title": "Goblins"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-synth-calliope",
+      "name": "FreePats Synth Lead Calliope",
+      "author": "Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Synth Lead Calliope“ von Roberto (FreePats), http://freepats.zenvoid.org/Synthesizer/synth-lead.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Synthesizer/synth-lead.html",
+      "source": "https://github.com/freepats/synth-calliope",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "b2a14048eeb82c8e6745a94221f1d559e22e2700",
+      "sha256": null,
+      "licenseFile": "samples/fp-calliope/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-calliope",
+          "title": "Calliope-Lead"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-synth-square",
+      "name": "FreePats Synth Lead Square",
+      "author": "Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Synth Lead Square“ von Roberto (FreePats), http://freepats.zenvoid.org/Synthesizer/synth-lead.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Synthesizer/synth-lead.html",
+      "source": "https://github.com/freepats/synth-square",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "6d204b085af42f023770a3add2eeea9f9dbc5f14",
+      "sha256": null,
+      "licenseFile": "samples/fp-synth-square/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-synth-square",
+          "title": "Square-Lead"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-synth-pad-bowed",
+      "name": "FreePats Synth Pad Bowed",
+      "author": "Strix SoundFont Team, angepasst von Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Synth Pad Bowed“ von Strix SoundFont Team, angepasst von Roberto (FreePats), http://freepats.zenvoid.org/Synthesizer/synth-pad.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Synthesizer/synth-pad.html",
+      "source": "https://github.com/freepats/synth-pad-bowed",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "1646e448ff4cfa966496af3e07a68d7778c85d58",
+      "sha256": null,
+      "licenseFile": "samples/fp-pad-bowed/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-pad-bowed",
+          "title": "Pad gestrichen"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-synth-pad-choir",
+      "name": "FreePats Synth Pad Choir",
+      "author": "快乐爱的小精灵 (Elf of Happy and Love), bearbeitet von Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Synth Pad Choir“ von 快乐爱的小精灵 (Elf of Happy and Love), bearbeitet von Roberto (FreePats), http://freepats.zenvoid.org/Synthesizer/synth-pad.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Synthesizer/synth-pad.html",
+      "source": "https://github.com/freepats/synth-pad-choir",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "b801f7fc3eee44f575cd480750aea4f6a16a07a9",
+      "sha256": null,
+      "licenseFile": "samples/fp-pad-choir/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-pad-choir",
+          "title": "Pad Chor"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-synth-scifi",
+      "name": "FreePats Synth Sci-Fi",
+      "author": "快乐爱的小精灵 (Elf of Happy and Love), bearbeitet von Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Synth Sci-Fi“ von 快乐爱的小精灵 (Elf of Happy and Love), bearbeitet von Roberto (FreePats), http://freepats.zenvoid.org/Synthesizer/synth-effects.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Synthesizer/synth-effects.html",
+      "source": "https://github.com/freepats/synth-scifi",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "b630598bd2832bcf69a8d8ff7cc61f90f2b51421",
+      "sha256": null,
+      "licenseFile": "samples/fp-scifi/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-scifi",
+          "title": "Sci-Fi"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-synth-soundtrack",
+      "name": "FreePats Synth Soundtrack",
+      "author": "快乐爱的小精灵 (Elf of Happy and Love), bearbeitet von Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Synth Soundtrack“ von 快乐爱的小精灵 (Elf of Happy and Love), bearbeitet von Roberto (FreePats), http://freepats.zenvoid.org/Synthesizer/synth-effects.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Synthesizer/synth-effects.html",
+      "source": "https://github.com/freepats/synth-soundtrack",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "ecfc6372bf5ece4183b81ced3380758d60bcb4d9",
+      "sha256": null,
+      "licenseFile": "samples/fp-soundtrack/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-soundtrack",
+          "title": "Soundtrack"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-synth-strings-1",
+      "name": "FreePats Synth Strings #1",
+      "author": "FreePats",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Synth Strings #1“ von FreePats, http://freepats.zenvoid.org/Synthesizer/synth-strings.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Synthesizer/synth-strings.html",
+      "source": "https://github.com/freepats/synth-strings-1",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "c0ecbfd69cc242703c6342fcb3a7ffe8cd493ec7",
+      "sha256": null,
+      "licenseFile": "samples/fp-synth-strings-1/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-synth-strings-1",
+          "title": "Synth-Streicher 1"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-synth-strings-2",
+      "name": "FreePats Synth Strings #2",
+      "author": "FreePats",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Synth Strings #2“ von FreePats, http://freepats.zenvoid.org/Synthesizer/synth-strings.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Synthesizer/synth-strings.html",
+      "source": "https://github.com/freepats/synth-strings-2",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "1f4f3ba29bcbbb182fa9843f3e3acb463155e9aa",
+      "sha256": null,
+      "licenseFile": "samples/fp-synth-strings-2/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-synth-strings-2",
+          "title": "Synth-Streicher 2"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-synthesizer-percussion",
+      "name": "FreePats Synthesizer Percussion",
+      "author": "Roberto (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Synthesizer Percussion“ von Roberto (FreePats), http://freepats.zenvoid.org/Percussion/electric-percussion.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Percussion/electric-percussion.html",
+      "source": "https://github.com/freepats/synthesizer-percussion",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "39bbabce8e0e10aa259d5d94fca329f668733185",
+      "sha256": null,
+      "licenseFile": "samples/fp-synth-percussion/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-synth-percussion",
+          "title": "Synth-Percussion (FreePats)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-ukulele1",
+      "name": "FreePats Ukulele",
+      "author": "Mateusz Dąbrowski",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Ukulele“ von Mateusz Dąbrowski, http://freepats.zenvoid.org/, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/",
+      "source": "https://github.com/freepats/ukulele1",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "86d345f6f7b79a106ace98eca0da19b087786dba",
+      "sha256": null,
+      "licenseFile": "samples/fp-ukulele/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-ukulele",
+          "title": "Ukulele (aufgenommen)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-upright-kw",
+      "name": "FreePats Upright Piano KW",
+      "author": "Roberto und Gonzalo (FreePats)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats Upright Piano KW“ von Roberto und Gonzalo (FreePats), https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html",
+      "source": "https://github.com/freepats/upright-piano-KW",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "570f6c60ed2eff67accad3b85d5b452e57a3ad28",
+      "sha256": null,
+      "licenseFile": "samples/upright-piano-kw/LICENSE",
+      "instruments": [
+        {
+          "id": "upright-piano-kw",
+          "title": "Klavier (Upright KW)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "freepats-world-percussion",
+      "name": "FreePats World Percussion",
+      "author": "Xavimart, Gonzalo und Roberto (FreePats), Claves und Conga aus der VCSL von Versilian Studios",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„FreePats World Percussion“ von Xavimart, Gonzalo und Roberto (FreePats), Claves und Conga aus der VCSL von Versilian Studios, http://freepats.zenvoid.org/Percussion/world-and-rare-percussion.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "http://freepats.zenvoid.org/Percussion/world-and-rare-percussion.html",
+      "source": "https://github.com/freepats/world-percussion",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "e54eb2912a0d6d4444ab205d52f778e27da0fc96",
+      "sha256": null,
+      "licenseFile": "samples/fp-world-percussion/LICENSE",
+      "instruments": [
+        {
+          "id": "fp-world-percussion",
+          "title": "Weltpercussion (FreePats)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "ganjo",
+      "name": "Ganjo",
+      "author": "itsclipping",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Ganjo“ von itsclipping, https://github.com/sfzinstruments/ganjo, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/ganjo",
+      "source": "https://github.com/sfzinstruments/ganjo",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "ccff5cd5cd3b513873a48994c07724d9d3c39e1c",
+      "sha256": null,
+      "licenseFile": "samples/ganjo/LICENSE",
+      "instruments": [
+        {
+          "id": "ganjo",
+          "title": "Gitarrenbanjo (Ganjo)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "hungarian-zither",
+      "name": "Hungarian Zither",
+      "author": "sfzinstruments (eingestellt von D. Smolken)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Hungarian Zither“ von sfzinstruments (eingestellt von D. Smolken), https://github.com/sfzinstruments/hungarian_zither, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/hungarian_zither",
+      "source": "https://github.com/sfzinstruments/hungarian_zither",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "973d9445ba890661a4f4cd8e417d36134fb5f337",
+      "sha256": null,
+      "licenseFile": "samples/hungarian-zither/LICENSE",
+      "instruments": [
+        {
+          "id": "hungarian-zither",
+          "title": "Ungarische Zither"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-bear-sax",
+      "name": "Karoryfer Bear Sax",
+      "author": "Karoryfer Lecolds",
+      "copyright": "Copyright 2017 Karoryfer Lecolds.",
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer Bear Sax“ von Karoryfer Lecolds, Copyright 2017 Karoryfer Lecolds, https://github.com/sfzinstruments/karoryfer.bear-sax, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/karoryfer.bear-sax",
+      "source": "https://github.com/sfzinstruments/karoryfer.bear-sax",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "7abb3c652525a15dfac80e1b5dfbba9964ee568f",
+      "sha256": null,
+      "licenseFile": "samples/bear-sax/LICENSE",
+      "instruments": [
+        {
+          "id": "bear-sax",
+          "title": "Baritonsaxophon (Bear Sax)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-big-rusty-drums",
+      "name": "Karoryfer Big Rusty Drums",
+      "author": "Karoryfer Samples",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer Big Rusty Drums“ von Karoryfer Samples, https://github.com/sfzinstruments/karoryfer.big-rusty-drums, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/karoryfer.big-rusty-drums",
+      "source": "https://github.com/sfzinstruments/karoryfer.big-rusty-drums",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "f07ce00df34a46b6b08375be56fe116cf15782bc",
+      "sha256": null,
+      "licenseFile": "samples/big-rusty-drums/LICENSE",
+      "instruments": [
+        {
+          "id": "big-rusty-drums",
+          "title": "Schlagzeug (Big Rusty Drums)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-black-and-blue",
+      "name": "Karoryfer Black And Blue Basses",
+      "author": "Karoryfer Samples",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer Black And Blue Basses“ von Karoryfer Samples, https://github.com/sfzinstruments/karoryfer.black-and-blue-basses, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/karoryfer.black-and-blue-basses",
+      "source": "https://github.com/sfzinstruments/karoryfer.black-and-blue-basses",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "6e7d674cdb41be7a54dbccb15472401ad01099b9",
+      "sha256": null,
+      "licenseFile": "samples/babyblue-bass/LICENSE",
+      "instruments": [
+        {
+          "id": "babyblue-bass",
+          "title": "E-Bass mit Plektrum (Babyblue)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-black-and-green",
+      "name": "Karoryfer Black And Green Guitars",
+      "author": "Karoryfer Lecolds (Brian Wood)",
+      "copyright": "Copyright 2022 Karoryfer Lecolds.",
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer Black And Green Guitars“ von Karoryfer Lecolds (Brian Wood), Copyright 2022 Karoryfer Lecolds, https://shop.karoryfer.com/pages/free-samples, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://shop.karoryfer.com/pages/free-samples",
+      "source": "https://github.com/sfzinstruments/karoryfer.black-and-green-guitars",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "b3b3249d37dc977a1a297bd2dc053e6d9b6b805c",
+      "sha256": null,
+      "licenseFile": "samples/green-guitar/LICENSE",
+      "instruments": [
+        {
+          "id": "green-guitar",
+          "title": "E-Gitarre clean (Green)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-caveman-cosmonaut",
+      "name": "Karoryfer Caveman Cosmonaut",
+      "author": "Karoryfer Lecolds",
+      "copyright": "Copyright 2019 Karoryfer Lecolds.",
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer Caveman Cosmonaut“ von Karoryfer Lecolds, Copyright 2019 Karoryfer Lecolds, https://github.com/sfzinstruments/karoryfer.caveman-cosmonaut, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/karoryfer.caveman-cosmonaut",
+      "source": "https://github.com/sfzinstruments/karoryfer.caveman-cosmonaut",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "9de9bcfcbc6d2b20bea5c1116cd07a310febc339",
+      "sha256": null,
+      "licenseFile": "samples/caveman-organ/LICENSE",
+      "instruments": [
+        {
+          "id": "caveman-organ",
+          "title": "Transistororgel (Caveman Cosmonaut)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-emilyguitar",
+      "name": "Karoryfer Emilyguitar",
+      "author": "Karoryfer Lecolds (D. Smolken)",
+      "copyright": "Copyright 2014 Karoryfer Lecolds.",
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer Emilyguitar“ von Karoryfer Lecolds (D. Smolken), Copyright 2014 Karoryfer Lecolds, https://github.com/sfzinstruments/karoryfer.emilyguitar, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/karoryfer.emilyguitar",
+      "source": "https://github.com/sfzinstruments/karoryfer.emilyguitar",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "b4920dc662fd9cad6dcaccdeecffdd91c8725d8c",
+      "sha256": null,
+      "licenseFile": "samples/emily-guitar/LICENSE",
+      "instruments": [
+        {
+          "id": "emily-guitar",
+          "title": "E-Gitarre Flatwound (Emily)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-ergo",
+      "name": "Karoryfer Ergo",
+      "author": "Karoryfer Lecolds (D. Smolken)",
+      "copyright": "Copyright 2014 Karoryfer Lecolds.",
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer Ergo“ von Karoryfer Lecolds (D. Smolken), Copyright 2014 Karoryfer Lecolds, https://github.com/sfzinstruments/karoryfer.ergo, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/karoryfer.ergo",
+      "source": "https://github.com/sfzinstruments/karoryfer.ergo",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "c3232f03608e07e4e274c8ad9a1a4c32885f75c4",
+      "sha256": null,
+      "licenseFile": "samples/ergo-bass/LICENSE",
+      "instruments": [
+        {
+          "id": "ergo-bass",
+          "title": "Elektrischer Kontrabass (Ergo)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-frankensnare",
+      "name": "Karoryfer Frankensnare",
+      "author": "Karoryfer Samples",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer Frankensnare“ von Karoryfer Samples, https://github.com/sfzinstruments/karoryfer.frankensnare, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/karoryfer.frankensnare",
+      "source": "https://github.com/sfzinstruments/karoryfer.frankensnare",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "9151c2d79fcbb73c65d63f78918d4ba7abc91a81",
+      "sha256": null,
+      "licenseFile": "samples/frankensnare/LICENSE",
+      "instruments": [
+        {
+          "id": "frankensnare",
+          "title": "Snare-Sammlung (Frankensnare)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-growlybass",
+      "name": "Karoryfer Growlybass",
+      "author": "Karoryfer Lecolds",
+      "copyright": "Copyright 2014 Karoryfer Lecolds.",
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer Growlybass“ von Karoryfer Lecolds, Copyright 2014 Karoryfer Lecolds, https://github.com/sfzinstruments/karoryfer.growlybass, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/karoryfer.growlybass",
+      "source": "https://github.com/sfzinstruments/karoryfer.growlybass",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "4f483268fc66b5a6d5781d421c0d11b8d08d3fc6",
+      "sha256": null,
+      "licenseFile": "samples/growlybass/LICENSE",
+      "instruments": [
+        {
+          "id": "growlybass",
+          "title": "E-Bass Jazz (Growlybass)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-meatbass",
+      "name": "Karoryfer Meatbass",
+      "author": "Karoryfer Lecolds (Drogomir Smolken)",
+      "copyright": "Copyright 2016 Karoryfer Lecolds.",
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer Meatbass“ von Karoryfer Lecolds (Drogomir Smolken), Copyright 2016 Karoryfer Lecolds, https://shop.karoryfer.com/pages/free-samples, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://shop.karoryfer.com/pages/free-samples",
+      "source": "https://github.com/sfzinstruments/karoryfer.meatbass",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "ac9e859564bda286ab5ec672d00ff1aa2fef2895",
+      "sha256": null,
+      "licenseFile": "samples/meatbass/LICENSE",
+      "instruments": [
+        {
+          "id": "meatbass",
+          "title": "Kontrabass (Meatbass)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-shinyguitar",
+      "name": "Karoryfer Shinyguitar",
+      "author": "Karoryfer Lecolds (D. Smolken)",
+      "copyright": "Copyright 2015, 2018 Karoryfer Lecolds.",
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer Shinyguitar“ von Karoryfer Lecolds (D. Smolken), Copyright 2015, 2018 Karoryfer Lecolds, https://shop.karoryfer.com/pages/free-samples, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://shop.karoryfer.com/pages/free-samples",
+      "source": "https://github.com/sfzinstruments/karoryfer.shinyguitar",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "57243cca85277dbcc120ce17c6178032f93c80f3",
+      "sha256": null,
+      "licenseFile": "samples/shiny-guitar/LICENSE",
+      "instruments": [
+        {
+          "id": "shiny-guitar",
+          "title": "Archtop-Gitarre (Shinyguitar)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-sneakybass",
+      "name": "Karoryfer Sneakybass",
+      "author": "Karoryfer Lecolds (Drogomir Smolken)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer Sneakybass“ von Karoryfer Lecolds (Drogomir Smolken), https://github.com/sfzinstruments/karoryfer.sneakybass, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/karoryfer.sneakybass",
+      "source": "https://github.com/sfzinstruments/karoryfer.sneakybass",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "cc1a67e5c913678b85eaad1a3b5cb180d3be3e2d",
+      "sha256": null,
+      "licenseFile": "samples/sneakybass/LICENSE",
+      "instruments": [
+        {
+          "id": "sneakybass",
+          "title": "Kontrabass leise gezupft (Sneakybass)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-squidpipes",
+      "name": "Karoryfer Squidpipes",
+      "author": "Karoryfer Lecolds",
+      "copyright": "Copyright 2019 Karoryfer Lecolds.",
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer Squidpipes“ von Karoryfer Lecolds, Copyright 2019 Karoryfer Lecolds, https://github.com/sfzinstruments/karoryfer.squidpipes, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/karoryfer.squidpipes",
+      "source": "https://github.com/sfzinstruments/karoryfer.squidpipes",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "b258528c8f49d6389ec2b4ec04a8b10013169dd9",
+      "sha256": null,
+      "licenseFile": "samples/squidpipes/LICENSE",
+      "instruments": [
+        {
+          "id": "squidpipes",
+          "title": "Dudelsack (Squidpipes)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-string-cyborgs",
+      "name": "Karoryfer String Cyborgs",
+      "author": "Karoryfer Lecolds",
+      "copyright": "Copyright 2016 Karoryfer Lecolds.",
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer String Cyborgs“ von Karoryfer Lecolds, Copyright 2016 Karoryfer Lecolds, https://github.com/sfzinstruments/karoryfer.string-cyborgs, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/karoryfer.string-cyborgs",
+      "source": "https://github.com/sfzinstruments/karoryfer.string-cyborgs",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "f2238b3e36ae64c6383356221dc89c9c476c7b11",
+      "sha256": null,
+      "licenseFile": "samples/string-cyborg/LICENSE",
+      "instruments": [
+        {
+          "id": "string-cyborg",
+          "title": "Streicher-Oszillator (String Cyborgs)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-swagbass",
+      "name": "Karoryfer Swagbass",
+      "author": "Karoryfer Lecolds (D. Smolken)",
+      "copyright": "Copyright 2014 Karoryfer Lecolds.",
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer Swagbass“ von Karoryfer Lecolds (D. Smolken), Copyright 2014 Karoryfer Lecolds, https://github.com/sfzinstruments/karoryfer.swagbass, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/karoryfer.swagbass",
+      "source": "https://github.com/sfzinstruments/karoryfer.swagbass",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "9d10fcae71af1975988ddecd5af1c95d372c7355",
+      "sha256": null,
+      "licenseFile": "samples/swagbass/LICENSE",
+      "instruments": [
+        {
+          "id": "swagbass",
+          "title": "E-Bass Flatwound (Swagbass)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-swirly-drums",
+      "name": "Karoryfer Swirly Drums",
+      "author": "Karoryfer Samples",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer Swirly Drums“ von Karoryfer Samples, https://github.com/sfzinstruments/karoryfer.swirly-drums, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/karoryfer.swirly-drums",
+      "source": "https://github.com/sfzinstruments/karoryfer.swirly-drums",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "c40dafe0011cb2e54c0c220ff0fa308a11fc60f5",
+      "sha256": null,
+      "licenseFile": "samples/swirly-drums/LICENSE",
+      "instruments": [
+        {
+          "id": "swirly-drums",
+          "title": "Besen-Schlagzeug (Swirly Drums)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-hat-with-the-phat",
+      "name": "Karoryfer The Hat With The Phat",
+      "author": "Karoryfer Lecolds",
+      "copyright": "Copyright 2020 Karoryfer Lecolds.",
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer The Hat With The Phat“ von Karoryfer Lecolds, Copyright 2020 Karoryfer Lecolds, https://github.com/sfzinstruments/Karoryfer.TheHatWithThePhat, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/Karoryfer.TheHatWithThePhat",
+      "source": "https://github.com/sfzinstruments/Karoryfer.TheHatWithThePhat",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "afa76f2c9c88e2e27d72a0c2216b1eae3c47b835",
+      "sha256": null,
+      "licenseFile": "samples/phat-hat/LICENSE",
+      "instruments": [
+        {
+          "id": "phat-hat",
+          "title": "Riesen-Hi-Hat (The Hat With The Phat)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-unruly-drums",
+      "name": "Karoryfer Unruly Drums",
+      "author": "Karoryfer Samples",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer Unruly Drums“ von Karoryfer Samples, https://github.com/sfzinstruments/karoryfer.unruly-drums, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/karoryfer.unruly-drums",
+      "source": "https://github.com/sfzinstruments/karoryfer.unruly-drums",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "9bf75c2a1392f190cd1c264645653629f0b3a097",
+      "sha256": null,
+      "licenseFile": "samples/unruly-drums/LICENSE",
+      "instruments": [
+        {
+          "id": "unruly-drums",
+          "title": "Schnarrendes Schlagzeug (Unruly Drums)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-war-tuba",
+      "name": "Karoryfer War Tuba",
+      "author": "Karoryfer Lecolds (Tuba: Jakub Lewicki, Aufnahme: Drogomir Smolken)",
+      "copyright": "Copyright 2017 Karoryfer Lecolds.",
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer War Tuba“ von Karoryfer Lecolds (Tuba: Jakub Lewicki, Aufnahme: Drogomir Smolken), Copyright 2017 Karoryfer Lecolds, https://github.com/sfzinstruments/karoryfer.war-tuba, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/karoryfer.war-tuba",
+      "source": "https://github.com/sfzinstruments/karoryfer.war-tuba",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "5b62dd6ef6b00281bb734769e44a63f5e013018a",
+      "sha256": null,
+      "licenseFile": "samples/war-tuba/LICENSE",
+      "instruments": [
+        {
+          "id": "war-tuba",
+          "title": "Tuba (War Tuba)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-weresax",
+      "name": "Karoryfer Weresax",
+      "author": "Karoryfer Lecolds",
+      "copyright": "Copyright 2015, 2018 Karoryfer Lecolds.",
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer Weresax“ von Karoryfer Lecolds, Copyright 2015, 2018 Karoryfer Lecolds, https://shop.karoryfer.com/pages/free-samples, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://shop.karoryfer.com/pages/free-samples",
+      "source": "https://github.com/sfzinstruments/karoryfer.weresax",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "a4d756b21d2a573aca0d840cce7e71ba5effd4c6",
+      "sha256": null,
+      "licenseFile": "samples/weresax/LICENSE",
+      "instruments": [
+        {
+          "id": "weresax",
+          "title": "Altsaxophon (Weresax)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "karoryfer-bigcat-cello",
+      "name": "Karoryfer x bigcat cello",
+      "author": "Karoryfer Lecolds und bigcat instruments (Cello: Kamila Borowiak)",
+      "copyright": "Copyright 2016 Karoryfer Lecolds and bigcat instruments.",
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Karoryfer x bigcat cello“ von Karoryfer Lecolds und bigcat instruments (Cello: Kamila Borowiak), Copyright 2016 Karoryfer Lecolds and bigcat instruments, https://github.com/sfzinstruments/karoryfer-bigcat.cello, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello",
+      "source": "https://github.com/sfzinstruments/karoryfer-bigcat.cello",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "6fd75fbfc1dbb3109bf26220ba1adea46188a18b",
+      "sha256": null,
+      "licenseFile": "samples/bigcat-cello/LICENSE",
+      "instruments": [
+        {
+          "id": "bigcat-cello",
+          "title": "Solo-Cello (bigcat)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "volca-beats",
+      "name": "Korg Volca Beats Sample Pack",
+      "author": "lukesnc",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Korg Volca Beats Sample Pack“ von lukesnc, https://github.com/lukesnc/volca-beats, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Korg und Volca sind Marken ihres Inhabers. Es besteht keine Verbindung zu ihm.",
+      "url": "https://github.com/lukesnc/volca-beats",
+      "source": "https://raw.githubusercontent.com/lukesnc/volca-beats/29b2f1599a07c17e8a6e3625524a0f6f0c31670c/KorgVolcaBeats.zip",
+      "sourceType": "url",
+      "licenseRepository": "https://github.com/lukesnc/volca-beats (Commit 29b2f1599a07c17e8a6e3625524a0f6f0c31670c)",
+      "commit": null,
+      "sha256": "52d1cf4e0419dfb9285e48c15546626bbeadb250a30b45e6d2c6b44edb00cb55",
+      "licenseFile": "samples/analog-beats/LICENSE",
+      "instruments": [
+        {
+          "id": "analog-beats",
+          "title": "Analog-Beats"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "mck-sample-packs",
+      "name": "MckSamplePacks",
+      "author": "MckAudio",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„MckSamplePacks“ von MckAudio, https://github.com/MckAudio/MckSamplePacks, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Vom Autor an seinen eigenen Drumcomputern aufgenommen. Verwendet sind nur die Ordner TR8 und RD6, nicht DR5 und RX5. Die Marken der Geräte gehören ihren Inhabern, es besteht keine Verbindung zu ihnen.",
+      "url": "https://github.com/MckAudio/MckSamplePacks",
+      "source": "https://github.com/MckAudio/MckSamplePacks",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "5db40e8fe26785c256845a5bb38921b2654a887f",
+      "sha256": null,
+      "licenseFile": "samples/kit-909/LICENSE",
+      "instruments": [
+        {
+          "id": "kit-909",
+          "title": "909-Kit"
+        },
+        {
+          "id": "kit-808",
+          "title": "808-Kit"
+        },
+        {
+          "id": "kit-707",
+          "title": "707-Kit"
+        },
+        {
+          "id": "kit-606",
+          "title": "606-Kit"
+        },
+        {
+          "id": "kit-727",
+          "title": "727-Percussion"
+        },
+        {
+          "id": "kit-analog",
+          "title": "Analog-Kit"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "octal-samples",
+      "name": "octal-samples (house-core)",
+      "author": "Octal (octalmusic)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„octal-samples (house-core)“ von Octal (octalmusic), https://github.com/octalmusic/octal-samples, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Die Klänge sind laut LICENSES.md im Projekt per Code synthetisiert und keine Aufnahmen. Becken aus diesem Paket sind nicht verwendet.",
+      "url": "https://github.com/octalmusic/octal-samples",
+      "source": "https://github.com/octalmusic/octal-samples",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "22d222ce36e290ba3792c776811aa9c69dcc8776",
+      "sha256": null,
+      "licenseFile": "samples/kit-octal/LICENSE",
+      "instruments": [
+        {
+          "id": "kit-octal",
+          "title": "Techno-Kit (Octal)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "omi-sample-pack",
+      "name": "OMI Sample Pack Vol. 1",
+      "author": "Yale Open Music Initiative (Workshop unter Leitung von Kaloyan Kolev)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„OMI Sample Pack Vol. 1“ von Yale Open Music Initiative (Workshop unter Leitung von Kaloyan Kolev), https://github.com/Yale-OMI/sample-pack-vol-1, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/Yale-OMI/sample-pack-vol-1",
+      "source": "https://github.com/Yale-OMI/sample-pack-vol-1",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "9ad3da067dff97aa4bd8588a97ee0419b02c0acc",
+      "sha256": null,
+      "licenseFile": "samples/techno-fx/LICENSE",
+      "instruments": [
+        {
+          "id": "techno-fx",
+          "title": "Techno-FX"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "osiris-piano",
+      "name": "Osiris Piano",
+      "author": "Versilian Studios und Karoryfer Samples",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Osiris Piano“ von Versilian Studios und Karoryfer Samples, https://github.com/sfzinstruments/Osiris_Piano, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/Osiris_Piano",
+      "source": "https://github.com/sfzinstruments/Osiris_Piano",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "18c6afccb60cff458edbf7c394571783e074e1e9",
+      "sha256": null,
+      "licenseFile": "samples/osiris-piano/LICENSE",
+      "instruments": [
+        {
+          "id": "osiris-piano",
+          "title": "Flügel (Osiris)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "sonic-pi-samples",
+      "name": "Sonic Pi Samples (etc/samples)",
+      "author": "Sonic Pi (Sam Aaron und Mitwirkende), Aufnahmen von Freesound-Nutzern",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Sonic Pi Samples (etc/samples)“ von Sonic Pi (Sam Aaron und Mitwirkende), Aufnahmen von Freesound-Nutzern, https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Der Code von Sonic Pi steht unter MIT, die Samples unter etc/samples laut der README dort unter CC0. Verwendet sind nur Dateien, die diese README mit ihrer Freesound-Quelle aufführt, keine Loops.",
+      "url": "https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples",
+      "source": "https://github.com/sonic-pi-net/sonic-pi",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "00fc99940801b957c3b416fb77fb127f21046a49",
+      "sha256": null,
+      "licenseFile": "samples/techno-kicks-hats/LICENSE",
+      "instruments": [
+        {
+          "id": "techno-kicks-hats",
+          "title": "Techno-Kicks und Hats"
+        },
+        {
+          "id": "glitch-perc",
+          "title": "Glitch-Percussion"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "vcsl",
+      "name": "Versilian Community Sample Library",
+      "author": "Versilian Studios (Sam Gossner)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Versilian Community Sample Library“ von Versilian Studios (Sam Gossner), https://github.com/sgossner/VCSL, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sgossner/VCSL",
+      "source": "https://github.com/sgossner/VCSL",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+      "sha256": null,
+      "licenseFile": "samples/renaissance-organ/LICENSE",
+      "instruments": [
+        {
+          "id": "renaissance-organ",
+          "title": "Renaissance-Orgel"
+        },
+        {
+          "id": "vcsl-harp",
+          "title": "Konzertharfe"
+        },
+        {
+          "id": "vcsl-marimba",
+          "title": "Marimba (aufgenommen)"
+        },
+        {
+          "id": "vcsl-vibraphone",
+          "title": "Vibraphon (aufgenommen)"
+        },
+        {
+          "id": "vcsl-glockenspiel",
+          "title": "Glockenspiel (aufgenommen)"
+        },
+        {
+          "id": "vcsl-timpani",
+          "title": "Pauken (aufgenommen)"
+        },
+        {
+          "id": "vcsl-percussion",
+          "title": "Kleinpercussion"
+        },
+        {
+          "id": "vcsl-grand-piano",
+          "title": "Konzertflügel (Steinway B)"
+        },
+        {
+          "id": "vcsl-kawai-piano",
+          "title": "Flügel (Kawai)"
+        },
+        {
+          "id": "vcsl-upright-piano",
+          "title": "Klavier (Yamaha-Upright)"
+        },
+        {
+          "id": "vcsl-harpsichord-flemish",
+          "title": "Cembalo (flämisch)"
+        },
+        {
+          "id": "vcsl-harpsichord-italian",
+          "title": "Cembalo (italienisch)"
+        },
+        {
+          "id": "vcsl-pipe-organ",
+          "title": "Pfeifenorgel (leise Register)"
+        },
+        {
+          "id": "vcsl-fm-piano",
+          "title": "FM-Piano (TX81Z)"
+        },
+        {
+          "id": "vcsl-clavisynth",
+          "title": "Clavisynth (TX81Z)"
+        },
+        {
+          "id": "vcsl-recorder-soprano",
+          "title": "Sopranblockflöte (barock)"
+        },
+        {
+          "id": "vcsl-recorder-alto",
+          "title": "Altblockflöte (barock)"
+        },
+        {
+          "id": "vcsl-recorder-tenor",
+          "title": "Tenorblockflöte (barock)"
+        },
+        {
+          "id": "vcsl-recorder-bass",
+          "title": "Bassblockflöte (barock)"
+        },
+        {
+          "id": "vcsl-ocarina",
+          "title": "Okarina (aufgenommen)"
+        },
+        {
+          "id": "vcsl-harmonica",
+          "title": "Chromatische Mundharmonika"
+        },
+        {
+          "id": "vcsl-saxello",
+          "title": "Saxello"
+        },
+        {
+          "id": "vcsl-tenor-sax",
+          "title": "Tenorsaxophon"
+        },
+        {
+          "id": "vcsl-folk-harp",
+          "title": "Volksharfe"
+        },
+        {
+          "id": "vcsl-dan-tranh",
+          "title": "Đàn tranh"
+        },
+        {
+          "id": "vcsl-psaltery",
+          "title": "Psalter (gezupft)"
+        },
+        {
+          "id": "vcsl-strumstick",
+          "title": "Strumstick"
+        },
+        {
+          "id": "vcsl-hand-chimes",
+          "title": "Handglocken (Hand Chimes)"
+        },
+        {
+          "id": "vcsl-wine-glasses",
+          "title": "Weingläser"
+        },
+        {
+          "id": "vcsl-kalimba",
+          "title": "Kalimba (Kenia)"
+        },
+        {
+          "id": "vcsl-mbira",
+          "title": "Mbira dzaVadzimu"
+        },
+        {
+          "id": "vcsl-balafon",
+          "title": "Balafon"
+        },
+        {
+          "id": "vcsl-orchestral-percussion",
+          "title": "Orchesterschlagwerk"
+        },
+        {
+          "id": "vcsl-hand-percussion",
+          "title": "Handpercussion 2"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "virtuosity-drums",
+      "name": "Virtuosity Drums",
+      "author": "Versilian Studios und Karoryfer Lecolds (Schlagzeug: Austin McMahon)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Virtuosity Drums“ von Versilian Studios und Karoryfer Lecolds (Schlagzeug: Austin McMahon), https://github.com/sfzinstruments/virtuosity_drums, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": null,
+      "url": "https://github.com/sfzinstruments/virtuosity_drums",
+      "source": "https://github.com/sfzinstruments/virtuosity_drums",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "9f04cf9a734527edfbb0a4eee1f674e45bbf71bc",
+      "sha256": null,
+      "licenseFile": "samples/virtuosity-drums/LICENSE",
+      "instruments": [
+        {
+          "id": "virtuosity-drums",
+          "title": "Schlagzeug (Virtuosity)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "vsco2-ce",
+      "name": "VS Chamber Orchestra 2 CE",
+      "author": "Versilian Studios (Sam Gossner, Simon Dalzell)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "VSCO 2: Community Edition von Versilian Studios/Sam Gossner und Ivy Audio/Simon Dalzell, https://github.com/sgossner/VSCO-2-CE, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "LICENSE ist CC0-1.0. Die Readme.txt im Repository bittet zusätzlich, die Samples nicht direkt zu verkaufen, und um Nennung von Versilian Studios.",
+      "url": "https://github.com/sgossner/VSCO-2-CE",
+      "source": "https://github.com/sgossner/VSCO-2-CE",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+      "sha256": null,
+      "licenseFile": "samples/vsco-violins/LICENSE",
+      "instruments": [
+        {
+          "id": "vsco-violins",
+          "title": "Violinen (Ensemble)"
+        },
+        {
+          "id": "vsco-cellos",
+          "title": "Celli (Ensemble)"
+        },
+        {
+          "id": "vsco-flute",
+          "title": "Querflöte (aufgenommen)"
+        },
+        {
+          "id": "vsco-clarinet",
+          "title": "Klarinette (aufgenommen)"
+        },
+        {
+          "id": "vsco-horn",
+          "title": "Waldhorn"
+        },
+        {
+          "id": "vsco-trumpet",
+          "title": "Trompete (aufgenommen)"
+        },
+        {
+          "id": "vsco-trombone",
+          "title": "Posaune (aufgenommen)"
+        },
+        {
+          "id": "vsco-violas",
+          "title": "Bratschen (Ensemble)"
+        },
+        {
+          "id": "vsco-solo-violin",
+          "title": "Solo-Violine"
+        },
+        {
+          "id": "vsco-solo-contrabass",
+          "title": "Kontrabass gestrichen"
+        },
+        {
+          "id": "vsco-violins-pizz",
+          "title": "Violinen pizzicato"
+        },
+        {
+          "id": "vsco-violins-spic",
+          "title": "Violinen spiccato"
+        },
+        {
+          "id": "vsco-violas-pizz",
+          "title": "Bratschen pizzicato"
+        },
+        {
+          "id": "vsco-violas-spic",
+          "title": "Bratschen spiccato"
+        },
+        {
+          "id": "vsco-cellos-pizz",
+          "title": "Celli pizzicato"
+        },
+        {
+          "id": "vsco-cellos-spic",
+          "title": "Celli spiccato"
+        },
+        {
+          "id": "vsco-oboe",
+          "title": "Oboe (aufgenommen)"
+        },
+        {
+          "id": "vsco-bassoon",
+          "title": "Fagott (aufgenommen)"
+        },
+        {
+          "id": "vsco-piccolo",
+          "title": "Piccoloflöte (aufgenommen)"
+        },
+        {
+          "id": "vsco-tuba",
+          "title": "Tuba (aufgenommen)"
+        },
+        {
+          "id": "vsco-upright-piano",
+          "title": "Klavier (Upright VSCO)"
+        },
+        {
+          "id": "vsco-organ",
+          "title": "Pfeifenorgel (aufgenommen)"
+        },
+        {
+          "id": "vsco-xylophone",
+          "title": "Xylophon (aufgenommen)"
+        }
+      ],
+      "modified": true
+    }
+  ]
+}

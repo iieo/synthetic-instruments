@@ -13,17 +13,25 @@ const SRC = {
   lib: join(ROOT, 'lib'),
   catalog: join(ROOT, 'ui', 'catalog.mjs'),
   docs: join(ROOT, 'docs'),
+  samples: join(ROOT, 'samples'),
   worker: join(STUDIO, 'engine', 'render-worker.js'),
 };
 
-const { CATALOG, PAD_LABELS, OPTIONS, CATEGORY_ORDER } = await import(pathToFileURL(SRC.catalog).href);
+const { CATALOG, PAD_LABELS, OPTIONS, CATEGORY_ORDER, originOf } = await import(pathToFileURL(SRC.catalog).href);
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 cpSync(SRC.instruments, join(OUT, 'instruments'), { recursive: true });
 cpSync(SRC.lib, join(OUT, 'lib'), { recursive: true });
+// Recorded instruments fetch their WAVs from ../../samples relative to instruments/sampled/core.mjs.
+if (existsSync(SRC.samples)) cpSync(SRC.samples, join(OUT, 'samples'), { recursive: true });
 mkdirSync(join(OUT, 'ui'), { recursive: true });
 cpSync(SRC.catalog, join(OUT, 'ui', 'catalog.mjs'));
+// catalog.mjs imports these, so the copy stays loadable.
+cpSync(join(ROOT, 'ui', 'licenses.mjs'), join(OUT, 'ui', 'licenses.mjs'));
+cpSync(join(ROOT, 'ui', 'libraries'), join(OUT, 'ui', 'libraries'), { recursive: true });
+// Attribution for the recorded instruments; samples/attributions.json came along with samples/.
+if (existsSync(join(ROOT, 'THIRD_PARTY_NOTICES.md'))) cpSync(join(ROOT, 'THIRD_PARTY_NOTICES.md'), join(OUT, 'THIRD_PARTY_NOTICES.md'));
 cpSync(SRC.worker, join(OUT, 'render-worker.js'));
 
 // Same detection as ui/worker.mjs: the parameter list tells whether render() uses pitch, length, tempo.
@@ -162,8 +170,9 @@ for (const id of ids) {
   if (!description && doc) description = firstParagraph(readFileSync(join(SRC.docs, doc), 'utf8'));
   // The resolved description covers the catalog entry, OPTIONS[id] (including the constants its
   // function reads) and the pad labels this instrument uses.
-  const version = versionOf(file, JSON.stringify({ cat, info }));
-  instruments.push({ id, version, ...info, description, doc });
+  const { tags, ...origin } = originOf(id);
+  const version = versionOf(file, JSON.stringify({ cat, info, origin }));
+  instruments.push({ id, version, ...info, description, doc, origin, tags });
 }
 
 instruments.sort((a, b) => {
@@ -177,5 +186,6 @@ writeFileSync(join(OUT, 'manifest.json'), JSON.stringify(manifest));
 
 const bad = instruments.filter((i) => !i.available);
 const kb = Math.round(statSync(join(OUT, 'manifest.json')).size / 1024);
-console.log(`engine: ${instruments.length} Instrumente (${bad.length} nicht verfügbar), manifest ${kb} KB`);
+const recorded = instruments.filter((i) => i.origin.kind === 'open-source').length;
+console.log(`engine: ${instruments.length} Instrumente (${recorded} aufgenommen, ${bad.length} nicht verfügbar), manifest ${kb} KB`);
 for (const b of bad) console.log(`  ${b.id}: ${b.error}`);

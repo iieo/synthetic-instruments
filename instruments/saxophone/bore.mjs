@@ -8,10 +8,10 @@ export const C = 343;
 // pressure and reed opening at velocity 0 and 1 (dimensionless). brk: first note on the second
 // register. tone: radiation low-pass (Hz) and level: radiated level, both at velocity 0 and 1.
 export const PRESETS = {
-  alto: { x0: [0.21, 0.08, 62, 76], fc: 1800, kappa: 0.004, gamma: [0.38, 0.42], zeta: [0.7, 1.1], brk: 65, breath: 0.3, vib: 0.45, growl: 0, tone: [2500, 7500], level: [0.3, 1], gain: 3.95 },
-  tenor: { x0: [0.24, 0.08, 58, 74], fc: 1500, kappa: 0.004, gamma: [0.38, 0.42], zeta: [0.7, 1.1], brk: 60, breath: 0.3, vib: 0.45, growl: 0, tone: [2200, 7000], level: [0.3, 1], gain: 4.33 },
-  soft: { x0: [0.24, 0.08, 58, 74], fc: 1100, kappa: 0.005, gamma: [0.38, 0.41], zeta: [0.65, 0.9], brk: 60, breath: 0.9, vib: 0.6, growl: 0, tone: [1500, 3000], level: [0.3, 0.7], gain: 11.6 },
-  growl: { x0: [0.24, 0.08, 58, 74], fc: 1500, kappa: 0.004, gamma: [0.38, 0.42], zeta: [0.7, 1.1], brk: 60, breath: 0.45, vib: 0.2, growl: 0.8, tone: [3000, 7500], level: [0.4, 1], gain: 4.22 },
+  alto: { x0: [0.21, 0.08, 62, 76], fc: 1800, kappa: 0.004, gamma: [0.38, 0.42], zeta: [0.7, 1.1], brk: 65, breath: 0.25, vib: 0.08, growl: 0, tone: [820, 2000], level: [0.07, 1], gain: 5.0 },
+  tenor: { x0: [0.24, 0.08, 58, 74], fc: 1500, kappa: 0.004, gamma: [0.38, 0.42], zeta: [0.7, 1.1], brk: 60, breath: 0.25, vib: 0.08, growl: 0, tone: [760, 1880], level: [0.07, 1], gain: 5.4 },
+  soft: { x0: [0.24, 0.08, 58, 74], fc: 1100, kappa: 0.005, gamma: [0.38, 0.41], zeta: [0.65, 0.9], brk: 60, breath: 0.75, vib: 0.18, growl: 0, tone: [620, 1350], level: [0.07, 0.7], gain: 13.0 },
+  growl: { x0: [0.24, 0.08, 58, 74], fc: 1500, kappa: 0.004, gamma: [0.38, 0.42], zeta: [0.7, 1.1], brk: 60, breath: 0.35, vib: 0.08, growl: 0.8, tone: [950, 2400], level: [0.08, 1], gain: 5.2 },
 };
 
 export function tipLength([lo, hi, m0, m1], midi) {

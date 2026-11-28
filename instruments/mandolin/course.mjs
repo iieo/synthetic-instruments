@@ -34,17 +34,19 @@ export function lossCurve(length, { release, releaseT60, f0, stops = [], keep = 
 // force into a two-polarisation waveguide (instruments/strings-plucked/string.mjs).
 export function playString({
   f0, B, nDisp = 3, t60lo, t60hi, fh, strokes, length, damp, r,
-  decayRatio = 0.6, weakGain = 0.6,
+  decayRatio = 0.6, weakGain = 0.6, detuneCents,
 }) {
   const ex = new Float64Array(length);
   for (const s of strokes) {
     const e = pluckExcitation({ f0, beta: s.beta, widthSec: s.widthSec, noise: s.noise, rand: r });
+    if (s.velCut) design('lp', s.velCut, 0.7).run(e);
     const i0 = Math.round(s.at * SR);
     for (let i = 0; i < e.length && i0 + i < length; i++) if (i0 + i >= 0) ex[i0 + i] += s.amp * e[i];
   }
+  const dc = detuneCents ?? (0.65 + 0.75 * r());
   return renderTwoPolarisations({
     f0, B, nDisp, t60lo, t60hi, fh, excite: ex, length, damp,
-    angle: Math.PI * (0.2 + 0.2 * r()), detuneCents: 0.3 + 0.4 * r(), decayRatio, weakGain,
+    angle: Math.PI * (0.22 + 0.16 * r()), detuneCents: dc, decayRatio, weakGain,
   }).out;
 }
 

@@ -67,7 +67,7 @@ export const channelsSlice = (commit: Commit, get: GetFn<StudioState>): Channels
       p.channels.splice(i + 1, 0, { ...structuredClone(src), id: nid, name: `${src.name} 2` });
       for (const pat of p.patterns) {
         const d = pat.data[id];
-        if (d) pat.data[nid] = { steps: structuredClone(d.steps), notes: d.notes.map((n) => ({ ...n, id: newId('n') })) };
+        if (d) pat.data[nid] = { steps: d.steps.map((s) => ({ ...s })), notes: d.notes.map((n) => ({ ...n, id: newId('n') })) };
       }
     });
     return nid;

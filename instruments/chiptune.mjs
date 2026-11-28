@@ -68,12 +68,12 @@ export function render({
     }
     return c;
   });
-  const note = { midi, V: Math.round(vel * 15), gate: Math.max(1, Math.round(dur * 60)), vibrato: vib, chord: CHORDS[arp] };
+  const note = { midi, V: vel > 0 ? Math.max(1, Math.round(15 * vel ** 1.15)) : 0, gate: Math.max(1, Math.round(dur * 60)), vibrato: vib, chord: CHORDS[arp] };
   const frames = P.frames(note);
   const y = runChip(chans, (h, cs) => P.drive(h, cs, note), 2 * frames, { dac, pad: PAD, tail: Math.round(0.08 * SR) });
 
-  // Analog output stage: coupling capacitor (high-pass 30 Hz) and RC low-pass at 14 kHz.
-  const hp = new OnePole(30), lp = new OnePole(14000), g = GAIN[preset];
+  // Analog output stage: coupling capacitor (high-pass 30 Hz) and RC low-pass.
+  const hp = new OnePole(30), lp = new OnePole(2600 + 11500 * vel * vel), g = GAIN[preset] * 0.78;
   for (let i = 0; i < y.length; i++) y[i] = lp.lp(hp.hp(y[i])) * g;
   fadeIn([y], PAD / SR);
   fadeOut([y], 0.002);

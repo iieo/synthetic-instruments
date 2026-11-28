@@ -15,7 +15,7 @@ export const meta = { name: 'Theremin', range: [36, 96], presets: Object.keys(PR
 
 // Fixed output scale: worst case over presets, the whole range, vibrato and coupling extremes
 // peaks near -1 dBFS at velocity 1.
-const OUT_GAIN = 0.72;
+const OUT_GAIN = 0.38;
 const OS = 4;
 
 function num(name, v, def, lo, hi) {
@@ -99,7 +99,7 @@ export function render({
     let env = t < sw ? 0.5 - 0.5 * Math.cos(Math.PI * t / sw) : 1;
     if (t >= duration) { const u = (t - duration) / rel; env *= u >= 1 ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * u); }
     env *= (1 - 0.18 * clamp(Math.abs(s1 - s2) / 1.5, 0, 1)) * (1 + 0.03 * ampDrift(t + 3.1) + 0.025 * bloom * sway);
-    const level = env * vel;
+    const level = env * (0.04 + 0.96 * vel ** 1.3);
 
     const kappa = clamp(P.kappa * (f / 220) ** -0.4, 0, 0.9);
     let r = P.r[0] + (P.r[1] - P.r[0]) * clamp(level, 0, 1);
@@ -115,7 +115,7 @@ export function render({
   const y = decimate(out, OS);
   // Audio amplifier and loudspeaker of the cabinet.
   const hp = new SVF(), lp = new SVF();
-  hp.set(75, 0.6); lp.set(5500, 0.7);
+  hp.set(75, 0.6); lp.set(340 + 5400 * vel * vel, 0.7);
   for (let i = 0; i < y.length; i++) { hp.tick(y[i]); y[i] = lp.tick(hp.hp) * OUT_GAIN; }
   dcBlock(y, 8);
   fadeIn([y], 0.001);

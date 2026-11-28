@@ -101,22 +101,22 @@ function kickVoice(p, { velocity, seed, pitch, decay, drive, oversample = OS }) 
     s[i] = v * vca;
   }
 
-  let d = diffPair(s, p.dpGain * dr * (0.6 + 0.4 * vel), p.dpBias);
+  let d = diffPair(s, p.dpGain * dr * (0.45 + 0.65 * vel), p.dpBias);
   if (p.fold) d = folder(d, p.fold.G, p.fold.thr, p.fold.stages);
   const cv = p.clipV * dr;
   d = diodeClipper(d.map((v) => v * cv), FSO);
 
   let y = decimate(d, oversample);
   y = butter(y, 'hp', 28, 2);
-  y = butter(y, 'lp', p.lp, 4);
+  y = butter(y, 'lp', Math.min(p.lp, p.lp * (0.28 + 0.85 * vel * vel)), 4);
   for (const [t, f, q, g] of p.eq) y = biquad(y, t, f, q, g);
   if (p.clickIntoDrive < 1) {
     const cd = decimate(click, oversample);
-    const w = 0.35 * (1 - p.clickIntoDrive);
+    const w = 0.35 * (1 - p.clickIntoDrive) * (0.35 + 0.75 * vel);
     for (let i = 0; i < y.length; i++) y[i] += w * cd[i];
   }
   const pk = peakAbs(y);
-  const out = CEIL * (0.45 + 0.55 * vel);
+  const out = 0.52 * (0.05 + 0.95 * vel ** 1.35);
   for (let i = 0; i < y.length; i++) y[i] *= out / pk;
   y[0] = 0;
   return fadeOut(y, p.release * dScale * SR);
@@ -182,7 +182,7 @@ export function renderRumble(o = {}) {
   }
   const mp = peakAbs(mix) || 1;
   const out = new Float64Array(total);
-  const lvl = 0.62 * rumble * (0.45 + 0.55 * velocity);
+  const lvl = 0.42 * rumble * (0.05 + 0.95 * velocity ** 1.35);
   for (let i = 0; i < total; i++) out[i] = kick * kicks[i] + (lvl * mix[i]) / mp;
   // Overlapping kick tails plus the rumble can sum past full scale: one linear gain for the
   // whole passage keeps it under -1 dBFS (no limiter, the balance stays as set).

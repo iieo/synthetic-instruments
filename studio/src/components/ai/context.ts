@@ -5,11 +5,12 @@ import { create } from 'zustand';
 import type { AiScope } from '@/lib/ai/ui';
 import type { Project } from '@/lib/model/types';
 import { useStudio } from '@/lib/store';
+import { isVocalTrack } from '@/lib/audio/vocals';
 import { resolveCurrentPatternId, useSession } from '@/lib/store/session';
 import { useMixerUi } from '../mixer/state';
 import { useWindows, type WindowState } from '../shell/windows';
 
-export type ContextKind = AiScope['kind'] | 'empty' | 'beatgen';
+export type ContextKind = AiScope['kind'] | 'empty' | 'beatgen' | 'vocal';
 
 export interface AiContext {
   scope: AiScope;
@@ -87,14 +88,15 @@ function derive(i: Inputs): AiContext {
     if (idx < 0) return null;
     const t = project.mixer.tracks[idx];
     const name = idx === 0 ? 'Master' : t.name && !/^Insert \d+$/.test(t.name) ? `Insert ${idx} (${t.name})` : `Insert ${idx}`;
-    return { scope: { kind: 'track', trackId: t.id }, label: `Mixer: ${name}`, kind: 'track', key: `track:${t.id}` };
+    return { scope: { kind: 'track', trackId: t.id }, label: `Mixer: ${name}`, kind: idx > 0 && isVocalTrack(project, t) ? 'vocal' : 'track', key: `track:${t.id}` };
   };
   const clips = (): AiContext | null => {
     if (!i.playlistOpen) return null;
     const ids = new Set(project.playlist.clips.map((c) => c.id));
     const clipIds = i.clipSelection.filter((id) => ids.has(id));
     if (!clipIds.length) return null;
-    return { scope: { kind: 'clips', clipIds }, label: `${clipIds.length} ${clipIds.length === 1 ? 'Clip' : 'Clips'} · Playlist`, kind: 'clips', key: `clips:${clipIds.join(',')}` };
+    const audio = clipIds.every((id) => project.playlist.clips.find((c) => c.id === id)?.kind === 'audio');
+    return { scope: { kind: 'clips', clipIds }, label: `${clipIds.length} ${clipIds.length === 1 ? 'Clip' : 'Clips'} · Playlist`, kind: audio ? 'vocal' : 'clips', key: `clips:${clipIds.join(',')}` };
   };
 
   const byTop: Record<string, () => AiContext | null> = {
@@ -205,6 +207,13 @@ const SUGGESTIONS: Record<ContextKind, Suggestion[]> = {
     { label: 'Übergang bauen', prompt: 'Bau einen Übergang (Fill, Build oder Break) rund um die ausgewählten Clips.' },
     { label: 'Arrangement verlängern', prompt: 'Verlängere das Arrangement ab den ausgewählten Clips sinnvoll.' },
   ],
+  vocal: [
+    { label: 'Gesang einrichten', prompt: 'Richte die Gesangsspur ein (setup_vocals, Stil pop, Tonart des Projekts) und bereite eine Aufnahme ab Takt 1 mit einem Takt Vorzähler vor.' },
+    { label: 'Autotune stärker', prompt: 'Mach das Autotune auf der Gesangsspur deutlich stärker, aber noch nicht roboterhaft.' },
+    { label: 'Hard-Tune wie Trap', prompt: 'Stell das Autotune auf der Gesangsspur auf Hard-Tune wie im Trap: sofortiger Retune, Tonart des Projekts.' },
+    { label: 'Gesang analysieren', prompt: 'Analysier meine letzte Gesangsaufnahme (analyze_vocal): Pegel, Clipping, Intonation. Stell das Autotune passend zur Empfehlung ein.' },
+    { label: 'Harmonie-Stimme dazu', prompt: 'Gib der Gesangsspur eine Harmonie-Stimme über das Autotune: eine Terz drüber, leiser als die Hauptstimme.' },
+  ],
   pattern: [
     { label: 'Variation', prompt: 'Bau eine Variation dieses Patterns als neues Pattern.' },
     { label: 'Drop daraus', prompt: 'Mach aus diesem Pattern einen Drop mit mehr Energie als neues Pattern.' },
@@ -223,6 +232,7 @@ const SUGGESTIONS: Record<ContextKind, Suggestion[]> = {
     { label: 'Wie klingt mein Mix?', prompt: 'Wie klingt mein Mix? Analysier Pegel, Frequenzen und Dynamik und sag mir, was ich verbessern sollte.' },
     { label: 'Arrangement bauen', prompt: 'Bau aus den vorhandenen Patterns ein Arrangement in der Playlist: Intro, Aufbau, Höhepunkt, Ausklang.' },
     { label: 'Mastern', prompt: 'Master den Song: passende Mastering-Kette auf dem Master, sinnvolle Lautheit, kein Clipping.' },
+    { label: 'Gesang aufnehmen', prompt: 'Ich will auf diesen Beat singen. Richte eine Gesangsspur mit Autotune in der Tonart des Songs ein und bereite die Aufnahme ab Takt 1 vor.' },
   ],
 };
 

@@ -57,7 +57,7 @@ export function render({ midi, velocity = 0.7, duration = 1, seed = 1, preset = 
     seed: (Math.imul(s, 104729) + Math.round(midi * 31) + preset.length * 17) >>> 0,
   });
   // The radiation filters favour high notes by about 6 dB per octave; take most of that back.
-  const gain = OUT_GAIN[preset] * (220 / f) ** 0.8 * (0.35 + 0.65 * Math.max(v0, v1));
+  const gain = OUT_GAIN[preset] * (220 / f) ** 0.8 * (0.16 + 0.84 * Math.max(v0, v1) ** 1.28);
   for (let i = 0; i < y.length; i++) y[i] *= gain;
   const SRo = 48000, fi = Math.round(0.001 * SRo), fo = Math.round(0.02 * SRo);
   for (let i = 0; i < fi; i++) y[i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / fi);

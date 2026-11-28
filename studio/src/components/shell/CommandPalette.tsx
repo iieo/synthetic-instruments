@@ -11,6 +11,7 @@ import { useAiUi } from '@/lib/ai/ui';
 import { useAiContext, useContextPref } from '../ai/context';
 import { focusComposer } from '../ai/panelState';
 import { buildCommands, COMMAND_GROUPS, type Command as Cmd } from './commands';
+import { kbd } from './shortcuts';
 
 const ASK = 'ai:ask';
 
@@ -111,11 +112,12 @@ function Palette() {
 
 function Item({ cmd, onRun }: { cmd: Cmd; onRun: (cmd: Cmd) => void }) {
   const Icon = cmd.icon;
+  const shortcut = cmd.shortcut ?? kbd(cmd.id);
   return (
     <CommandItem value={cmd.id} onSelect={() => onRun(cmd)} className="text-xs">
       {Icon ? <Icon className="text-muted-foreground" /> : <span className="size-4" />}
       <span className="min-w-0 flex-1 truncate">{cmd.label}</span>
-      {cmd.shortcut && <CommandShortcut><Kbd>{cmd.shortcut}</Kbd></CommandShortcut>}
+      {shortcut && <CommandShortcut><Kbd>{shortcut}</Kbd></CommandShortcut>}
     </CommandItem>
   );
 }

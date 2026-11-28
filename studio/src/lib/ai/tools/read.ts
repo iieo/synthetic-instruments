@@ -1,12 +1,13 @@
 import { getFx, listFx } from '../../audio/fx/registry';
-import { getInstrument, getManifest, isPadInstrument, rangeFor } from '../../engine/manifest';
+import { KEY_NAMES, keyLabel } from '../../audio/keys';
+import { getInstrument, getManifest, isPadInstrument, originOf, rangeFor, type InstrumentInfo, type OriginKind } from '../../engine/manifest';
 import { patternLengthTicks, ticksPerBar } from '../../model/time';
 import { MASTER_ID, type Project } from '../../model/types';
 import { getProject } from '../../store';
 import { resolveCurrentPatternId } from '../../store/session';
 import { buildUiContext } from '../context';
 import { findChannel, findPattern, formatNote, formatSteps, mixerLabel, noteName, round, toDb } from '../notation';
-import { bool, nullable, obj, str } from '../schema';
+import { bool, nullable, obj, oneOf, str } from '../schema';
 import { defineTool } from './types';
 
 const opts = (o: Record<string, string>) => {
@@ -19,7 +20,7 @@ export function projectSummary(p: Project): string {
   const bar = ticksPerBar(ts);
   const lines: string[] = [];
   const current = resolveCurrentPatternId();
-  lines.push(`Projekt "${p.name}": ${p.bpm} BPM, Swing ${round(p.swing)}, Taktart ${ts.num}/${ts.den}, aktuelles Pattern ${current}`);
+  lines.push(`Projekt "${p.name}": ${p.bpm} BPM, Swing ${round(p.swing)}, Taktart ${ts.num}/${ts.den}, Tonart ${p.key ? `${keyLabel(p.key)} (${KEY_NAMES[p.key.root]} ${p.key.scale})` : 'nicht gesetzt'}, aktuelles Pattern ${current}`);
 
   lines.push(`\nChannels (${p.channels.length}):`);
   for (const c of p.channels) {
@@ -113,20 +114,29 @@ const getPatternTool = defineTool<PatternIn>({
   },
 });
 
-type InstIn = { category: string | null; text: string | null; pitched: boolean | null; pads: boolean | null };
+type InstIn = { category: string | null; text: string | null; pitched: boolean | null; pads: boolean | null; origin: OriginKind | null };
+
+function originText(i: InstrumentInfo, long: boolean): string {
+  const o = originOf(i);
+  if (o.kind !== 'open-source') return 'KI-generiert';
+  if (!long) return `aufgenommen, ${o.library ?? 'freie Bibliothek'}, ${o.license ?? 'Lizenz unbekannt'}`;
+  const base = `Open Source, echte Aufnahme: ${[o.library, o.license && `Lizenz ${o.license}${o.licenseUrl ? ` (${o.licenseUrl})` : ''}`, o.author && `von ${o.author}`, o.url].filter(Boolean).join(', ')}`;
+  return o.attributionRequired && o.attribution ? `${base}. Namensnennung Pflicht: ${o.attribution}` : base;
+}
 
 const listInstrumentsTool = defineTool<InstIn>({
   name: 'list_instruments',
-  description: 'Sucht Instrumente im Katalog mit Beschreibung, Pads, Tonumfang und Optionen samt Wert-IDs. Der Katalog im System-Prompt ist kompakt, hier stehen die Details.',
+  description: 'Sucht Instrumente im Katalog mit Beschreibung, Herkunft, Pads, Tonumfang und Optionen samt Wert-IDs. Der Katalog im System-Prompt ist kompakt, hier stehen die Details. Herkunft: KI-generiert heißt im Code synthetisiert, Open Source heißt echte Aufnahmen aus einer freien Sample-Bibliothek (mit Bibliothek, Lizenz, Autor).',
   mutating: false,
   schema: obj({
     category: nullable(str('Kategorie, z. B. Schlagwerk, Elektronisch')),
-    text: nullable(str('Suchtext in ID, Name und Beschreibung')),
+    text: nullable(str('Suchtext in ID, Name, Beschreibung, Tags und Bibliothek')),
     pitched: nullable(bool('true: nur tonale Instrumente, false: nur ungestimmte')),
     pads: nullable(bool('true: nur Instrumente mit Pads (Drums)')),
+    origin: nullable(oneOf(['ai-generated', 'open-source'], 'ai-generated: nur synthetisierte (KI-generiert), open-source: nur aufgenommene Samples')),
   }),
-  describe: () => ['Instrumente suchen'],
-  run: ({ category, text, pitched, pads }) => {
+  describe: (i) => [`Instrumente suchen${i.origin ? ` (${i.origin === 'open-source' ? 'Open Source' : 'KI-generiert'})` : ''}`],
+  run: ({ category, text, pitched, pads, origin }) => {
     const m = getManifest();
     if (!m) throw new Error('Instrumentkatalog ist noch nicht geladen');
     const q = text?.toLowerCase();
@@ -134,13 +144,14 @@ const listInstrumentsTool = defineTool<InstIn>({
       && (!category || i.category.toLowerCase() === category.toLowerCase())
       && (pitched === null || !!i.pitched === pitched)
       && (pads === null || isPadInstrument(i) === pads)
-      && (!q || `${i.id} ${i.name} ${i.description}`.toLowerCase().includes(q)));
+      && (!origin || originOf(i).kind === origin)
+      && (!q || [i.id, i.name, i.description, ...(i.tags ?? []), originOf(i).library, originOf(i).author].join(' ').toLowerCase().includes(q)));
     if (!list.length) return 'Keine Treffer.';
     const full = list.length <= 12;
     return `${list.length} Treffer${full ? '' : ' (kurz, für Details enger filtern)'}:\n` + list.map((i) => {
       const head = `${i.id} "${i.name}" [${i.category}]${i.pitched ? ` tonal ${rangeFor(i, {}).map(noteName).join('-')}` : ''}`;
-      if (!full) return `- ${head}${i.pads?.length ? ` pads: ${i.pads.map((p) => p.id).join(',')}` : ''}`;
-      const lines = [`- ${head}: ${i.description}`];
+      if (!full) return `- ${head} (${originText(i, false)})${i.pads?.length ? ` pads: ${i.pads.map((p) => p.id).join(',')}` : ''}`;
+      const lines = [`- ${head}: ${i.description}`, `  Herkunft: ${originText(i, true)}`];
       if (i.pads?.length) lines.push(`  pads: ${i.pads.map((p) => `${p.id} (${p.label})`).join(', ')}`);
       for (const o of i.options ?? []) {
         const scope = [o.pads && `nur pads ${o.pads.join(',')}`, o.presets && `nur presets ${o.presets.join(',')}`].filter(Boolean).join('; ');

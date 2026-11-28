@@ -33,6 +33,8 @@ export async function saveFile(data: Uint8Array<ArrayBuffer> | string, suggested
 
 export interface OpenedFile {
   name: string;
+  /** Full path (Tauri only). */
+  path?: string;
   text?: string;
   bytes?: Uint8Array<ArrayBuffer>;
 }
@@ -45,7 +47,7 @@ export async function openFile(as: 'text' | 'bytes', filters: FileFilter[] = [])
     const path = await open({ multiple: false, directory: false, filters });
     if (!path || Array.isArray(path)) return null;
     const name = path.split(/[\\/]/).pop() || path;
-    return as === 'text' ? { name, text: await readTextFile(path) } : { name, bytes: (await readFile(path)) as Uint8Array<ArrayBuffer> };
+    return as === 'text' ? { name, path, text: await readTextFile(path) } : { name, path, bytes: (await readFile(path)) as Uint8Array<ArrayBuffer> };
   }
   return new Promise((resolve, reject) => {
     const input = document.createElement('input');

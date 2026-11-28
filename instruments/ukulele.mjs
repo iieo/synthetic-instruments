@@ -13,8 +13,8 @@ const MAX_FRET = 15;
 const B_OPEN = [1.8e-5, 3e-5, 2.4e-5, 1.6e-5];
 
 const PRESETS = {
-  // Flesh of thumb or finger over the end of the neck: a single, round note.
-  finger: { from: 0.11, contact: 0.012, release: 0.0003, click: 0.05, out: 1.08 },
+  // Flesh of thumb or finger over the end of the neck: a single, warm note that opens up when played hard.
+  finger: { from: 0.085, contact: 0.0065, release: 0.00008, click: 0.12, out: 1.08 },
   // Index fingernail through all four strings, a chord on the root `midi`.
   strum: { from: 0.13, contact: 0.004, click: 0.25, out: 0.415, strum: true },
   // The same strum, muted by the fretting hand right after: the percussive chop.
@@ -27,7 +27,7 @@ export const meta = {
 };
 
 const W = 'ukulele.render';
-const OUT = 1.78;
+const OUT = 1.65;
 
 // Small laminated body: air mode near 280 Hz, top modes from about 420 Hz.
 const MODES = bodyModes({
@@ -90,18 +90,20 @@ export function render({
   for (const n of notes) {
     const fret = Math.max(0, n.midi - OPEN[n.s]);
     const L = SCALE * 2 ** (-fret / 12);
-    const f0 = midiToHz(n.midi) * 2 ** ((r() - 0.5) * 1 / 1200);
+    const detuneCents = 2.4 + 1.6 * r();
+    const f0 = midiToHz(n.midi) * 2 ** (((r() - 0.5) * 1 - 0.45 * detuneCents) / 1200);
     const beta = Math.min(0.45, P.from * (0.9 + 0.2 * r()) / L);
     const widthSec = P.contact * (1 + (1 - v)) * (0.85 + 0.3 * r()) / (2 * L * f0) + 0.00004 + (P.release || 0);
-    const stroke = { at: n.at, amp: amp * n.amp * (direction === 'up' && P.strum ? -1 : 1), beta, widthSec, noise: 0.04 * v };
+    const velCut = Math.min(7200, f0 * (0.95 + 15 * v ** 2.9));
+    const stroke = { at: n.at, amp: amp * n.amp * (direction === 'up' && P.strum ? -1 : 1), beta, widthSec, noise: 0.045 * v ** 1.3, velCut };
     const damp = lossCurve(length, { release: n.at + hold, releaseT60: P.mute ? 0.04 : 0.1, f0 });
     const y = playString({
       f0, B: B_OPEN[n.s] * 2 ** (2 * fret / 12), nDisp: 2,
-      t60lo: interp(f0, 262, 3.0, 880, 1.8) * (0.92 + 0.16 * r()), t60hi: interp(f0, 262, 0.8, 880, 0.6), fh: 3000,
-      strokes: [stroke], length, damp, r, decayRatio: 0.6, weakGain: 0.6,
+      t60lo: interp(f0, 262, 3.0, 880, 1.8) * (0.92 + 0.16 * r()), t60hi: interp(f0, 262, 1.1, 880, 0.85), fh: 4200,
+      strokes: [stroke], length, damp, r, decayRatio: 0.88, weakGain: 0.82, detuneCents,
     });
     for (let i = 0; i < length; i++) force[i] += y[i];
-    addClick(force, { at: n.at, level: P.click * v * n.amp * 0.08, ms: 3, fc: 2600 + 1200 * r(), r });
+    addClick(force, { at: n.at, level: P.click * v ** 1.5 * n.amp * 0.1, ms: 3, fc: 2600 + 1200 * r(), r });
   }
   // The fretting hand landing on the strings.
   if (P.mute) addClick(force, { at: P.mute, level: 0.5 * v, ms: 8, fc: 900, q: 0.7, r });

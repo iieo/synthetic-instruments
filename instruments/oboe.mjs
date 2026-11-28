@@ -121,20 +121,26 @@ export function render({ midi = 69, velocity = 0.8, duration = 1, seed = 1, pres
   const formants = P.formant.map(([fc, q, db]) => Biquad.peak(fc, q, db, RS));
   const bulb = P.bulb ? Biquad.peak(P.bulb[0], P.bulb[1], P.bulb[2], RS) : null;
   const outHp = new OnePoleHP(P.radHp, RS), outLp = new OnePoleLP(P.lp, RS), outLp2 = new OnePoleLP(P.lp * 1.6, RS);
+  const dynLp = P.dynLp ? new OnePoleLP(P.dynLp[0], RS) : null;
+  const breathRate = 1.6 + 0.6 * vibRateR(), breathPhase = 2 * Math.PI * vibRateR();
   const breathLp = new OnePoleLP(3500, RS), breathHp = new OnePoleHP(900, RS);
 
   const out = new Float64Array(n);
-  let prevVel = 0, dpPrev = 0;
+  let prevVel = 0, dpPrev = 0, envBloom = 0;
+  const bloomAlpha = 1 - Math.exp(-1 / (0.055 * RS));
   const reed = Biquad.lowpass(P.reedRatio * f, P.reedQ, RS);
   for (let i = 0; i < n; i++) {
     const t = i / RS;
     let env = i < atkN ? 0.5 - 0.5 * Math.cos(Math.PI * i / atkN) : 1;
     if (i >= noteEnd) env *= i - noteEnd >= relN ? 0 : 0.5 + 0.5 * Math.cos(Math.PI * (i - noteEnd) / relN);
+    envBloom += ((i < noteEnd ? 1 : 0.5) - envBloom) * bloomAlpha;
     const vib = vibDepth ? vibDepth * smooth((t - vibDelay) / 0.5) * Math.sin(2 * Math.PI * vibRate * t) : 0;
     const nz = turbLp.tick(turbHp.tick(rand() * 2 - 1));
-    const gamma = env * gamma0 * (1 + 0.01 * wanderG.tick() + 0.1 * vib + kick * Math.exp(-t / P.kickT));
+    const wg = wanderG.tick();
+    const brMod = 0.025 * Math.sin(2 * Math.PI * breathRate * t + breathPhase) * smooth(t / 0.2);
+    const gamma = env * gamma0 * (1 + 0.012 * wg + 0.1 * vib + kick * Math.exp(-t / P.kickT));
     const open = smooth((i - tongueAt) / tongueN);
-    const pitch = 1 + 0.0005 * wanderP.tick() + 0.016 * vib;
+    const pitch = 1 + 0.0006 * wanderP.tick() + 0.016 * vib;
 
     const a1 = M1b.read(d1);
     const a2 = -apexLoss * apexLp.tick(A.read(2 * ta));
@@ -167,12 +173,30 @@ export function render({ midi = 69, velocity = 0.8, duration = 1, seed = 1, pres
     o += 0.004 * breathAmt * breathLp.tick(breathHp.tick(rand() * 2 - 1)) * env * Math.min(1, gamma0 * 2);
     for (const fm of formants) o = fm.tick(o);
     if (bulb) o = bulb.tick(o);
-    out[i] = outLp2.tick(outLp.tick(outHp.tick(o)));
+    o = outLp2.tick(outLp.tick(outHp.tick(o)));
+    if (dynLp) {
+      if ((i & 31) === 0) {
+        const [loFc, hiFc] = P.dynLp;
+        const fc = Math.max(400, (loFc + (hiFc - loFc) * v ** 1.6) * (0.68 + 0.32 * envBloom) * (1 + 0.12 * wg + 0.12 * brMod));
+        dynLp.set(fc);
+      }
+      o = dynLp.tick(o);
+    }
+    out[i] = o * (1 + brMod + 0.02 * wg);
   }
   const y = decimate(out, OS);
   // The radiation filters favour high notes by about 6 dB per octave; take most of that back.
-  const gain = OUT_GAIN[preset] * (440 / f) ** 0.85 * (0.35 + 0.65 * v);
+  const gain = OUT_GAIN[preset] * (440 / f) ** 0.85 * (0.11 + 0.89 * v ** 1.4);
   for (let i = 0; i < y.length; i++) y[i] *= gain;
+  const erD1 = Math.round(0.011 * SR), erD2 = Math.round(0.021 * SR), erD3 = Math.round(0.033 * SR);
+  const erLp = new OnePoleLP(1800, SR);
+  const dry = Float64Array.from(y);
+  for (let i = 0; i < y.length; i++) {
+    const r1 = i >= erD1 ? dry[i - erD1] : 0;
+    const r2 = i >= erD2 ? dry[i - erD2] : 0;
+    const r3 = i >= erD3 ? dry[i - erD3] : 0;
+    y[i] = dry[i] + 0.18 * erLp.tick(0.55 * r1 - 0.42 * r2 + 0.32 * r3);
+  }
   const fi = Math.round(0.001 * SR), fo = Math.round(0.02 * SR);
   for (let i = 0; i < fi; i++) y[i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / fi);
   for (let i = 0; i < fo; i++) y[y.length - 1 - i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / fo);

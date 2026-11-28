@@ -1,6 +1,7 @@
 import { createEmptyProject, emptyStep, newId } from '../model/defaults';
+import { parseSongBrief } from '../music/seed';
 import {
-  MASTER_ID, PROJECT_VERSION,
+  KEY_SCALES, MASTER_ID, PROJECT_VERSION, type ProjectKey,
   type AudioAsset, type AutomationLane, type AutomationPoint, type Channel, type Clip, type FxSlot, type MixerSend,
   type MixerTrack, type Note, type Pattern, type PatternChannelData, type PlaylistTrack, type Project, type Step,
 } from '../model/types';
@@ -221,6 +222,13 @@ function parseAssets(v: unknown): Record<string, AudioAsset> {
   return out;
 }
 
+function parseKey(v: unknown): ProjectKey | null {
+  const k = obj(v);
+  const root = num(k?.root, NaN);
+  if (!k || Number.isNaN(root) || !(KEY_SCALES as readonly unknown[]).includes(k.scale)) return null;
+  return { root: ((Math.round(root) % 12) + 12) % 12, scale: k.scale as ProjectKey['scale'] };
+}
+
 function normalize(r: Raw): Project {
   const base = createEmptyProject();
   const mixer = parseMixer(r.mixer, base.mixer);
@@ -267,6 +275,8 @@ function normalize(r: Raw): Project {
     mixer,
     automations,
     audioAssets,
+    key: parseKey(r.key),
+    songBrief: parseSongBrief(r.songBrief),
   };
 }
 

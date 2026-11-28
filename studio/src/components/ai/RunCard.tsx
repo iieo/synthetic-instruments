@@ -6,12 +6,14 @@ import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/components/ai-e
 import { Shimmer } from '@/components/ai-elements/shimmer';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { abortMessage } from '@/lib/ai/agent';
 import { cacheShare, decide, type ChatBlock, type ChatEntry, type RunInfo, type RunUsage, type ToolBlock } from '@/lib/ai/chat';
 import { revertProblem, revertRun, useCanRevertRun } from '@/lib/ai/runs';
 import { cn } from '@/lib/utils';
 import { openAiSettings, openAiSettingsFor } from './panelState';
+import MessageMenu from './MessageMenu';
 import { ApprovalCard, isQuietTool, ReadSteps, SelectRow, ToolItem } from './ToolCard';
 
 type Assistant = Extract<ChatEntry, { role: 'assistant' }>;
@@ -37,32 +39,44 @@ export default function RunCard({ entries, chatKey, active }: { entries: TurnEnt
     ? <NoticeLine key={e.id} notice={e} />
     : <AssistantBlocks key={e.id} entry={e} />));
 
+  const text = () => assistants
+    .flatMap((e) => e.blocks.map((b) => (b?.kind === 'text' ? b.text.trim() : '')))
+    .filter(Boolean)
+    .join('\n\n');
+  const menuItems = !active && run && !run.reverted ? <RevertMenuItem chatKey={chatKey} run={run} /> : null;
+
   // A plain answer without tools needs no card around it.
   if (!active && !tools.length && !run && !failed) {
-    return <Message from="assistant" className="max-w-full gap-1.5">{flow}{usage && <UsageLine usage={usage} />}</Message>;
+    return (
+      <MessageMenu text={text}>
+        <Message from="assistant" className="max-w-full gap-1.5">{flow}{usage && <UsageLine usage={usage} />}</Message>
+      </MessageMenu>
+    );
   }
 
   return (
-    <Message from="assistant" className="max-w-full">
-      <div className={cn('overflow-hidden rounded-lg border bg-card', failed && !run && 'border-destructive/50')}>
-        <div className="flex min-h-8 items-center gap-1.5 border-b bg-muted/40 px-2 py-1">
-          <Status active={active} run={run} failed={failed} tools={tools.length} pending={pending.length} />
-          <div className="ml-auto flex shrink-0 items-center gap-1">
-            {pending.length > 1 && (
-              <Button size="xs" onClick={() => { for (const p of pending) decide(p.id, true); }}>Alle {pending.length} erlauben</Button>
-            )}
-            {active && <Button size="xs" variant="outline" onClick={abortMessage}>Abbrechen</Button>}
-            {!active && run && !run.reverted && <RevertButton chatKey={chatKey} run={run} />}
+    <MessageMenu text={text} items={menuItems}>
+      <Message from="assistant" className="max-w-full">
+        <div className={cn('overflow-hidden rounded-lg border bg-card', failed && !run && 'border-destructive/50')}>
+          <div className="flex min-h-8 items-center gap-1.5 border-b bg-muted/40 px-2 py-1">
+            <Status active={active} run={run} failed={failed} tools={tools.length} pending={pending.length} />
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+              {pending.length > 1 && (
+                <Button size="xs" onClick={() => { for (const p of pending) decide(p.id, true); }}>Alle {pending.length} erlauben</Button>
+              )}
+              {active && <Button size="xs" variant="outline" onClick={abortMessage}>Abbrechen</Button>}
+              {!active && run && !run.reverted && <RevertButton chatKey={chatKey} run={run} />}
+            </div>
+          </div>
+          <div className="space-y-2 p-2">
+            {quiet.length > 0 && <ReadSteps blocks={quiet} />}
+            {flow}
+            {run && run.changes.length > 0 && <ChangeList run={run} />}
+            {usage && <UsageLine usage={usage} />}
           </div>
         </div>
-        <div className="space-y-2 p-2">
-          {quiet.length > 0 && <ReadSteps blocks={quiet} />}
-          {flow}
-          {run && run.changes.length > 0 && <ChangeList run={run} />}
-          {usage && <UsageLine usage={usage} />}
-        </div>
-      </div>
-    </Message>
+      </Message>
+    </MessageMenu>
   );
 }
 
@@ -117,6 +131,23 @@ function RevertButton({ chatKey, run }: { chatKey: string; run: RunInfo }) {
       </TooltipTrigger>
       <TooltipContent className="max-w-64">{tip}</TooltipContent>
     </Tooltip>
+  );
+}
+
+/** "Rückgängig" in the card's right-click menu, disabled under the same rule as the button. */
+function RevertMenuItem({ chatKey, run }: { chatKey: string; run: RunInfo }) {
+  const possible = useCanRevertRun(chatKey, run.id);
+  return (
+    <>
+      <ContextMenuSeparator />
+      <ContextMenuItem className="text-xs" disabled={!possible} onSelect={() => revertRun(chatKey, run.id)}>
+        <Undo2Icon />
+        <span className="flex min-w-0 flex-col">
+          <span>Rückgängig</span>
+          {!possible && <span className="max-w-56 text-2xs whitespace-normal text-muted-foreground">{revertProblem(chatKey, run.id)}</span>}
+        </span>
+      </ContextMenuItem>
+    </>
   );
 }
 

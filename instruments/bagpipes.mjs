@@ -26,6 +26,7 @@ const CHANTER_P = {
   turb: [700, 6000],
   formant: [[1300, 1.5, 6], [3100, 2, 6]],
   radHp: 500, lp: 7500,
+  dynLp: [2600, 7200], breathMod: 0.024, roomWet: 0.16, roomDamp: 2000,
   vib: 0, vibRate: 5,
   ring: 0.12, slide: 0.003,
 };
@@ -122,14 +123,15 @@ export function render({ midi = 69, velocity = 0.8, duration = 1, seed = 1, pres
     P, segments, v0, v1, duration, vibrato: 0, breath: 1, articulation: 'legato',
     seed: (Math.imul(s, 104729) + Math.round(m * 31) + 5) >>> 0,
   });
-  const gain = OUT_GAIN[preset] * (440 / midiToHz(m)) ** 0.6 * (0.6 + 0.4 * Math.max(v0, v1));
+  const vScale = 0.23 + 0.77 * Math.max(v0, v1) ** 1.3;
+  const gain = OUT_GAIN[preset] * (440 / midiToHz(m)) ** 0.6 * vScale;
   for (let i = 0; i < y.length; i++) y[i] *= gain;
   let out = y;
   if (preset === 'highland') {
     const d = renderDrones({ duration, seed: s });
     out = new Float64Array(Math.max(y.length, d.length));
     for (let i = 0; i < y.length; i++) out[i] = y[i];
-    const dg = OUT_GAIN[preset] * (0.6 + 0.4 * Math.max(v0, v1));
+    const dg = OUT_GAIN[preset] * vScale;
     for (let i = 0; i < d.length; i++) out[i] += dg * d[i];
   }
   const fi = 48, fo = Math.round(0.02 * 48000);

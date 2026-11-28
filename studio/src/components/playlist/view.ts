@@ -12,6 +12,7 @@ export const AUDIO_DRAG_TYPE = 'application/x-synth-audio';
 
 export const ZOOM_MIN = 2;
 export const ZOOM_MAX = 480;
+export const ZOOM_DEFAULT = 24;
 export const TRACK_H_MIN = 24;
 export const TRACK_H_MAX = 140;
 
@@ -32,7 +33,7 @@ export interface PlaylistView {
 export const usePlaylistView = create<PlaylistView>()((set) => ({
   tool: 'draw',
   snapId: '1/4',
-  pxPerQuarter: 24,
+  pxPerQuarter: ZOOM_DEFAULT,
   trackH: 44,
   brush: null,
   selTrackId: null,

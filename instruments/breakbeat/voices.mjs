@@ -35,15 +35,16 @@ export function kick(r, vel, { tune = 0, decay = 1 }) {
   const hold = Math.round(0.012 * fso), ka = Math.exp(-1 / (0.075 * decay * fso));
   const y = new Float64Array(n);
   let es = 1, ec = 1, ea = 1, ph = 0;
+  const drv = 1.25 + 0.75 * vel;
   for (let i = 0; i < n; i++) {
-    y[i] = sat(1.8 * Math.sin(ph) * ea);
+    y[i] = sat(drv * Math.sin(ph) * ea);
     ph += (2 * Math.PI * fEnd * 2 ** (oct * es + 1.1 * ec)) / fso;
     es *= ks; ec *= kc;
     if (i >= hold) ea *= ka;
   }
   const out = butter(decimate(y, OS), 'hp', 30, 2);
-  const cl = biquad(noise(Math.round(0.012 * SR), r).map((v, i) => v * Math.exp(-i / (0.0018 * SR))), 'bp', 4200, 0.9);
-  for (let i = 0; i < cl.length; i++) out[i] += (0.25 + 0.2 * vel) * cl[i];
+  const cl = biquad(noise(Math.round(0.012 * SR), r).map((v, i) => v * Math.exp(-i / (0.0018 * SR))), 'bp', 2800 + 2200 * vel, 0.9);
+  for (let i = 0; i < cl.length; i++) out[i] += (0.14 + 0.34 * vel) * cl[i];
   return out;
 }
 

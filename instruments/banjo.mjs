@@ -17,18 +17,18 @@ const CLICK_PEAK = 0.19;
 const PRESETS = {
   // Metal finger picks near the bridge.
   finger: {
-    from: 0.065, contact: 0.002, click: 0.35, t60: [3.2, 1.6, 0.55, 0.35], fh: 4500,
-    headQ: 22, out: 1.52,
+    from: 0.065, contact: 0.002, click: 0.42, t60: [3.2, 1.6, 0.55, 0.35], fh: 4500,
+    headQ: 22, out: 1.90,
   },
   // Flat pick a little further up, slightly wider contact and a louder scrape.
   pick: {
-    from: 0.09, contact: 0.003, click: 0.5, t60: [3.0, 1.5, 0.5, 0.32], fh: 4500,
-    headQ: 22, out: 1.43,
+    from: 0.09, contact: 0.003, click: 0.58, t60: [3.0, 1.5, 0.5, 0.32], fh: 4500,
+    headQ: 22, out: 1.78,
   },
   // A mute clamped onto the bridge: it adds mass and damping where string and head meet.
   muted: {
-    from: 0.09, contact: 0.0025, click: 0.105, t60: [0.9, 0.5, 0.12, 0.08], fh: 1800,
-    headQ: 9, out: 1.745, lp: 2600,
+    from: 0.09, contact: 0.0025, click: 0.12, t60: [0.9, 0.5, 0.12, 0.08], fh: 1800,
+    headQ: 9, out: 2.05, lp: 2600,
   },
 };
 
@@ -100,21 +100,25 @@ export function render({
     B = B_OPEN[s] * 2 ** (2 * fret / 12);
   }
 
-  const f0 = midiToHz(midi) * 2 ** ((r() - 0.5) * 1.6 / 1200);
+  const detuneCents = 1.8 + 1.2 * r();
+  const f0 = midiToHz(midi) * 2 ** (((r() - 0.5) * 1.4 - 0.45 * detuneCents) / 1200);
   const beta = pp == null ? Math.min(0.45, P.from * (0.85 + 0.3 * r()) / L) : Math.min(0.5, Math.min(pp, 1 - pp));
   const [l1, l2, h1, h2] = P.t60;
   const jitter = 0.92 + 0.16 * r();
   const length = Math.round((duration + 0.25) * SR);
   const c = 2 * L * f0;
   const widthSec = P.contact * (1 + (1 - v)) * (0.85 + 0.3 * r()) / c + 0.00002;
-  const excite = pluckExcitation({ f0, beta, widthSec, noise: 0.06 * v, rand: r });
-  const amp = v ** 1.3;
+  const excite = pluckExcitation({ f0, beta, widthSec, noise: 0.07 * v ** 1.3, rand: r });
+  // Velocity-dependent fingerpick/pick brightness: pitch-tracking so soft plucks stay warm, hard picks bite.
+  const velCut = Math.min(8500, f0 * (0.9 + 16 * v ** 2.9));
+  design('lp', velCut, 0.7).run(excite);
+  const amp = v ** 1.2;
   for (let i = 0; i < excite.length; i++) excite[i] *= amp;
 
   const { out } = renderTwoPolarisations({
     f0, B, nDisp: 3, t60lo: interp(f0, 147, l1, 660, l2) * jitter, t60hi: interp(f0, 147, h1, 660, h2) * jitter, fh: P.fh,
     excite, length, damp: dampCurve(length, duration, 0.07),
-    angle: Math.PI * (0.2 + 0.15 * r()), detuneCents: 0.4 + 0.5 * r(), decayRatio: 0.55, weakGain: 0.5,
+    angle: Math.PI * (0.28 + 0.12 * r()), detuneCents, decayRatio: 0.85, weakGain: 0.75,
   });
 
   // Pick scraping off the string, heard through the head. The radiation chain is linear, so the
@@ -126,8 +130,11 @@ export function render({
   let cpk = 1e-12;
   for (let i = 0; i < sc.length; i++) cpk = Math.max(cpk, Math.abs(sc[i]));
   const y = radiate(out, preset, tens);
-  const cg = P.click * v * CLICK_PEAK / cpk;
+  const cg = P.click * v ** 1.5 * CLICK_PEAK / cpk;
   for (let i = 0; i < sc.length; i++) y[i] += cg * sc[i];
-  for (let i = 0; i < y.length; i++) y[i] *= P.out;
+  for (let i = 0; i < y.length; i++) {
+    const sOut = y[i] * P.out;
+    y[i] = Math.abs(sOut) > 0.85 ? Math.sign(sOut) * (0.85 + 0.1 * Math.tanh((Math.abs(sOut) - 0.85) / 0.1)) : sOut;
+  }
   return edges(y, 0.0005, 0.02);
 }

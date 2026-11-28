@@ -69,21 +69,22 @@ export function render({ midi, velocity = 0.8, duration = 6, seed = 1, preset = 
   const t60 = (f) => Math.min(14, 2.2 / (f * eta(f)));
 
   if (!bow) {
-    const speed = 0.2 + 0.8 * vel;
-    const contact = Math.max(0.06e-3, contactTime(0.11e-3 * (1047 / f1) ** 0.15, 1.5, speed));
+    const speed = 0.04 + 0.96 * vel ** 1.55;
+    const contact = Math.max(0.05e-3, contactTime(0.11e-3 * (1.25 - 0.45 * vel) * (1047 / f1) ** 0.15, 1.5, speed));
     const force = hertzPulse(contact, 1.5, speed);
     const longest = t60(f1);
     const len = Math.ceil((Math.min(dur + 0.6, longest + 0.1)) * SR);
     const out = new Float64Array(len);
     const dampAt = Math.round(dur * SR);
+    const rollHz = 5500 + 6500 * vel;
     for (const md of modes) {
       const shape = md.m === 0 ? 1 : Math.cos(md.m * theta + md.ang);
-      const amp = md.w * shape * airRolloff(md.f, 7000, 2) * (1 + 0.1 * (rand() - 0.5));
+      const amp = md.w * shape * airRolloff(md.f, rollHz, 2) * (1 + 0.1 * (rand() - 0.5));
       addMode(out, force, { f: md.f, tau: t60(md.f) / 6.91, amp, tauDamped: DAMPED_TAU, dampAt });
     }
-    const tick = contactNoise(len, contact, 0.05 * speed, rand);
+    const tick = contactNoise(len, contact, 0.095 * speed * (0.35 + 0.85 * vel), rand);
     for (let i = 0; i < tick.length; i++) out[i] += tick[i];
-    return finish(out, GAIN.mallet * (f1 / 1047) ** 0.5);
+    return finish(out, GAIN.mallet * 1.15 * (f1 / 1047) ** 0.5);
   }
 
   // Bowing: the bow sits on one point of the rim and so picks the orientation of each pair.
@@ -94,10 +95,10 @@ export function render({ midi, velocity = 0.8, duration = 6, seed = 1, preset = 
     // The bow pulls tangentially, which drives the (m,0) modes with 1/m of their radial amplitude.
     const tang = md.m === 0 ? 0.05 : md.n === 0 ? 1 / md.m : 0.3 / md.m;
     bank.phi.push(tang * md.w * Math.cos(md.ang + 0.04 * (rand() - 0.5)));
-    bank.gout.push(md.w * Math.cos(md.ang + 0.5) * airRolloff(md.f, 7000, 2));
+    bank.gout.push(md.w * Math.cos(md.ang + 0.5) * airRolloff(md.f, 7000 + 4000 * vel, 2));
   }
   const fN = 0.8 + 1.2 * vel, vb = BOW.speed * (0.4 + 0.6 * vel);
-  const nOn = Math.round(dur * SR), nA = Math.round(0.06 * SR), nR = Math.round(0.05 * SR);
+  const nOn = Math.round(dur * SR), nA = Math.round(0.045 * SR), nR = Math.round(0.05 * SR);
   const ring = Math.min(10, t60(f1) * 0.8);
   const n = nOn + nR + Math.round(ring * SR);
   const force = (i) => {
@@ -109,13 +110,16 @@ export function render({ midi, velocity = 0.8, duration = 6, seed = 1, preset = 
   const noise = new Float64Array(nOn + nR);
   const lp = new OnePole(800);
   for (let i = 0; i < noise.length; i++) noise[i] = lp.lp((rand() * 2 - 1) * 0.12);
-  const y = frictionBank(bank, { n, force, speed: () => vb, friction: BOW.friction, noise });
-  return finish(y, GAIN.bow);
+  const y = frictionBank(bank, { n, force, speed: () => vb, friction: BOW.friction, noise, initKick: 0.012 * vb });
+  return finish(y, GAIN.bow * (0.14 + 0.86 * vel ** 1.4));
 }
 
 function finish(y, gain) {
   const n = y.length, out = new Float64Array(n), hp = new OnePole(40);
-  for (let i = 0; i < n; i++) out[i] = hp.hp(y[i]) * gain;
+  for (let i = 0; i < n; i++) {
+    const s = hp.hp(y[i]) * gain;
+    out[i] = Math.abs(s) > 0.84 ? Math.sign(s) * (0.84 + 0.1 * Math.tanh((Math.abs(s) - 0.84) / 0.1)) : s;
+  }
   const fade = Math.min(n, Math.round(0.06 * SR));
   for (let i = 0; i < fade; i++) out[n - 1 - i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fade);
   for (let i = 0; i < 6 && i < n; i++) out[i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / 6);

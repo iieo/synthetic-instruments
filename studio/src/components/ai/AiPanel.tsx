@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  CheckIcon, ChevronDownIcon, CornerDownRightIcon, CrosshairIcon, Loader2Icon, EllipsisIcon, KeyRoundIcon, LayersIcon, MousePointer2Icon, SettingsIcon, SparklesIcon, Trash2Icon, XIcon,
+  CheckIcon, ChevronDownIcon, CornerDownRightIcon, CrosshairIcon, Loader2Icon, EllipsisIcon, KeyRoundIcon, LayersIcon, MousePointer2Icon, RotateCwIcon, SettingsIcon, SparklesIcon, Trash2Icon, XIcon,
 } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { Conversation, ConversationContent, ConversationEmptyState, ConversationScrollButton } from '@/components/ai-elements/conversation';
@@ -10,6 +10,7 @@ import { Suggestion } from '@/components/ai-elements/suggestion';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ContextMenuItem } from '@/components/ui/context-menu';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -25,7 +26,9 @@ import { useAiUi } from '@/lib/ai/ui';
 import { useStudio } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import AiSettings from './AiSettings';
-import Composer, { MOD, SuggestionRow } from './Composer';
+import Composer, { SuggestionRow } from './Composer';
+import { kbd } from '../shell/shortcuts';
+import MessageMenu from './MessageMenu';
 import { suggestionsFor, useAiContext, useContextPref, type ResolvedContext } from './context';
 import { composer, openAiSettings, usePanelState } from './panelState';
 import RunCard, { type TurnEntry } from './RunCard';
@@ -216,9 +219,9 @@ function EmptyState({ ctx, onPick }: { ctx: ResolvedContext; onPick: (prompt: st
       <SparklesIcon className="size-6 text-primary" />
       <p className="max-w-64 text-[13px] text-foreground">Sag mir, was du hören willst: Ich sehe deine Auswahl und setze Änderungen direkt um.</p>
       <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1"><Kbd>{MOD}K</Kbd>Befehle</span>
-        <span className="flex items-center gap-1"><Kbd>{MOD}I</Kbd>an der Auswahl</span>
-        <span className="flex items-center gap-1"><Kbd>{MOD}L</Kbd>hierher</span>
+        <span className="flex items-center gap-1"><Kbd>{kbd('ai:command')}</Kbd>Befehle</span>
+        <span className="flex items-center gap-1"><Kbd>{kbd('ai:inline')}</Kbd>an der Auswahl</span>
+        <span className="flex items-center gap-1"><Kbd>{kbd('ai:focus')}</Kbd>hierher</span>
       </div>
       <div className="flex w-full max-w-72 flex-col gap-1.5 pt-1">
         {suggestionsFor(ctx.kind).slice(0, 3).map((s) => (
@@ -233,23 +236,32 @@ function EmptyState({ ctx, onPick }: { ctx: ResolvedContext; onPick: (prompt: st
 
 function UserMessage({ entry }: { entry: Extract<ChatEntry, { role: 'user' }> }) {
   return (
-    <Message from="user" className="max-w-[90%] gap-1">
-      {(entry.scopeLabel || entry.queued !== undefined) && (
-        <div className="ml-auto flex max-w-full items-center gap-1">
-          {entry.queued === true && <Badge variant="outline" className="h-5 px-1.5 text-xs text-primary"><Loader2Icon className="animate-spin" />wird beim nächsten Schritt nachgereicht</Badge>}
-          {entry.queued === false && <Badge variant="outline" className="h-5 px-1.5 text-xs text-muted-foreground"><CornerDownRightIcon />Hinweis</Badge>}
-          {entry.queued === 'dropped' && <Badge variant="outline" className="h-5 px-1.5 text-xs text-destructive">nicht mehr angekommen, bitte neu senden</Badge>}
-          {entry.scopeLabel && (
-            <Badge variant="outline" className="h-5 max-w-full px-1.5 text-xs text-muted-foreground">
-              <CrosshairIcon /><span className="truncate">{entry.scopeLabel}</span>
-            </Badge>
-          )}
-        </div>
+    <MessageMenu
+      text={() => entry.text}
+      items={(
+        <ContextMenuItem className="h-7 text-xs" onSelect={() => askAi(entry.text)}>
+          <RotateCwIcon /> Erneut senden
+        </ContextMenuItem>
       )}
-      <MessageContent className={cn('px-3 py-2 text-[13px] whitespace-pre-wrap select-text group-[.is-user]:px-3 group-[.is-user]:py-2', entry.queued === true && 'opacity-70')}>
-        {entry.text}
-      </MessageContent>
-    </Message>
+    >
+      <Message from="user" className="max-w-[90%] gap-1">
+        {(entry.scopeLabel || entry.queued !== undefined) && (
+          <div className="ml-auto flex max-w-full items-center gap-1">
+            {entry.queued === true && <Badge variant="outline" className="h-5 px-1.5 text-xs text-primary"><Loader2Icon className="animate-spin" />wird beim nächsten Schritt nachgereicht</Badge>}
+            {entry.queued === false && <Badge variant="outline" className="h-5 px-1.5 text-xs text-muted-foreground"><CornerDownRightIcon />Hinweis</Badge>}
+            {entry.queued === 'dropped' && <Badge variant="outline" className="h-5 px-1.5 text-xs text-destructive">nicht mehr angekommen, bitte neu senden</Badge>}
+            {entry.scopeLabel && (
+              <Badge variant="outline" className="h-5 max-w-full px-1.5 text-xs text-muted-foreground">
+                <CrosshairIcon /><span className="truncate">{entry.scopeLabel}</span>
+              </Badge>
+            )}
+          </div>
+        )}
+        <MessageContent className={cn('px-3 py-2 text-[13px] whitespace-pre-wrap select-text group-[.is-user]:px-3 group-[.is-user]:py-2', entry.queued === true && 'opacity-70')}>
+          {entry.text}
+        </MessageContent>
+      </Message>
+    </MessageMenu>
   );
 }
 

@@ -1,13 +1,14 @@
 'use client';
 
-import { Drum, Library, Settings, type LucideIcon } from 'lucide-react';
+import { Drum, Keyboard, Library, Settings, type LucideIcon } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
 import { openAiSettings } from '../ai/panelState';
 import { useBrowserUi } from '../browser/state';
-import { openNewBeat, toggleMixerDock } from './commands';
+import { openNewBeat, openShortcuts, toggleMixerDock } from './commands';
 import IconButton from './IconButton';
 import { panelById } from './panels';
+import { kbd } from './shortcuts';
 import { useWindows, type MainTab } from './windows';
 
 /** Left icon rail: instrument browser, the editors and settings. */
@@ -21,7 +22,7 @@ export default function Rail() {
   const editor = (id: MainTab) => {
     const p = panelById(id)!;
     const active = id === 'pianoRoll' ? pianoShown : mainTab === id;
-    return <RailButton key={id} icon={p.icon} label={p.title} kbd={p.shortcut} active={active} onClick={() => useWindows.getState().showMain(id)} />;
+    return <RailButton key={id} icon={p.icon} label={p.title} kbd={kbd(`view:${id}`)} active={active} onClick={() => useWindows.getState().showMain(id)} />;
   };
   const mixer = panelById('mixer')!;
 
@@ -32,9 +33,10 @@ export default function Rail() {
       {editor('playlist')}
       {editor('channelRack')}
       {editor('pianoRoll')}
-      <RailButton icon={mixer.icon} label="Mixer" kbd="F9" active={mixerShown} onClick={toggleMixerDock} />
+      <RailButton icon={mixer.icon} label="Mixer" kbd={kbd('view:mixer')} active={mixerShown} onClick={toggleMixerDock} />
       <RailButton icon={Drum} label="Neuer Beat" active={dialogOpen} onClick={openNewBeat} />
       <div className="flex-1" />
+      <RailButton icon={Keyboard} label="Tastenkürzel" kbd={kbd('help:shortcuts')} onClick={openShortcuts} />
       <RailButton icon={Settings} label="Einstellungen" onClick={openAiSettings} />
     </nav>
   );

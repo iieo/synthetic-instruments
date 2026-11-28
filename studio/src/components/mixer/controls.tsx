@@ -1,15 +1,72 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { Activity, RotateCcw } from 'lucide-react';
+import { toast } from 'sonner';
+import {
+  ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuShortcut, ContextMenuTrigger,
+} from '@/components/ui/context-menu';
 import { Fader, FaderRange, FaderScale, FaderThumb, FaderTrack } from '@/components/ui/fader';
 import { Knob } from '@/components/ui/knob';
 import {
   LevelMeter, LevelMeterBar, LevelMeterChannel, LevelMeterChannels, LevelMeterHold, LevelMeterTrack,
 } from '@/components/ui/level-meter';
 import { cn } from '@/lib/utils';
-import type { Id } from '@/lib/model/types';
+import type { Id, ParamPath } from '@/lib/model/types';
+import { useStudio } from '@/lib/store';
+import { createAutomationClip } from '../playlist/AutomationMenu';
+import { paramInfo } from '../playlist/automationTargets';
+import { useWindows } from '../shell/windows';
 import { dbToGain, gainToDb } from './frame';
 import { trackMeterSource } from './meter';
+
+// ---------- right-click menu of a control ----------
+
+export interface ValueMenuItem {
+  label: string;
+  /** Value shown on the right, e.g. "-1,9 dB". */
+  hint?: string;
+  onSelect: () => void;
+}
+
+/** Places a 4-bar automation clip for `path` at the playhead (same logic as the Playlist's automation menu). */
+export function automateParam(path: ParamPath) {
+  const info = paramInfo(useStudio.getState().project, path);
+  createAutomationClip(info);
+  toast(`Automation-Clip „${info.label}“ angelegt`, {
+    action: { label: 'Playlist zeigen', onClick: () => useWindows.getState().open('playlist') },
+  });
+}
+
+/** Right-click menu around a control: reset entries and, with `automation`, "Automation-Clip erstellen". */
+export function ValueMenu({ label, items, automation, className, title, children }: {
+  label?: string; items: ValueMenuItem[]; automation?: ParamPath; className?: string; title?: string; children: ReactNode;
+}) {
+  return (
+    <ContextMenu modal={false}>
+      <ContextMenuTrigger asChild>
+        <div className={className} title={title}>{children}</div>
+      </ContextMenuTrigger>
+      <ContextMenuContent className="min-w-52" onCloseAutoFocus={(e) => e.preventDefault()}>
+        {label && <ContextMenuLabel className="max-w-64 truncate text-2xs text-muted-foreground">{label}</ContextMenuLabel>}
+        {items.map((it) => (
+          <ContextMenuItem key={it.label} className="h-7 text-xs" onSelect={it.onSelect}>
+            <RotateCcw /> {it.label}
+            {it.hint && <ContextMenuShortcut className="text-2xs tracking-normal">{it.hint}</ContextMenuShortcut>}
+          </ContextMenuItem>
+        ))}
+        {automation && (
+          <>
+            <ContextMenuSeparator />
+            <ContextMenuItem className="h-7 text-xs" onSelect={() => automateParam(automation)}>
+              <Activity /> Automation-Clip erstellen
+            </ContextMenuItem>
+          </>
+        )}
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
 
 // ---------- knob ----------
 
@@ -28,27 +85,34 @@ export interface MiniKnobProps {
   /** Diameter in px. */
   size?: number;
   className?: string;
+  /** Automation target for "Automation-Clip erstellen" in the right-click menu. */
+  automation?: ParamPath;
 }
 
-/** audiocn knob sized for dense rows: drag vertically, Shift fine, double-click or Alt-click resets. */
-export function MiniKnob({ value, min, max, defaultValue, onChange, label, step, scale = 'linear', bipolar, format, size = 26, className }: MiniKnobProps) {
+/** audiocn knob sized for dense rows: drag vertically, Shift fine, double-click or Alt-click resets, right-click: menu. */
+export function MiniKnob({ value, min, max, defaultValue, onChange, label, step, scale = 'linear', bipolar, format, size = 26, className, automation }: MiniKnobProps) {
   const s = step ?? (scale === 'log' ? 0.01 : (max - min) / 1000);
   return (
-    <Knob
-      value={Math.max(min, Math.min(max, value))}
-      min={min}
-      max={max}
-      step={s}
-      largeStep={(max - min) / 10}
-      scale={scale}
-      resetValue={defaultValue}
-      origin={bipolar ? 0 : undefined}
-      format={format}
-      aria-label={label}
-      onValueChange={(v) => onChange(v)}
-      className={cn('gap-0', className)}
-      style={{ '--knob-size': `${size}px` } as CSSProperties}
-    />
+    <ValueMenu
+      label={label} className="inline-flex" automation={automation}
+      items={[{ label: 'Auf Standard zurücksetzen', hint: format ? format(defaultValue) : undefined, onSelect: () => onChange(defaultValue) }]}
+    >
+      <Knob
+        value={Math.max(min, Math.min(max, value))}
+        min={min}
+        max={max}
+        step={s}
+        largeStep={(max - min) / 10}
+        scale={scale}
+        resetValue={defaultValue}
+        origin={bipolar ? 0 : undefined}
+        format={format}
+        aria-label={label}
+        onValueChange={(v) => onChange(v)}
+        className={cn('gap-0', className)}
+        style={{ '--knob-size': `${size}px` } as CSSProperties}
+      />
+    </ValueMenu>
   );
 }
 

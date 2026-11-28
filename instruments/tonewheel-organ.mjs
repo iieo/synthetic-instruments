@@ -1,5 +1,5 @@
 import { SR, rng } from '../lib/audio.mjs';
-import { decimate, dcBlock, fadeIn, fadeOut, ceilPeak, noteSeed, clamp } from './synth/dsp.mjs';
+import { decimate, dcBlock, fadeIn, fadeOut, ceilPeak, noteSeed, clamp, SVF } from './synth/dsp.mjs';
 import { wheelHz, wheelVoice, wheelFor, drawbarGain, DRAWBAR_SHIFT, WHEELS } from './tonewheel-organ/generator.mjs';
 import { SCANNER, scanner, preamp, rotary, ROTOR_MODES } from './tonewheel-organ/effects.mjs';
 
@@ -26,7 +26,7 @@ export const meta = {
 // Fixed output scale. All nine drawbars out at velocity 1 without drive can only reach -1.15 dBFS if
 // every wheel and harmonic peaks at the same instant (the in-phase sum of their amplitudes, worst at
 // MIDI 36); measured over many seeds the loudest key stays near -2 dBFS. ceilPeak below is a guard only.
-const OUT_GAIN = 0.43;
+const OUT_GAIN = 0.78;
 const BUS = 0.22;
 
 function num(name, v, def, lo, hi) {
@@ -107,7 +107,9 @@ export function render({
   const clk = num('click', click, P.click, 0, 1);
 
   const rand = rng(noteSeed(seed, [midi], 'tonewheel-organ'));
-  const os = drv > 0 ? 4 : 2, fs = SR * os;
+  const expr = 0.02 + 0.98 * vel ** 1.7;
+  const effDrv = drv > 0 ? Math.min(1, drv * (0.35 + 1.3 * vel ** 1.5) + 0.5 * vel ** 1.8) : 0.3 * vel ** 2;
+  const os = effDrv > 0.01 ? 4 : 2, fs = SR * os;
   const rampN = Math.max(2, Math.round((0.00008 + (1 - clk) * 0.005) * fs));
   const spreadN = Math.round((0.6 + 2.4 * clk) * 1e-3 * fs);
   const bounce = 0.6 * clk;
@@ -174,9 +176,17 @@ export function render({
   }
 
   let x = SCANNER[vib] ? scanner(bus, fs, SCANNER[vib], rand()) : bus;
-  for (let i = 0; i < n; i++) x[i] = (x[i] * busGain + percBus[i] * BUS) * vel;
-  if (drv > 0) preamp(x, drv);
+  // Push harder into the AO-28 tube preamp as expression rises, producing warm overdrive harmonics.
+  const prePush = 1 + 2.6 * vel ** 1.7;
+  for (let i = 0; i < n; i++) x[i] = (x[i] * busGain + percBus[i] * BUS) * expr * prePush;
+  if (effDrv > 0.01) preamp(x, effDrv);
+  const postTrim = 1 / Math.sqrt(prePush);
+  for (let i = 0; i < n; i++) x[i] *= postTrim;
   let mono = decimate(x, os);
+  // Hammond expression-pedal loudness/tone taper: warmer when pulled back, open & present when pushed.
+  const swellLp = new SVF(SR);
+  swellLp.set(280 + 6000 * vel ** 1.9, 0.65);
+  for (let i = 0; i < mono.length; i++) mono[i] = swellLp.tick(mono[i]);
   dcBlock(mono, 8);
   let out;
   if (rot === 'off') out = [mono, Float64Array.from(mono)];

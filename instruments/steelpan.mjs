@@ -170,6 +170,10 @@ export function render({ midi = 60, velocity = 0.8, duration = 3, seed = 1 }) {
 
   const fade = Math.round(0.03 * SR);
   for (let i = 0; i < fade; i++) out[n - 1 - i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fade);
-  for (let i = 0; i < n; i++) out[i] *= 0.12;
+  const outGain = 1.35;
+  for (let i = 0; i < n; i++) {
+    const s = out[i] * outGain;
+    out[i] = Math.abs(s) > 0.82 ? Math.sign(s) * (0.82 + 0.12 * Math.tanh((Math.abs(s) - 0.82) / 0.12)) : s;
+  }
   return out;
 }

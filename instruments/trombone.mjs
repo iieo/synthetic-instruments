@@ -8,7 +8,7 @@ export const meta = { name: 'Trombone', range: [40, 77], presets: ['open', 'mute
 
 // Output scale outside the feedback loop (does not change tuning). Per preset, so the loudest note
 // of each preset over the whole option range peaks near -3 dBFS.
-const OUT_GAIN = { open: 3.74e-5, mute: 3.01e-5, bucket: 5.93e-5 };
+const OUT_GAIN = { open: 4.2e-5, mute: 3.01e-5, bucket: 5.93e-5 };
 const FROM_AT = 0.05;
 const MAX_PATH = 64;
 

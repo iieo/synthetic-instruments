@@ -14,7 +14,7 @@ export const PRESETS = {
     formant: [[1250, 1.2, 8], [3000, 2, 5]],
     radHp: 600,
     bulb: null,
-    lp: 6500,
+    lp: 6500, dynLp: [1400, 5800],
   },
   'english-horn': {
     nominal: [52, 84],      // E3 to C6, a fifth below the oboe
@@ -30,6 +30,6 @@ export const PRESETS = {
     radHp: 400,
     // Bulb bell: a cavity behind a narrow throat, resonance [Hz, Q, dB] in the radiated sound.
     bulb: [620, 2, 6],
-    lp: 4800,
+    lp: 4800, dynLp: [1050, 4200],
   },
 };

@@ -81,5 +81,5 @@ export function render(args = {}) {
     T0: jit(s.T0, 0.08), mass: jit(s.mass, 0.08),
   };
   const { y } = strike(drums[drum], st, { vel: jit(vel, 0.03), r, tune: 2 ** (tune / 12) });
-  return ceilPeak([finish(y, GAIN[voice])], -0.5)[0];
+  return ceilPeak([finish(y, GAIN[voice], 6, vel)], -0.9)[0];
 }

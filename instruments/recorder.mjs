@@ -9,8 +9,9 @@ const RANGES = { soprano: [72, 98], alto: [65, 91], tenor: [60, 86] };
 export const meta = { name: 'Recorder', range: [60, 98], presets: Object.keys(RANGES), ranges: RANGES, articulation: ['tongue', 'legato'] };
 
 const BASE = {
-  release: 0.04, ring: 0.25, attack: 0.012, vibRate: 5, vibDelay: 0.3, vibRise: 0.4, vib: 0, vibP: 0.04, wander: 0.01,
-  p0: 0.75, p1: 0.25, kick: 0.35, kickT: 0.02, chiff: 4, chiffT: 0.01, puffT: 0.002, puff: 2.5, yuriRate: 0,
+  release: 0.04, ring: 0.25, attack: 0.014, vibRate: 5, vibDelay: 0.3, vibRise: 0.4, vib: 0, vibP: 0.04,
+  vibAmp: 0.05, breathMod: 0.038, pitchWander: 0.0014, roomWet: 0.18, roomDamp: 2200, wander: 0.02,
+  p0: 0.75, p1: 0.25, kick: 0.35, kickT: 0.02, chiff: 4, chiffT: 0.012, puffT: 0.002, puff: 2.5, yuriRate: 0,
 };
 // The windway fixes the jet, so the player has little room for dynamics: velocity changes the
 // pressure only a little (p1), most of it shows up in the level.
@@ -56,11 +57,14 @@ export function render({ midi = 79, velocity = 0.8, duration = 1, seed = 1, pres
   const engine = {
     loopFc: Math.max(P.loopFc + 50 * (midi - RANGES[preset][0]), 2.5 * f), loopGain: 0.93, tauRatio: tauRatio(preset, midi, mode),
     jetGain: 0.4, jetSlope: 1.6, jetBias: P.bias, dqAmt: 0.2, jetLpMul: 3,
-    turbFc: 2000 + 2 * f, turbQ: 0.7, noiseAmt: P.noise, breathAmt: P.breath, breathFc: 3500, breathQ: 0.6, outFc: Math.min(P.outFc, P.outMul * f),
+    turbFc: 2000 + 2 * f, turbQ: 0.7, noiseAmt: P.noise,
+    breathAmt: P.breath * (0.25 + 1.65 * v ** 1.6), breathFc: 3500, breathQ: 0.6,
+    edgeAmt: 0.25 + 0.55 * v ** 1.4, outFc: Math.min(P.outFc, (P.outMul + 0.8) * f),
   };
   const cents = tune.correct ? -tableCents(TUNING[preset], midi, v) : 0;
-  const gain = 3 * P.gain * (523 / f) ** 0.75 * (0.6 + 0.4 * v);
+  const gain = 1.3 * P.gain * (523 / f) ** 0.75 * (0.11 + 0.89 * v ** 1.4);
+  const dynLp = [Math.min(P.outFc, 1.25 * f), Math.min(P.outFc, (P.outMul + 0.8) * f)];
   return jetNote('recorder-' + preset, P, {
-    midi, v, duration: dur, seed, mode, cents, vibrato: vib, tongued: articulation === 'tongue', engine, gain,
+    midi, v, duration: dur, seed, mode, cents, vibrato: vib, tongued: articulation === 'tongue', engine, dynLp, gain,
   });
 }

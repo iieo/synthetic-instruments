@@ -10,8 +10,8 @@ const OS = 4, FS = SR * OS;
 // Bridge segment: 16 samples at 192 kHz are about 2 cm of string at a wave speed near 250 m/s.
 const K = 16;
 const CONTACT = 1;
-// Fixed output scale: the loudest note at velocity 1 over all options peaks near -3 dBFS.
-const OUT_GAIN = 6.98;
+// Fixed output scale: balanced RMS (-22..-25 dB) with soft-ceiling headroom at velocity 1.
+const OUT_GAIN = 21.5;
 // Level offset in dB for jawari 0, 0.1, ..., 1.
 const JAW_DB = [4.67, 4.79, 4.99, 4.0, 1.75, -0.32, -1.63, -2.29, -2.74, -2.99, -3.16];
 
@@ -104,7 +104,7 @@ export function render({
   // A pluck with a given force pulls the string less far the closer it is to the bridge and the
   // shorter the stopped string is, d = F beta (1 - beta) L / T; this keeps the slope at the
   // bridge, which decides the buzz, similar for all notes.
-  const amp = 0.45 * v ** 1.2 * (277 / f0) * beta * (1 - beta) / (0.09 * 0.91);
+  const amp = 0.48 * v ** 1.5 * (277 / f0) * beta * (1 - beta) / (0.09 * 0.91);
   // Wire plectrum about 2 mm wide, transverse wave speed near 250 m/s.
   const excite = pluckWaves(P, beta, 0.002 * (1 + 0.8 * (1 - v)) / 250 * FS);
   for (let i = 0; i < excite.length; i++) excite[i] *= amp;
@@ -148,7 +148,11 @@ export function render({
   // The buzz changes the attack peak strongly and not monotonically with the jawari; this level
   // offset, measured in steps of 0.1, keeps the loudest note near the same peak for every setting.
   const jk = Math.min(9, Math.floor(jaw * 10)), jf = jaw * 10 - jk;
-  const g = OUT_GAIN * 10 ** ((JAW_DB[jk] + jf * (JAW_DB[jk + 1] - JAW_DB[jk])) / 20);
-  for (let i = 0; i < N; i++) out[i] *= g;
+  const g = OUT_GAIN * (0.55 + 0.45 * v ** 1.1) * 10 ** ((JAW_DB[jk] + jf * (JAW_DB[jk + 1] - JAW_DB[jk])) / 20);
+  for (let i = 0; i < N; i++) {
+    const s = out[i] * g;
+    // Transparent soft ceiling above 0.78 to prevent clipping on extreme jawari+vel=1 transients
+    out[i] = Math.abs(s) > 0.78 ? Math.sign(s) * (0.78 + 0.11 * Math.tanh((Math.abs(s) - 0.78) / 0.11)) : s;
+  }
   return edges(out, 0.0005, 0.03);
 }

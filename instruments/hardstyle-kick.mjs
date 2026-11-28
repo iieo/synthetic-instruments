@@ -70,7 +70,7 @@ function voice(p, tone, { fT, vel, r, gate, release, os, swell }) {
     : sweepSine(n, fso, fT, { oct: p.oct * (0.8 + 0.2 * vel), tau: p.tau * (1 + 0.03 * (2 * r() - 1)), chirp: p.chirp, tauC: p.tauC });
 
   const driveTau = swell ? swell.driveTau : p.driveTau, tailTau = swell ? swell.tailTau : p.tailTau;
-  const d0 = 0.7 + 0.3 * vel, kd = Math.exp(-1 / (driveTau * fso));
+  const d0 = 0.25 + 0.9 * vel * vel, kd = Math.exp(-1 / (driveTau * fso));
   let x = new Float64Array(n), e = d0;
   for (let i = 0; i < n; i++) { x[i] = osc[i] * e; e *= kd; }
   x = eq(x, tone.pre, fso);
@@ -93,10 +93,11 @@ function voice(p, tone, { fT, vel, r, gate, release, os, swell }) {
 
   let out = decimate(y, os);
   out = eq(out, tone.post, SR);
+  out = butter(out, 'lp', 280 + 5500 * vel * vel, 2);
   out = butter(out, 'hp', 24, 2);
   if (!swell) {
     const c = click(r, Math.min(out.length, Math.round(0.03 * SR)), { freq: p.clickF, tau: 0.003, tick: p.clickF * 0.6 });
-    for (let i = 0; i < c.length; i++) out[i] += p.click * vel * c[i];
+    for (let i = 0; i < c.length; i++) out[i] += p.click * (vel ** 1.4) * c[i];
   }
   return out;
 }
@@ -115,7 +116,7 @@ export function render({ preset = 'euphoric', midi = 31, velocity = 0.9, seed = 
   const m = Math.max(meta.range[0] - 12, Math.min(meta.range[1] + 12, midi));
   const fT = midiToHz(m);
   const r = rng(seedInt(seed) * 7907 + Math.round(m) * 31 + 5);
-  const gain = p.level * (0.25 + 0.75 * vel);
+  const gain = p.level * 0.85 * (0.05 + 0.95 * vel ** 1.3);
 
   if (!p.swell) {
     const gate = Math.max(0.08, duration ?? p.len);

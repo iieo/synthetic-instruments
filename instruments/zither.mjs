@@ -38,7 +38,7 @@ export const meta = {
 };
 
 const W = 'zither.render';
-const OUT = 1.53;
+const OUT = 1.98;
 
 // Flat box of spruce on a table, sound hole in the middle: a plate whose low modes sit closer
 // together than on a guitar, with the table adding mass and some damping.
@@ -128,24 +128,30 @@ export function render({
   const amp = v ** 1.3;
   const force = new Float64Array(length);
   for (const n of notes) {
-    const f0 = midiToHz(n.midi) * 2 ** ((r() - 0.5) * 1 / 1200);
+    const detuneCents = 0.9 + 0.9 * r();
+    const f0 = midiToHz(n.midi) * 2 ** (((r() - 0.5) * 1 - 0.5 * detuneCents) / 1200);
+    const velCut = Math.min(8800, (280 + 8500 * v ** 2.3) * (0.72 + f0 / 380));
     const stroke = {
       at: n.at, amp: amp * n.amp, beta: Math.min(0.45, P.from * (0.9 + 0.2 * r()) / n.L),
-      widthSec: P.contact * (1 + (1 - v)) * (0.85 + 0.3 * r()) / (2 * n.L * f0) + 0.00002 + P.release, noise: 0.04 * v,
+      widthSec: P.contact * (1 + (1 - v)) * (0.85 + 0.3 * r()) / (2 * n.L * f0) + 0.00002 + P.release,
+      noise: 0.045 * v ** 1.3, velCut,
     };
     const damp = lossCurve(length, { release: duration, releaseT60: 0.15, f0 });
     const y = playString({
-      f0, B: n.B, nDisp: 3, fh: 5000, strokes: [stroke], length, damp, r, decayRatio: 0.5, weakGain: 0.6,
+      f0, B: n.B, nDisp: 3, fh: 5000, strokes: [stroke], length, damp, r, decayRatio: 0.42, weakGain: 0.58, detuneCents,
       t60lo: interp(f0, 131, 8, 880, 3.5) * (0.92 + 0.16 * r()), t60hi: interp(f0, 131, 1.6, 880, 1.0) * n.hi,
     });
     for (let i = 0; i < length; i++) force[i] += y[i];
-    addClick(force, { at: n.at, level: P.click * v * n.amp * 0.1, ms: P.free ? 3 : 1.5, fc: P.free ? 2200 : 5200 + 1500 * r(), q: P.free ? 0.8 : 1.4, r });
+    addClick(force, { at: n.at, level: P.click * v ** 1.5 * n.amp * 0.12, ms: P.free ? 3 : 1.5, fc: P.free ? 2200 : 5200 + 1500 * r(), q: P.free ? 0.8 : 1.4, r });
   }
   const sym = sympathetic(force, notes.map((n) => n.midi), 0.12 * res);
   for (let i = 0; i < length; i++) force[i] += sym[i];
 
   const y = radiate(force, { modes: MODES, direct: 0.45, hp: 110, tilt: 1000, lp: 9000 });
   const g = OUT * P.out;
-  for (let i = 0; i < y.length; i++) y[i] *= g;
+  for (let i = 0; i < y.length; i++) {
+    const sOut = y[i] * g;
+    y[i] = Math.abs(sOut) > 0.85 ? Math.sign(sOut) * (0.85 + 0.1 * Math.tanh((Math.abs(sOut) - 0.85) / 0.1)) : sOut;
+  }
   return edges(y, 0.0005, 0.15);
 }

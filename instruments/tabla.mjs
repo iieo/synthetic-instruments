@@ -1,5 +1,5 @@
 import { SR, midiToHz, rng } from '../lib/audio.mjs';
-import { noteSeed } from './synth/dsp.mjs';
+import { noteSeed, ceilPeak } from './synth/dsp.mjs';
 import { biquad, contactWeight, hertzT, edges, trimTail } from './drums/dsp.mjs';
 import { loadedModes, syahiDensity, layeredDensity, shapeAt } from './tabla/membrane.mjs';
 
@@ -25,7 +25,7 @@ const cache = new Map();
 function head(name) {
   if (cache.has(name)) return cache.get(name);
   const d = DRUMS[name];
-  const raw = loadedModes(d.density, { mMax: 14, kMax: d.kMax, N: 300, G: 100 });
+  const raw = loadedModes(d.density, { mMax: 14, kMax: d.kMax, N: 120, G: 80 });
   const k0 = raw[0].k;
   // Small, fixed irregularities of the real head: each degenerate pair is split slightly.
   const r = rng(name === 'dayan' ? 1729 : 4104);
@@ -54,8 +54,8 @@ const STROKES = {
 const COMBOS = { dha: ['na', 'ge'], dhin: ['tin', 'ge'] };
 // Per-stroke gains put the loudest single stroke (any tuning, seed and glide at velocity 1) near -3 dBFS;
 // COMBO_GAIN does the same for the two-handed strokes.
-const STROKE_GAIN = { na: 2.975, tin: 2.522, tun: 1.26, te: 1.755, ge: 0.378, 'ge-glide': 0.313, ka: 0.837 };
-const COMBO_GAIN = { dha: 0.843, dhin: 0.734 };
+const STROKE_GAIN = { na: 16.5, tin: 13.5, tun: 6.5, te: 8.8, ge: 1.9, 'ge-glide': 1.65, ka: 3.9 };
+const COMBO_GAIN = { dha: 0.78, dhin: 0.68 };
 
 function baseT60(drum, m, f, f0) {
   const x = f / f0;
@@ -66,10 +66,11 @@ function baseT60(drum, m, f, f0) {
 
 function stroke(name, f0, vel, r, glide) {
   const s = STROKES[name], H = head(s.drum);
-  const T = hertzT(s.T0 * (0.92 + 0.16 * r()), vel);
+  const vAmp = 0.04 + 0.96 * vel ** 1.32;
+  const T = hertzT(s.T0 * (1.38 - 0.42 * vel) * (0.92 + 0.16 * r()), vel);
   const theta = s.theta[0] + (s.theta[1] - s.theta[0]) * r();
   const rs = clamp(s.rs + 0.03 * (2 * r() - 1), 0, 0.98);
-  const ring = s.closed ? 0.5 : 4;
+  const ring = s.closed ? 0.5 : 3.2;
   const n = Math.round(ring * SR);
 
   // Common frequency factor: tension modulation by the stroke amplitude, and for the glide stroke the palm
@@ -100,7 +101,7 @@ function stroke(name, f0, vel, r, glide) {
       const u = shapeAt(md, rs);
       // A multipole of order m radiates with an amplitude efficiency of about (ka)^m while ka < 1.
       const ka = (TAU * f * H.radius) / 343;
-      let a = vel * u * ang * Math.min(1, ka ** md.m) * contactWeight(f, T);
+      let a = vAmp * u * ang * Math.min(1, ka ** md.m) * contactWeight(f, T);
       a *= 0.9 + 0.2 * r();
       if (Math.abs(a) < 1e-5) continue;
       let alpha = 6.907755 / (baseT60(s.drum, md.m, f, f0) * s.t60);
@@ -130,8 +131,8 @@ function stroke(name, f0, vel, r, glide) {
     const env = i < nc ? Math.sin((Math.PI * i) / (2 * nc)) ** 2 : Math.exp(-(i - nc) / (0.002 * SR));
     nz[i] = (2 * r() - 1) * env;
   }
-  const bp = biquad(biquad(nz, 'bp', fc * (0.95 + 0.1 * r()), q), 'lp', 5000, 0.7);
-  const gs = sl * vel ** 1.5 * 0.6;
+  const bp = biquad(biquad(nz, 'bp', fc * (0.72 + 0.45 * vel) * (0.95 + 0.1 * r()), q), 'lp', 3000 + 4200 * vel, 0.7);
+  const gs = sl * vAmp * (0.45 + 0.75 * vel) * 0.7;
   const g = STROKE_GAIN[name];
   for (let i = 0; i < n; i++) out[i] += gs * bp[i];
   for (let i = 0; i < n; i++) out[i] *= g;
@@ -169,6 +170,18 @@ export function render({ voice = 'na', midi = 62, velocity = 0.8, seed = 1, glid
   // Strongly damped strokes would otherwise leave a net pressure offset; a closed air volume cannot radiate DC.
   // Fourth order and after the fade in, so the stroke keeps no net area and repeated strokes leave no drift.
   y = biquad(biquad(y, 'hp', 25, 0.5412), 'hp', 25, 1.3066);
-  const t = trimTail(y, -70);
-  return edges(t, 4, Math.min(0.04 * SR, t.length * 0.2));
+  y = biquad(y, 'lp', clamp(2200 + 9800 * vel ** 1.3, 1800, 12000), 0.707);
+  // Subtle room early reflections for natural acoustic depth.
+  const rm = new Float64Array(y.length);
+  for (const [d, rg] of [[Math.round(0.008 * SR), 0.5], [Math.round(0.0165 * SR), 0.3], [Math.round(0.027 * SR), 0.18]]) {
+    for (let i = d; i < y.length; i++) rm[i] += rg * y[i - d];
+  }
+  const rLp = biquad(rm, 'lp', 3400, 0.7);
+  const vRef = Math.max(0.15, 0.04 + 0.96 * vel ** 1.32);
+  for (let i = 0; i < y.length; i++) {
+    const s = y[i] + 0.16 * rLp[i];
+    y[i] = s / (1 + (0.55 * Math.abs(s)) / vRef);
+  }
+  const t = trimTail(y, -55);
+  return ceilPeak([edges(t, 4, Math.min(0.04 * SR, t.length * 0.2))], -0.9)[0];
 }

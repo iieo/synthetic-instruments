@@ -55,13 +55,13 @@ export function render({ midi = 60, velocity = 0.8, duration = 0.5, preset = 'fu
   const f0 = midiToHz(midi);
   const L = 0.7 * 2 ** (-(midi - 29) / 29.5);
   const B = Math.min(6e-4, 2e-5 * 2 ** ((midi - 29) / 14)) * (0.95 + 0.1 * rand());
-  const h = 0.25 + 0.75 * vel;
+  const h = 0.08 + 0.92 * vel ** 1.32;
   // The rubber tip flattens against the string: a harder blow makes the contact stiffer and brighter.
-  const fc = 800 + 2600 * vel * (0.95 + 0.1 * rand());
+  const fc = 550 + 3400 * vel ** 1.3 * (0.95 + 0.1 * rand());
   const T1 = logInterp(HELD_T60, f0);
   const relT60 = 0.05 + 0.04 * (110 / f0) ** 0.3;
   // Rise time of the tangent pressing the string onto the anvil.
-  const nRise = Math.max(4, Math.round(Math.min(0.00015 + 0.00025 * (1 - vel), 0.35 / f0) * SR));
+  const nRise = Math.max(3, Math.round(Math.min(0.00012 + 0.0003 * (1 - vel), 0.35 / f0) * SR));
 
   const nRel = Math.round(0.003 * SR);
   const t0 = 1;
@@ -124,13 +124,14 @@ export function render({ midi = 60, velocity = 0.8, duration = 0.5, preset = 'fu
     return s;
   };
   let y = new Float64Array(n);
+  const nl = PICKUP_NL * (0.65 + 0.75 * vel);
   for (let k = 0; k < 2; k++) {
     const g = P.pickups[k];
     if (!g) continue;
     let prev = 0;
     for (let i = 0; i < n; i++) {
       const s = conv(u[k], kerA, i) + (i >= rel ? conv(r[k], kerR, i) : 0);
-      const flux = s + PICKUP_NL * s * s;
+      const flux = s + nl * s * s;
       // The coil voltage is the time derivative of the flux.
       y[i] += g * (flux - prev) * (SR / (2 * Math.PI * 440));
       prev = flux;
@@ -140,7 +141,10 @@ export function render({ midi = 60, velocity = 0.8, duration = 0.5, preset = 'fu
   y = toneStack(y, P.filter);
   // Short treble strings put the fixed coils relatively further from the bridge; level that out.
   const gain = OUT_GAIN * 10 ** (P.level / 20) * (L / 0.7) ** 0.6;
-  for (let i = 0; i < n; i++) y[i] *= gain;
+  for (let i = 0; i < n; i++) {
+    const s = y[i] * gain;
+    y[i] = Math.abs(s) > 0.85 ? Math.sign(s) * (0.85 + 0.08 * Math.tanh((Math.abs(s) - 0.85) / 0.08)) : s;
+  }
   const fade = Math.round(0.01 * SR);
   for (let i = 0; i < fade; i++) y[n - 1 - i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fade);
   y[0] = 0;

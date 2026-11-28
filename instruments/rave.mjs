@@ -6,6 +6,7 @@ import { seedInt } from './synth/dsp.mjs';
 export const meta = { name: 'Rave Synth', presets: ['stab', 'whoop', 'screech', 'pad'] };
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const velAmp = (v) => 0.05 + 0.95 * v ** 1.25;
 
 // `bend` may be a number, a function of time, or breakpoints [[t, semitones], ...] joined linearly.
 function bendFn(bend) {
@@ -67,17 +68,18 @@ function stab({ notes, v, duration, r, bend, glide }) {
   const n = Math.round((gate + rel + 0.03) * fs);
   const pm = pitchRatio(n, fs, bend, glide ?? 0);
   const L = new Float64Array(n), R = new Float64Array(n);
-  const lvl = 0.55 / Math.sqrt(notes.length);
+  const lvl = 0.65 / Math.sqrt(notes.length);
   for (const m of notes) oscStack(L, R, { fs, f0: midiToHz(m), pm, r, voices: 7, spread: 34, mix: 0.75, width: 0.85, level: lvl });
   const fl = new Ladder(fs), fr = new Ladder(fs);
   const env = envelope({ a: 0.0015, d: 0.16, s: 0.55, r: rel, gate });
   const root = midiToHz(Math.min(...notes));
-  const fBase = 220 + 0.8 * root, fEnv = 2200 + 9000 * v * v;
+  const fBase = 160 + 140 * v + 0.8 * root, fEnv = 1400 + 10000 * v * v;
+  const va = velAmp(v);
   for (let i = 0; i < n; i++) {
     const t = i / fs;
     const fc = fBase + fEnv * Math.exp(-t / 0.1);
     fl.set(fc, 0.38); fr.set(fc, 0.38);
-    const g = env(t) * (0.6 + 0.4 * v);
+    const g = env(t) * va;
     L[i] = fl.tick(L[i], 2.2) * g;
     R[i] = fr.tick(R[i], 2.2) * g;
   }
@@ -105,11 +107,12 @@ function whoop({ notes, v, duration, r, bend, glide }) {
   }
   const fl = new Ladder(fs), fr = new Ladder(fs);
   const env = envelope({ a: 0.004, d: 0.6, s: 0.85, r: rel, gate });
+  const va = velAmp(v);
   for (let i = 0; i < n; i++) {
     const t = i / fs;
-    const fc = 3200 + (2000 + 6000 * v) * Math.exp(-t / 0.35);
+    const fc = 1800 + 1800 * v + (1500 + 6500 * v) * Math.exp(-t / 0.35);
     fl.set(fc, 0.12); fr.set(fc, 0.12);
-    const g = env(t) * (0.6 + 0.4 * v);
+    const g = env(t) * va;
     L[i] = fl.tick(L[i], 3) * g;
     R[i] = fr.tick(R[i], 3) * g;
   }
@@ -148,7 +151,7 @@ function screech({ notes, v, duration, r, bend, glide }) {
     const fBP = 350 * 2 ** (4.2 * sw + 0.35 * lfo);
     const fN = 3200 * 2 ** (-2.2 * sw - 0.25 * lfo);
     bpL.set(fBP, 7); bpR.set(fBP * 1.03, 7); nL.set(fN, 1.2); nR.set(fN * 0.97, 1.2);
-    const g = env(t);
+    const g = env(t) * velAmp(v);
     const chans = [[L, bpL, nL, pL], [R, bpR, nR, pR]];
     for (const [X, bp, nt, post] of chans) {
       const x = X[i] * ((1 - rm) + rm * ring);
@@ -181,7 +184,7 @@ function pad({ notes, v, duration, r, bend, glide }) {
     const swell = clamp(t / (2 * a + 0.5), 0, 1);
     const fc = 380 + 900 * v * swell + 350 * (0.5 + 0.5 * Math.sin(2 * Math.PI * (0.12 * t + lfoPh)));
     fl.set(fc, 0.28); fr.set(fc, 0.28);
-    const g = env(t);
+    const g = env(t) * velAmp(v);
     L[i] = fl.tick(L[i], 1.3) * g;
     R[i] = fr.tick(R[i], 1.3) * g;
   }

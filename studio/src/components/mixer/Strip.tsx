@@ -4,24 +4,27 @@ import { memo, useRef, useState } from 'react';
 import { ArrowUp, Cable, Check, Headphones, Mic, Palette, Pencil, Route, Sparkles, Split, Trash2, VolumeX } from 'lucide-react';
 import { ChannelToggle } from '@/components/ui/channel-toggle';
 import {
-  ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuSub,
-  ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger,
+  ContextMenu, ContextMenuCheckboxItem, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuShortcut,
+  ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger,
 } from '@/components/ui/context-menu';
 import { PanControl } from '@/components/ui/pan-control';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AudioConfigProvider } from '@/hooks/use-audio-config';
-import { PALETTE } from '@/lib/model/defaults';
+import { createMixerTrack, PALETTE } from '@/lib/model/defaults';
 import { MASTER_ID, type MixerTrack } from '@/lib/model/types';
 import { useStudio } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { AiMenu, type Point } from '../pianoroll/AiMenu';
 import { mixerAiItems, trackLabel } from './ai';
-import { StripFader, StripMeter } from './controls';
+import { kbd } from '../shell/shortcuts';
+import { StripFader, StripMeter, ValueMenu } from './controls';
 import { formatDb } from './frame';
 import { useMixerUi } from './state';
 import { Tip } from './Tip';
 
 export const FADER_H = 150;
+
+const { volume: DEFAULT_VOLUME, pan: DEFAULT_PAN } = createMixerTrack();
 
 interface StripProps {
   track: MixerTrack;
@@ -110,6 +113,17 @@ export const Strip = memo(function Strip({ track: t, index, selected, source, ou
               </ContextMenuItem>
             ))}
             <ContextMenuSeparator />
+            <ContextMenuCheckboxItem className="h-7 text-xs" checked={t.mute} onCheckedChange={(on) => a.updateMixerTrack(t.id, { mute: on })}>
+              Stumm
+              <ContextMenuShortcut className="text-2xs">{kbd('mx:mute')}</ContextMenuShortcut>
+            </ContextMenuCheckboxItem>
+            {!isMaster && (
+              <ContextMenuCheckboxItem className="h-7 text-xs" checked={t.solo} onCheckedChange={(on) => a.updateMixerTrack(t.id, { solo: on })}>
+                Solo
+                <ContextMenuShortcut className="text-2xs">{kbd('mx:solo')}</ContextMenuShortcut>
+              </ContextMenuCheckboxItem>
+            )}
+            <ContextMenuSeparator />
             <ContextMenuItem className="h-7 text-xs" onSelect={() => setEditing(true)}>
               <Pencil /> Umbenennen
             </ContextMenuItem>
@@ -167,25 +181,37 @@ export const Strip = memo(function Strip({ track: t, index, selected, source, ou
         </ContextMenu>
         {aiMenu && <AiMenu x={aiMenu.x} y={aiMenu.y} header={trackLabel(t)} items={mixerAiItems(t)} onClose={() => setAiMenu(null)} />}
 
-        <Tip label={`Panorama ${panText(t.pan)}. Doppelklick: Mitte`}>
-          <PanControl
-            size="sm"
-            value={t.pan}
-            aria-label="Panorama"
-            className="w-full px-0.5"
-            onValueChange={(v) => a.updateMixerTrack(t.id, { pan: Math.abs(v) < 0.01 ? 0 : v })}
-          />
-        </Tip>
+        <ValueMenu
+          label={`${t.name} · Panorama`} className="w-full" automation={`mixer/${t.id}/pan`}
+          items={[{ label: 'Auf Standard zurücksetzen', hint: 'Mitte', onSelect: () => a.updateMixerTrack(t.id, { pan: DEFAULT_PAN }) }]}
+        >
+          <Tip label={`Panorama ${panText(t.pan)}. Doppelklick: Mitte, Rechtsklick: Menü`}>
+            <PanControl
+              size="sm"
+              value={t.pan}
+              aria-label="Panorama"
+              className="w-full px-0.5"
+              onValueChange={(v) => a.updateMixerTrack(t.id, { pan: Math.abs(v) < 0.01 ? 0 : v })}
+            />
+          </Tip>
+        </ValueMenu>
         <div className="font-mono text-2xs leading-none text-muted-foreground tabular-nums">{t.pan === 0 ? 'C' : `${t.pan < 0 ? 'L' : 'R'}${Math.round(Math.abs(t.pan) * 100)}`}</div>
 
-        <div className="flex items-stretch gap-1" title="Lautstärke: ziehen, Doppelklick auf den Regler setzt 0 dB, Alt zieht fein">
+        <ValueMenu
+          label={`${t.name} · Lautstärke`} className="flex items-stretch gap-1" automation={`mixer/${t.id}/volume`}
+          title="Lautstärke: ziehen, Doppelklick auf den Regler setzt 0 dB, Alt zieht fein, Rechtsklick: Menü"
+          items={[
+            { label: 'Auf Standard zurücksetzen', hint: `${formatDb(DEFAULT_VOLUME)} dB`, onSelect: () => a.updateMixerTrack(t.id, { volume: DEFAULT_VOLUME }) },
+            { label: 'Auf 0 dB setzen', hint: '0 dB', onSelect: () => a.updateMixerTrack(t.id, { volume: 1 }) },
+          ]}
+        >
           <StripFader gain={t.volume} height={faderHeight} label={`Lautstärke ${t.name}`} onChange={(v) => a.updateMixerTrack(t.id, { volume: v })} />
           <StripMeter trackId={t.id} height={faderHeight} />
-        </div>
+        </ValueMenu>
         <div className="w-full rounded-sm bg-field text-center font-mono text-2xs leading-5 text-foreground tabular-nums">{formatDb(t.volume)} dB</div>
 
         <div className="flex w-full justify-between">
-          <Tip label={t.mute ? 'Stumm. Klick schaltet ein' : 'Stumm schalten'} kbd="M">
+          <Tip label={t.mute ? 'Stumm. Klick schaltet ein' : 'Stumm schalten'} kbd={kbd('mx:mute')}>
             <ChannelToggle
               size="sm" tone="mute" pressed={t.mute}
               aria-label={t.mute ? 'Spur einschalten' : 'Spur stummschalten'}
@@ -195,7 +221,7 @@ export const Strip = memo(function Strip({ track: t, index, selected, source, ou
               <VolumeX />
             </ChannelToggle>
           </Tip>
-          <Tip label={isMaster ? 'Der Master hat kein Solo' : t.solo ? 'Solo an. Klick hebt auf' : 'Solo'}>
+          <Tip label={isMaster ? 'Der Master hat kein Solo' : t.solo ? 'Solo an. Klick hebt auf' : 'Solo'} kbd={isMaster ? undefined : kbd('mx:solo')}>
             <span>
               <ChannelToggle
                 size="sm" tone="solo" pressed={t.solo} disabled={isMaster}

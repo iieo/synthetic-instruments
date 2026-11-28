@@ -1,5 +1,5 @@
 import { SR, rng } from '../lib/audio.mjs';
-import { clamp, fadeIn, fadeOut, noteSeed } from './synth/dsp.mjs';
+import { clamp, OnePole, fadeIn, fadeOut, noteSeed } from './synth/dsp.mjs';
 import { StepRenderer, HALF } from './square-chip/blep.mjs';
 import * as E from './beeper/engines.mjs';
 import { cone, piezo } from './beeper/speaker.mjs';
@@ -73,8 +73,9 @@ export function render({ midi = 60, velocity = 0.8, duration = 0.5, seed = 1, pr
   for (let i = 0; i < edges.length; i += 2) r.step(PAD + off + edges[i] * SR / E.CPU, edges[i + 1]);
   const y = P.speaker(r.finish());
 
-  const g = GAIN[preset] * vel;
-  for (let i = 0; i < y.length; i++) y[i] *= g;
+  const lp = new OnePole(2400 + 11600 * vel * vel);
+  const g = GAIN[preset] * (0.04 + 0.96 * vel ** 1.25);
+  for (let i = 0; i < y.length; i++) y[i] = lp.lp(y[i]) * g;
   fadeIn([y], PAD / SR);
   fadeOut([y], 0.003);
   return y;

@@ -101,11 +101,11 @@ export function render({
 
   if (!sample) for (let i = 0; i < n; i++) y[i] *= env((i - PAD) / SR);
   const filters = P.filters.map(makeFilter);
-  const out = new OnePole(20), g = P.gain * vel;
+  const out = new OnePole(20), lp = new OnePole(2000 + 10000 * vel * vel), g = P.gain * 0.85 * (0.04 + 0.96 * vel ** 1.25);
   for (let i = 0; i < n; i++) {
     let v = y[i];
     for (const f of filters) v = f(v);
-    y[i] = out.hp(v) * g;
+    y[i] = lp.lp(out.hp(v)) * g;
   }
   fadeOut([y], 0.004);
   return y;

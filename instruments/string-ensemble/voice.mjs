@@ -22,20 +22,24 @@ export function bowedVoice(p) {
   const damp = new Float64Array(n);
   const fNom = midiToHz(midi);
   const ear = -4 * smooth(Math.log2(fNom / 350) / 2.5);
-  const speed = (cfg.vMin + (cfg.vMax - cfg.vMin) * vel ** 1.4) * p.speed;
+  const velExp = cfg.velExp ?? 1.55;
+  const speed = (cfg.vMin + (cfg.vMax - cfg.vMin) * vel ** velExp) * p.speed;
   const press = cfg.pressure * highRelief(fNom) * p.pressure;
   const beta = p.beta;
+  const velHfLoss = cfg.velHfLoss ?? 0.30;
+  const catchRatio = preset === 'legato' ? (cfg.catchRatio ?? 0.28) : 0.45;
+  const catchS = Math.max(1, Math.round((preset === 'legato' ? (cfg.catchTime ?? 0.012) : 0.008) * SR));
 
   const playS = strokeSeconds(preset, dur, fNom);
   const play = Math.round(playS * SR);
-  let attack, accent = 0.3;
-  if (preset === 'staccato') { attack = Math.max(0.018, 5 / fNom); accent = 0.6; }
+  let attack, accent = 0.22;
+  if (preset === 'staccato') { attack = Math.max(0.018, 5 / fNom); accent = 0.5; }
   else {
     // A short note is played with a quick, accented bow start, otherwise the bow would leave the
     // string before the stick-slip motion has built up.
-    attack = preset === 'tremolo' ? Math.max(0.03, 6 / fNom) : Math.max(p.attack, 12 / fNom);
-    attack = Math.min(attack, Math.max(Math.max(0.018, 5 / fNom), 0.35 * playS));
-    accent += 0.3 * (1 - smooth((playS - 0.15) / 0.35));
+    attack = preset === 'tremolo' ? Math.max(0.03, 6 / fNom) : Math.max(p.attack, 10 / fNom);
+    attack = Math.min(attack, Math.max(Math.max(0.018, 5 / fNom), 0.45 * playS));
+    accent += 0.25 * (1 - smooth((playS - 0.15) / 0.35));
   }
   const aS = Math.max(1, Math.round(attack * SR));
   const outS = Math.min(preset === 'staccato' ? 0.02 : 0.06, 0.3 * playS);
@@ -43,20 +47,28 @@ export function bowedVoice(p) {
   const end = start + play;
 
   const ph0 = rand() * 2 * Math.PI, wob = rand() * 6.28;
+  const bp1 = rand() * 6.28, bp2 = rand() * 6.28;
+  const bf1 = 0.8 + 0.5 * rand(), bf2 = 2.0 + 0.7 * rand();
   let ph = ph0;
   const { rate, depth, delay } = p.vib;
   const tremRate = p.trem;
   let tph = rand();
+  const swellArr = new Float64Array(n);
+  const catchEnv = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     const t = (i - start) / SR;
     ph += (2 * Math.PI * rate * (1 + 0.04 * Math.sin(0.9 * t + wob))) / SR;
-    const vd = preset === 'legato' ? depth * smooth((t - delay) / 0.4) * smooth((end - i) / (0.08 * SR)) : preset === 'tremolo' ? 0.3 * depth : 0;
+    const vd = preset === 'legato' ? depth * smooth((t - delay) / 0.35) * smooth((end - i) / (0.08 * SR)) : preset === 'tremolo' ? 0.3 * depth : 0;
     const drift = 0.8 * Math.sin(0.27 * t + wob);
     f0[i] = midiToHz(midi + (cents + ear + drift + vd * Math.sin(ph)) / 100);
     if (i < start || i >= end + lift) continue;
     const tin = i - start;
-    const envIn = smooth(tin / aS);
-    let dir = 1, sp = speed;
+    const tSec = tin / SR;
+    const envCatch = smooth(tin / catchS);
+    const envSwell = catchRatio + (1 - catchRatio) * smooth(tin / aS);
+    const envIn = envCatch * envSwell;
+    const mod = 1 + 0.18 * smooth(tSec / 0.15) * (0.65 * Math.sin(2 * Math.PI * bf1 * tSec + bp1) + 0.35 * Math.sin(2 * Math.PI * bf2 * tSec + bp2));
+    let dir = 1, sp = speed * mod;
     if (preset === 'tremolo') {
       // Alternating short strokes; the bow passes through zero speed at each change of direction.
       tph += tremRate / SR;
@@ -65,12 +77,15 @@ export function bowedVoice(p) {
       sp = speed * Math.min(1, Math.abs(Math.sin(2 * Math.PI * u)) * 2.2);
     }
     const envOut = smooth((end - i) / (outS * SR));
-    vb[i] = dir * sp * envIn * envOut;
-    v0s[i] = cfg.v0 * speed;
-    const acc = 1 + accent * (1 - smooth(tin / (aS * 2)));
-    const fIn = smooth(tin / Math.max(1, Math.round(aS * 0.3)));
+    const instSpeed = Math.max(cfg.vMin * 0.5, sp * envIn * envOut);
+    vb[i] = dir * instSpeed;
+    swellArr[i] = envSwell * mod;
+    catchEnv[i] = Math.exp(-tSec / 0.022) * (1 - Math.exp(-tSec / 0.002));
+    v0s[i] = cfg.v0 * Math.max(cfg.vMin * 0.8, instSpeed);
+    const acc = 1 + accent * (1 - smooth(tin / (aS * 1.5)));
+    const fIn = smooth(tin / Math.max(1, Math.round(catchS * 1.15)));
     const fOut = smooth((end + lift - i) / lift);
-    k[i] = ((press * speed) / beta) * acc * fIn * fOut;
+    k[i] = ((press * Math.max(cfg.vMin * 0.6, instSpeed)) / beta) * acc * fIn * fOut;
   }
   for (let i = 0; i < n; i++) if (i < start) v0s[i] = cfg.v0 * speed;
   // After the stroke the player stops the string: the bow rests on it (staccato) or a finger lifts.
@@ -79,12 +94,30 @@ export function bowedVoice(p) {
   const t60 = sec.t60, tRel = preset === 'staccato' ? 0.08 : 0.3;
   const loss = (f, i) => {
     const gd = damp[i] > 0 ? 10 ** ((-3 / (tRel * f)) * damp[i]) : 1;
-    return { g: 10 ** (-3 / (t60 * f)), a: cfg.hfLoss, gN: 0.9995 * gd, aN: 0.02 };
+    const dEff = Math.min(1.15, vel * Math.max(0.3, swellArr[i]));
+    const aB = Math.min(0.88, Math.max(0.06, cfg.hfLoss + velHfLoss * (0.78 - dEff)));
+    return { g: 10 ** (-3 / (t60 * f)), a: aB, gN: 0.9995 * gd, aN: 0.02 };
   };
-  return bowString({ f0, vb, k, v0s }, {
+  const force = bowString({ f0, vb, k, v0s }, {
     beta, noise: cfg.bowNoise * 1.5, rnd: rand, loss, muS: cfg.muS, muD: cfg.muD,
     torsion: cfg.torsion, torsionSpeed: cfg.torsionSpeed, torsionLoss: cfg.torsionLoss,
   });
+  // Subtle rosin air + bow catch transient per voice
+  const rosinAir = (cfg.rosinAir ?? 0.008) * 0.7;
+  const rosinCatch = (cfg.rosinCatch ?? 0.024) * 0.7;
+  let hp = 0, lp = 0, prevN = 0;
+  const aHp = Math.exp((-2 * Math.PI * 1400) / SR);
+  const aLp = Math.exp((-2 * Math.PI * 6500) / SR);
+  for (let i = start; i < n; i++) {
+    const av = Math.abs(vb[i]);
+    if (av <= 1e-6 && catchEnv[i] <= 1e-5) continue;
+    const wn = (rand() - 0.5) * 2;
+    hp = aHp * (hp + wn - prevN);
+    prevN = wn;
+    lp = (1 - aLp) * hp + aLp * lp;
+    force[i] += lp * (rosinAir * av * (0.15 + 0.95 * vel * vel) + rosinCatch * catchEnv[i] * speed * (0.3 + 0.7 * vel));
+  }
+  return force;
 }
 
 // Pizzicato: the finger pulls the string aside at relative position beta and lets go. The bridge

@@ -18,8 +18,8 @@ export const tune = {
   lam: 0.88, qLip: 5, mu: 3, fRef: 262, muExp: 1.5,
   gR: 0.94, bellFc: 800, bellQ: 0.5,
   p0: 600, p0Exp: 1.2, p1: 11000, pExp: 0.2,
-  kick: 1.5, over: 0.5,
-  noise: 0.03,
+  kick: 0.85, over: 0.1,
+  noise: 0.016,
   correct: true,
 };
 
@@ -57,13 +57,19 @@ export function play({ plan, v0, v1, duration, seed, vibrato, tongue, muteFilter
   const fwd = SLICES * SLICE_LEN;
   const ret = new Delay(Math.ceil(RS / (F1 * 2 ** (-6.6 / 12)) * 1.05) + 16);
 
-  const wanderP = new Wander(rand, 3, RS), wanderL = new Wander(rand, 1.5, RS);
-  const turbHp = new OnePoleHP(300, RS), turbLp = new OnePoleLP(3500, RS);
-  const vibDepth = vibrato === undefined ? (duration > 0.8 ? 0.5 : 0) : vibrato;
-  const vibRate = 5 + 0.6 * (rand() - 0.5);
-  const vibDelay = Math.min(0.5, duration * 0.35);
-  const outHp = new OnePoleHP(30, RS), outLp = new OnePoleLP(12000, RS);
+  const wanderP = new Wander(rand, 2.2, RS), wanderL = new Wander(rand, 1.4, RS);
+  const turbHp = new OnePoleHP(260, RS), turbLp = new OnePoleLP(2100, RS);
+  const vibDepth = vibrato === undefined ? (duration > 0.6 ? 0.55 : 0) : vibrato;
+  const vibRate = 4.8 + 0.6 * (rand() - 0.5);
+  const vibDelay = Math.min(0.4, duration * 0.28);
+  const breathRate = 1.7 + 0.7 * rand();
+  const breathPhase = 2 * Math.PI * rand();
+  const outHp = new OnePoleHP(170, RS);
+  const bodyPeak = Biquad.peak(500, 0.8, 6.0, RS);
+  const radDyn = new OnePoleLP(800, RS);
+  const outLp = new OnePoleLP(4500, RS);
   const out = new Float64Array(total);
+  const lowRad = 0.0;
 
   // Block-rate control values, linearly interpolated per sample.
   const ctl = (t, v) => {
@@ -80,13 +86,15 @@ export function play({ plan, v0, v1, duration, seed, vibrato, tongue, muteFilter
   };
 
   const p0 = ctl(0, clampV(v0));
+  const radLp2 = Biquad.lowpass(Math.min(1800, Math.max(920, p0.f * 3.8 + 200)), 0.6, RS);
   const pressure = (v, f) => T.p0 * (f / 116.5) ** T.p0Exp + T.p1 * v ** 2.2 * (f / 116.5) ** T.pExp;
   const muOf = (f) => T.mu * (T.fRef / f) ** T.muExp;
-  let logN = p0.logN, pm = 0, y = 0, yv = 0;
-  const attackTc = 0.008 + 0.03 * (1 - tg);
+  let logN = p0.logN, pm = 0, y = 0, yv = 0, envBloom = 0;
+  const attackTc = (0.026 * (175 / p0.f) ** 0.35) + 0.028 * (1 - tg);
+  const bloomAlpha = 1 - Math.exp(-1 / (Math.max(0.055, attackTc * 1.8) * RS));
   {
     const f = p0.f, wl = 2 * Math.PI * f * T.lam;
-    y = (0.5 + (T.kick - 0.5) * tg) * pressure(clampV(v0), f) / (muOf(f) * wl * wl);
+    y = (0.35 + (T.kick - 0.35) * tg) * pressure(clampV(v0), f) / (muOf(f) * wl * wl);
   }
   let cA = p0, cB = p0;
   const nAlpha = 1 - Math.exp(-1 / (0.012 * RS));
@@ -109,10 +117,13 @@ export function play({ plan, v0, v1, duration, seed, vibrato, tongue, muteFilter
 
     const sounding = i < noteEnd;
     const P = pressure(vNow, f);
-    const target = sounding ? P * (1 + tg * T.over * Math.exp(-t / 0.03)) : 0;
-    const vib = vibDepth ? vibDepth * smooth((t - vibDelay) / 0.4) * Math.sin(2 * Math.PI * vibRate * t) : 0;
+    const target = sounding ? P * (1 + tg * T.over * Math.exp(-t / 0.04)) : 0;
+    const vib = vibDepth ? vibDepth * smooth((t - vibDelay) / 0.35) * Math.sin(2 * Math.PI * vibRate * t) : 0;
+    const breath = 0.055 * Math.sin(2 * Math.PI * breathRate * t + breathPhase) * smooth(t / 0.18);
+    const wp = wanderP.tick();
     const tc = sounding ? attackTc : release;
-    pm += (target * (1 + 0.012 * wanderP.tick() + 0.04 * vib) - pm) * (1 - Math.exp(-1 / (tc * RS)));
+    pm += (target * (1 + 0.045 * wp + 0.08 * vib + breath) - pm) * (1 - Math.exp(-1 / (tc * RS)));
+    envBloom += ((sounding ? 1 : 0.4) - envBloom) * bloomAlpha;
 
     const pminus = ret.read(len);
     const h = y > 0 ? y : 0;
@@ -127,7 +138,7 @@ export function play({ plan, v0, v1, duration, seed, vibrato, tongue, muteFilter
     const p = 2 * pminus + ZC * u;
     const pplus = pminus + ZC * u;
 
-    const wl = 2 * Math.PI * f * T.lam * (1 + 0.0015 * wanderL.tick() + 0.06 * vib);
+    const wl = 2 * Math.PI * f * T.lam * (1 + 0.0014 * wanderL.tick() + 0.02 * vib);
     const mu = muOf(f);
     yv += ((pm - p) / mu - (wl / T.qLip) * yv - wl * wl * y) / RS;
     y += yv / RS;
@@ -136,9 +147,26 @@ export function play({ plan, v0, v1, duration, seed, vibrato, tongue, muteFilter
     for (let j = 0; j < SLICES; j++) s = slices[j].tick(s);
     const lp = bellLp.tick(s);
     ret.write(T.gR * pedalHp.tick(lp));
-    let o = outLp.tick(outHp.tick(s - lp));
+    if ((i & 31) === 0) {
+      const dynFc = (260 + 820 * vNow ** 1.8) * (0.42 + 0.58 * envBloom) + f * 1.4;
+      radDyn.set(Math.min(3400, dynFc));
+    }
+    let o = outHp.tick(s - lp + lowRad * lp);
+    o = outLp.tick(radDyn.tick(radLp2.tick(bodyPeak.tick(o))));
+    o *= 1 + 0.13 * vib + 0.095 * breath + 0.04 * wp;
     for (const mf of muteFilters) o = mf.tick(o);
-    out[i] = o;
+    out[i] = o * (175 / f) ** 0.35;
   }
-  return decimate(out, OS);
+  const y48 = decimate(out, OS);
+  // Subtle acoustic room early reflections (warm hall body).
+  const erD1 = Math.round(0.013 * SR), erD2 = Math.round(0.023 * SR), erD3 = Math.round(0.036 * SR);
+  const erLp = new OnePoleLP(1800, SR);
+  const dryCopy = Float64Array.from(y48);
+  for (let i = 0; i < y48.length; i++) {
+    const r1 = i >= erD1 ? dryCopy[i - erD1] : 0;
+    const r2 = i >= erD2 ? dryCopy[i - erD2] : 0;
+    const r3 = i >= erD3 ? dryCopy[i - erD3] : 0;
+    y48[i] = dryCopy[i] + 0.16 * erLp.tick(0.55 * r1 - 0.4 * r2 + 0.3 * r3);
+  }
+  return y48;
 }

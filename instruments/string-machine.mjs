@@ -99,7 +99,8 @@ export function render({
   // Keying: capacitor charge and discharge, velocity only scales the level.
   const ga = 1 - Math.exp(-1 / (atk * SR)), gr = 1 - Math.exp(-1 / (rel * SR));
   const hp = new SVF(), lp = new SVF(), lp2 = new SVF(), sw = P.sweep ? new SVF() : null;
-  hp.set(P.hp, 0.6); lp.set(P.lp, 0.7); lp2.set(P.lp * 1.3, 0.6);
+  const lpHz = P.lp * (0.35 + 0.75 * vel);
+  hp.set(P.hp, 0.6); lp.set(lpHz, 0.7); lp2.set(lpHz * 1.3, 0.6);
   const bands = P.formants.map(([f, q, g]) => { const b = new SVF(); b.set(f, q); return { b, g: g / q }; });
   const gate = Math.round(dur * SR);
   let env = 0;
@@ -121,7 +122,7 @@ export function render({
   const lines = ensemble(y, P.deep
     ? { slowDepth: 0.0024, fastDepth: 0.00026, base: 0.0075, phase: 2 * Math.PI * rand() }
     : { phase: 2 * Math.PI * rand() });
-  const L = new Float64Array(y.length), R = new Float64Array(y.length), g = P.gain * (0.25 + 0.75 * vel);
+  const L = new Float64Array(y.length), R = new Float64Array(y.length), g = P.gain * 1.35 * (0.05 + 0.95 * vel ** 1.25);
   const dry = 1 - mix;
   for (let i = 0; i < y.length; i++) {
     const [a, b, c] = [lines[0][i], lines[1][i], lines[2][i]];

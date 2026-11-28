@@ -35,15 +35,15 @@ export function scaleTone(midi, tuning = 'pelog') {
 // Modes as [ratio, weight], strike point on the key, mallet contact (s) and Hertz exponent, T60 of
 // the fundamental at 300 Hz and its slope, quality factor of the upper modes at 1 kHz.
 const KINDS = {
-  // Thin key with a thickened centre, hung over a bamboo tube; padded disc mallet near the centre.
-  gender: { ratios: [1, 2.66, 5.12, 8.3], weights: [1, 0.9, 0.7, 0.4], x: 0.46, t0: 1.3e-3, p: 2.4, t60: 4.2, slope: -0.55, q: 1500, tube: 30, tick: 0.02 },
+  // Thin key with a thickened centre, hung over a bamboo tube; padded disc mallet slightly off centre.
+  gender: { ratios: [1, 2.66, 5.12, 8.3], weights: [1, 1.05, 0.75, 0.45], x: 0.40, t0: 1.2e-3, p: 2.3, t60: 4.2, slope: -0.55, q: 1700, tube: 26, tick: 0.025 },
   // Thick key resting on the trough, hard wooden mallet off the centre.
   saron: { ratios: [1, 2.6, 4.92, 7.6], weights: [1, 0.75, 0.55, 0.35], x: 0.36, t0: 0.38e-3, p: 1.6, t60: 2.8, slope: -0.45, q: 900, box: true, tick: 0.1 },
   // Kettle gong: the boss moves on the elastic top as one mode; the shoulder and wall add weak,
   // split pairs of shell modes. Struck on the boss with a string-wrapped stick.
   bonang: { ratios: [1, 1.47, 2.38, 2.76, 3.9, 4.62], weights: [1, 0.14, 0.34, 0.28, 0.14, 0.09], t0: 1.5e-3, p: 2.3, t60: 2.6, slope: -0.4, q: 500, pot: true, tick: 0.03 },
 };
-const GAIN = { gender: 0.7, saron: 0.58, bonang: 0.49 };
+const GAIN = { gender: 0.44, saron: 0.48, bonang: 0.46 };
 const DAMPED_TAU = 0.07;
 
 function num(name, v, def, lo, hi) {
@@ -54,19 +54,21 @@ function num(name, v, def, lo, hi) {
 
 function voice(K, f1, vel, dampAt, rand) {
   const modes = [];
+  const upperVel = 0.28 + 1.55 * vel ** 1.4;
+  const rollHz = 3200 + 8200 * vel;
   K.ratios.forEach((r, n) => {
     const f = f1 * r * (n ? 1 + 0.006 * (rand() - 0.5) : 1);
     if (f > 0.42 * SR) return;
-    const tau = n ? K.q * (f / 1000) ** -0.3 / (Math.PI * f) : (K.t60 * (f1 / 300) ** K.slope) / 6.91;
+    const tau = n ? K.q * (f / 1000) ** -0.25 / (Math.PI * f) : (K.t60 * (f1 / 300) ** K.slope) / 6.91;
     const shape = K.pot ? 1 : freeFreeShape(n, K.x + 0.03 * (rand() - 0.5)) / 2;
-    const amp = shape * K.weights[n] * (1 + 0.1 * (rand() - 0.5)) * airRolloff(f, 6000, 2);
+    const amp = shape * K.weights[n] * (n ? upperVel : 1) * (1 + 0.1 * (rand() - 0.5)) * airRolloff(f, rollHz, 2);
     if (K.pot && n) {
       const split = 0.002 + 0.004 * rand(), th = 2 * Math.PI * rand();
       modes.push({ f, tau, amp: amp * Math.cos(th) }, { f: f * (1 + split), tau, amp: amp * Math.sin(th) });
     } else modes.push({ f, tau, amp });
   });
-  const speed = 0.2 + 0.8 * vel;
-  const contact = Math.max(0.15e-3, contactTime(K.t0 * (300 / f1) ** 0.2, K.p, speed));
+  const speed = 0.08 + 0.92 * vel ** 1.12;
+  const contact = Math.max(0.11e-3, contactTime(K.t0 * (1.4 - 0.72 * vel) * (300 / f1) ** 0.2, K.p, speed));
   const force = hertzPulse(contact, K.p, speed);
   const natural = decayLength(modes.map((m) => m.tau), 60, 9);
   const len = Math.ceil(Math.min(natural, dampAt / SR + 0.6) * SR);
@@ -75,14 +77,14 @@ function voice(K, f1, vel, dampAt, rand) {
   for (const m of modes.slice(1)) addMode(out, force, { ...m, tauDamped: DAMPED_TAU, dampAt });
   if (K.tube) {
     const tube = resonate(fund, f1 * 1.003, K.tube, 1);
-    for (let i = 0; i < len; i++) out[i] += 0.6 * fund[i] + 0.9 * tube[i];
+    for (let i = 0; i < len; i++) out[i] = out[i] * 1.85 + 0.55 * fund[i] + 0.78 * tube[i];
   } else for (let i = 0; i < len; i++) out[i] += fund[i];
   if (K.box) {
     // The wooden trough is a long box with a broad air resonance and a few wall modes.
     const a = resonate(out, 240, 3, 0.5), b = resonate(out, 610, 5, 0.25);
     for (let i = 0; i < len; i++) out[i] += a[i] + b[i];
   }
-  const tick = contactNoise(len, contact, K.tick * speed, rand);
+  const tick = contactNoise(len, contact, K.tick * 1.4 * speed * (0.35 + 0.85 * vel), rand);
   for (let i = 0; i < tick.length; i++) out[i] += tick[i];
   return out;
 }
@@ -119,6 +121,9 @@ export function render({ midi, velocity = 0.8, duration = 3, seed = 1, preset = 
     for (let i = 0; i < b.length; i++) out[i + lag] += 0.62 * b[i];
   } else out = voice(K, f, vel, dampAt, rand);
   const g = GAIN[preset] * (f / 300) ** 0.3;
-  for (let i = 0; i < out.length; i++) out[i] *= g;
+  for (let i = 0; i < out.length; i++) {
+    const s = out[i] * g;
+    out[i] = Math.abs(s) > 0.84 ? Math.sign(s) * (0.84 + 0.1 * Math.tanh((Math.abs(s) - 0.84) / 0.1)) : s;
+  }
   return fadeTail(out, 0.04);
 }

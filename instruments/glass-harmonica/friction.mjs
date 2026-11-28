@@ -13,7 +13,7 @@ import { SR } from '../../lib/audio.mjs';
  * a friction impulse F / SR adds phi F / (m SR) to its velocity. The contact velocity is then
  * v = v_free + Y F, so stick and slip are solved per sample in closed form.
  */
-export function frictionBank(modes, { n, force, speed, friction, theta = 0, listen = 0, noise = null }) {
+export function frictionBank(modes, { n, force, speed, friction, theta = 0, listen = 0, noise = null, initKick = 0 }) {
   const K = modes.f.length;
   const cr = new Float64Array(K), ci = new Float64Array(K), zr = new Float64Array(K), zi = new Float64Array(K);
   const invM = new Float64Array(K), g = Float64Array.from(modes.gout), ph = new Float64Array(K);
@@ -22,6 +22,11 @@ export function frictionBank(modes, { n, force, speed, friction, theta = 0, list
     cr[k] = r * Math.cos(w); ci[k] = r * Math.sin(w);
     invM[k] = 1 / (modes.mass[k] * SR);
     ph[k] = modes.phi[k];
+  }
+  if (initKick > 0 && K > 0) {
+    // Wet-finger touch seeds immediate self-oscillation instead of a long silent stick-slip buildup.
+    zr[0] = initKick;
+    if (K > 1) zi[1] = initKick * 0.35;
   }
   const { muS, muD, v0 } = friction;
   const out = new Float64Array(n);

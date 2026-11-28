@@ -14,8 +14,11 @@ const BASE = {
   kick: 1.3, over: 0.3, attack: 0.014,
   noise: 0.035, noiseLo: 250, noiseHi: 3000,
   vib: 0.35, vibRate: 5.2,
+  wanderP: 0.024, wanderL: 0.0024, boreDrift: 0.0005, breathMod: 0.024,
   // The deep, funnel-shaped cup and the wide bell round off the high partials.
   rad: [['lp', 2300, 0.6], ['peak', 550, 0.8, 3]],
+  dynLp: [480, 2400], dynLpTrack: 2.0,
+  roomWet: 0.2, roomDamp: 1600,
   outLp: 7000,
   gain: 1, tilt: 0.3,
 };
@@ -23,16 +26,16 @@ const BASE = {
 const PRESETS = {
   warm: BASE,
   // Softer embouchure, darker bell sound: the ballad flugelhorn.
-  dark: { ...BASE, rad: [['lp', 1500, 0.6], ['peak', 450, 0.8, 4]], p1: 4500, tongueSoft: true },
+  dark: { ...BASE, rad: [['lp', 1500, 0.6], ['peak', 450, 0.8, 4]], dynLp: [360, 1650], p1: 4500, tongueSoft: true },
   // Pushed harder: more pressure, more steepening, more of the high partials get through.
-  bright: { ...BASE, nlLen: 0.9, p0: 1000, p1: 5200, rad: [['lp', 3600, 0.6], ['peak', 1300, 1, 3]], outLp: 9000 },
+  bright: { ...BASE, nlLen: 0.9, p0: 1000, p1: 5200, rad: [['lp', 3600, 0.6], ['peak', 1300, 1, 3]], dynLp: [700, 3800], outLp: 9000 },
 };
 
 export const meta = { name: 'Flugelhorn', range: [52, 82], presets: Object.keys(PRESETS) };
 
 // Output scale outside the feedback loop (does not change tuning), per preset, so the loudest note
 // of each preset peaks near -3 dBFS.
-const OUT_GAIN = { warm: 0.64, dark: 0.77, bright: 0.48 };
+const OUT_GAIN = { warm: 0.56, dark: 0.68, bright: 0.44 };
 const lookup = tableLookup(TABLE, VS);
 // Model switches for calibration: `correct` applies the tuning table, `cents` forces a fixed
 // correction, `over` overrides preset fields.

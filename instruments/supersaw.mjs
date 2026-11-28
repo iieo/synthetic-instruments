@@ -60,7 +60,8 @@ export function render({ preset = 'lead', midi = 69, chord, velocity = 0.8, dura
   const env = adsr({ ...P.amp, gate });
   const fl = [new SVF(FS), new SVF(FS)], fr = [new SVF(FS), new SVF(FS)];
   const drv = P.drive && [new Drive(FS, P.drive), new Drive(FS, P.drive)];
-  const envAmt = P.envAmt * (0.35 + 0.65 * v * v), base = P.cut + P.track * f0;
+  const envAmt = P.envAmt * (0.2 + 0.88 * v * v), base = P.cut * (0.5 + 0.65 * v) + P.track * f0;
+  const velAmp = 0.05 + 0.95 * v ** 1.25;
   const q2 = 0.54;
   for (let i = 0; i < n; i++) {
     const t = i / FS;
@@ -71,14 +72,14 @@ export function render({ preset = 'lead', midi = 69, chord, velocity = 0.8, dura
     }
     let a = L[i], b = R[i];
     if (drv) { a = drv[0].tick(a); b = drv[1].tick(b); }
-    const g = env(t) * (0.55 + 0.45 * v);
+    const g = env(t) * velAmp;
     L[i] = fl[1].tick(fl[0].tick(a)) * g;
     R[i] = fr[1].tick(fr[0].tick(b)) * g;
   }
 
   const out = [decimate(L, OS), decimate(R, OS)];
   airLayer(out[0], out[1], P.air);
-  for (const x of out) { dcBlock(x); for (let i = 0; i < x.length; i++) x[i] *= P.gain; }
+  for (const x of out) { dcBlock(x); for (let i = 0; i < x.length; i++) x[i] *= P.gain * 1.15; }
   fadeIn(out, 0.001);
   fadeOut(out, 0.02);
   return ceilPeak(out);

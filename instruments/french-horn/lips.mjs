@@ -63,10 +63,18 @@ export function lipVoice({ P, f, partial, v0, v1, duration, seed, vibrato, tongu
 
   const hp1 = new OnePoleHP(14, RS), hp2 = new OnePoleHP(14, RS), outLp = new OnePoleLP(P.outLp || 9000, RS);
   const rad = (P.rad || []).map((d) => makeFilter(d));
+  const dynLp = P.dynLp ? new OnePoleLP(P.dynLp[0], RS) : null;
+  const wanderPAmt = P.wanderP ?? 0.01;
+  const wanderLAmt = P.wanderL ?? 0.0012;
+  const boreDrift = P.boreDrift ?? 0;
+  const breathMod = P.breathMod ?? 0;
+  const breathRate = 1.7 + 0.7 * rand();
+  const breathPhase = 2 * Math.PI * rand();
   const out = new Float64Array(total);
 
-  let pm = 0, damp = 1, yv = 0;
+  let pm = 0, damp = 1, yv = 0, envBloom = 0;
   const attackTc = P.attack + 0.03 * (1 - tg);
+  const bloomAlpha = 1 - Math.exp(-1 / (Math.max(0.05, attackTc * 1.8) * RS));
   let y = (0.5 + (P.kick - 0.5) * tg) * pressure(v0) / P.stiff;
   const kOut = P.gain * 1e-4 * (fTop / f) ** P.tilt;
   const clampV = (v) => Math.max(0.05, Math.min(1, v));
@@ -76,13 +84,18 @@ export function lipVoice({ P, f, partial, v0, v1, duration, seed, vibrato, tongu
     const vNow = clampV(v0 + (v1 - v0) * smooth(t / duration));
     if ((i & 63) === 0 && vNow !== corrV) { corrV = vNow; scale = 2 ** (-corr(vNow) / 1200); }
     const sounding = i < noteEnd;
-    const target = sounding ? pressure(vNow) * (1 + tg * P.over * Math.exp(-t / 0.03)) : 0;
+    const target = sounding ? pressure(vNow) * (1 + tg * P.over * Math.exp(-t / 0.035)) : 0;
     const vib = vibDepth ? vibDepth * smooth((t - vibDelay) / 0.5) * Math.sin(2 * Math.PI * vibRate * t) : 0;
-    pm += (target * (1 + 0.01 * wanderP.tick() + 0.03 * vib) - pm) * (1 - Math.exp(-1 / ((sounding ? attackTc : release) * RS)));
+    const breath = breathMod ? breathMod * Math.sin(2 * Math.PI * breathRate * t + breathPhase) * smooth(t / 0.2) : 0;
+    const wp = wanderP.tick();
+    const wlDrift = wanderL.tick();
+    pm += (target * (1 + wanderPAmt * wp + 0.03 * vib + breath) - pm) * (1 - Math.exp(-1 / ((sounding ? attackTc : release) * RS)));
+    envBloom += ((sounding ? 1 : 0.45) - envBloom) * bloomAlpha;
     // After the release the closed, relaxed lips absorb part of each returning wave.
     if (!sounding) damp += (0.6 - damp) * (1 - Math.exp(-1 / (0.05 * RS)));
 
-    const pminus = damp * ret.read(Math.max(2, baseLoop / scale - filterDelay - fwd));
+    const effScale = boreDrift ? scale * (1 + boreDrift * wlDrift) : scale;
+    const pminus = damp * ret.read(Math.max(2, baseLoop / effScale - filterDelay - fwd));
     const h = y > 0 ? y : 0;
     const k = P.lipW * h * Math.sqrt(2 / RHO);
     const a = pm - 2 * pminus;
@@ -95,7 +108,7 @@ export function lipVoice({ P, f, partial, v0, v1, duration, seed, vibrato, tongu
     const p = 2 * pminus + ZC * u;
     const pplus = pminus + ZC * u;
 
-    const wl = wl0 * scale * (1 + 0.0012 * wanderL.tick() + 0.05 * vib);
+    const wl = wl0 * effScale * (1 + wanderLAmt * wlDrift + 0.05 * vib);
     yv += ((pm - p) / mu - (wl / qLip) * yv - wl * wl * y) / RS;
     y += yv / RS;
 
@@ -105,9 +118,31 @@ export function lipVoice({ P, f, partial, v0, v1, duration, seed, vibrato, tongu
     ret.write(P.gR * pedalHp.tick(lp));
     let o = hp2.tick(hp1.tick(s - lp + P.lowRad * lp));
     for (const r of rad) o = r.tick(o);
+    if (dynLp) {
+      if ((i & 31) === 0) {
+        const [loFc, hiFc] = P.dynLp;
+        const track = (P.dynLpTrack || 0) * f;
+        const mod = 1 + 0.18 * wp + 0.12 * breath;
+        const fc = Math.max(220, (loFc + (hiFc + track - loFc) * vNow ** 1.9) * (0.55 + 0.45 * envBloom) * mod);
+        dynLp.set(fc);
+      }
+      o = dynLp.tick(o);
+    }
+    if (breathMod) o *= 1 + 1.1 * breath + 0.03 * wp;
     out[i] = outLp.tick(o) * kOut;
   }
   const y48 = decimate(out, OS);
+  if (P.roomWet) {
+    const erD1 = Math.round(0.014 * SR), erD2 = Math.round(0.024 * SR), erD3 = Math.round(0.037 * SR);
+    const erLp = new OnePoleLP(P.roomDamp || 1600, SR);
+    const dryCopy = Float64Array.from(y48);
+    for (let i = 0; i < y48.length; i++) {
+      const r1 = i >= erD1 ? dryCopy[i - erD1] : 0;
+      const r2 = i >= erD2 ? dryCopy[i - erD2] : 0;
+      const r3 = i >= erD3 ? dryCopy[i - erD3] : 0;
+      y48[i] = dryCopy[i] + P.roomWet * erLp.tick(0.55 * r1 - 0.42 * r2 + 0.32 * r3);
+    }
+  }
   const fin = Math.min(y48.length, 24), fout = Math.min(y48.length, Math.round(0.006 * SR));
   for (let i = 0; i < fin; i++) y48[i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / fin);
   for (let i = 0; i < fout; i++) y48[y48.length - 1 - i] *= 0.5 - 0.5 * Math.cos(Math.PI * i / fout);

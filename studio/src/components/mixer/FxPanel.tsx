@@ -5,6 +5,10 @@ import { ArrowDown, ArrowUp, ChevronRight, Ellipsis, GripVertical, ListRestart, 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
+  ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuSub,
+  ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger,
+} from '@/components/ui/context-menu';
+import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub,
   DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -120,6 +124,15 @@ export default function FxPanel({ track }: { track: MixerTrack }) {
   );
 }
 
+const DROPDOWN = {
+  Label: DropdownMenuLabel, Item: DropdownMenuItem, Separator: DropdownMenuSeparator,
+  Sub: DropdownMenuSub, SubTrigger: DropdownMenuSubTrigger, SubContent: DropdownMenuSubContent,
+};
+const CONTEXT = {
+  Label: ContextMenuLabel, Item: ContextMenuItem, Separator: ContextMenuSeparator,
+  Sub: ContextMenuSub, SubTrigger: ContextMenuSubTrigger, SubContent: ContextMenuSubContent,
+};
+
 function SlotRow({ slot, index, count, track, open, onDragStart, onDragEnd }: {
   slot: FxSlot; index: number; count: number; track: MixerTrack; open: boolean;
   onDragStart: () => void; onDragEnd: () => void;
@@ -134,69 +147,84 @@ function SlotRow({ slot, index, count, track, open, onDragStart, onDragEnd }: {
     a.setFxParams(track.id, slot.id, Object.fromEntries(def.params.map((p) => [p.id, preset.params[p.id] ?? p.default])), 'preset');
   };
 
+  // The same entries in the ⋯ menu and the right-click menu of the row.
+  const entries = (M: typeof DROPDOWN | typeof CONTEXT) => (
+    <>
+      <M.Label className="text-2xs text-muted-foreground">Slot {index + 1}: {def?.name ?? slot.type}</M.Label>
+      {def?.presets?.length ? (
+        <M.Sub>
+          <M.SubTrigger className="h-7 text-xs"><SlidersHorizontal /> Preset laden</M.SubTrigger>
+          <M.SubContent className="max-h-72 min-w-40">
+            {def.presets.map((p) => (
+              <M.Item key={p.name} className="h-7 text-xs" onSelect={() => applyPreset(p.name)}>{p.name}</M.Item>
+            ))}
+          </M.SubContent>
+        </M.Sub>
+      ) : null}
+      <M.Item className="h-7 text-xs" disabled={!def} onSelect={resetAll}><ListRestart /> Auf Standard zurücksetzen</M.Item>
+      <M.Item className="h-7 text-xs" disabled={index === 0} onSelect={() => a.moveFx(track.id, slot.id, index - 1)}><ArrowUp /> Nach oben</M.Item>
+      <M.Item className="h-7 text-xs" disabled={index === count - 1} onSelect={() => a.moveFx(track.id, slot.id, index + 1)}><ArrowDown /> Nach unten</M.Item>
+      <M.Separator />
+      <M.Item variant="destructive" className="h-7 text-xs" onSelect={() => a.removeFx(track.id, slot.id)}><Trash2 /> Entfernen</M.Item>
+    </>
+  );
+
   return (
     <div className={cn('rounded-md border', open ? 'border-primary/60 bg-secondary/60' : 'bg-card')}>
-      <div className="flex h-8 items-center gap-1.5 pr-0.5 pl-0.5">
-        <span
-          className="grid h-6 w-4 cursor-grab place-items-center text-muted-foreground hover:text-foreground active:cursor-grabbing"
-          title="Ziehen zum Umsortieren"
-          draggable
-          onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', slot.id); onDragStart(); }}
-          onDragEnd={onDragEnd}
-        >
-          <GripVertical className="size-3.5" />
-        </span>
-        <Tip label={slot.enabled ? 'An. Ausschalten umgeht den Effekt' : 'Umgangen. Einschalten'}>
-          <Switch
-            size="sm"
-            checked={slot.enabled}
-            aria-label={`${def?.name ?? slot.type} an`}
-            onCheckedChange={(on) => a.updateFx(track.id, slot.id, { enabled: on })}
-          />
-        </Tip>
-        <button
-          type="button"
-          className={cn('flex min-w-0 flex-1 items-center gap-1 truncate rounded-sm text-left text-xs hover:text-foreground', !def && 'text-destructive', !slot.enabled && 'text-muted-foreground')}
-          title={def ? 'Parameter ein- oder ausklappen' : `Effekt ${slot.type} ist nicht verfügbar`}
-          aria-expanded={open}
-          onClick={() => useMixerUi.getState().openSlot(open ? null : slot.id)}
-        >
-          {def ? <ChevronRight className={cn('size-3 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} /> : <TriangleAlert className="size-3 shrink-0" />}
-          <span className="truncate">{def?.name ?? slot.type}</span>
-        </button>
-        <Tip label={`Mix ${Math.round(slot.mix * 100)} %. Doppelklick: 100 %`}>
-          <span className="flex items-center gap-1">
-            <MiniKnob
-              min={0} max={1} value={slot.mix} defaultValue={1} size={20} label="Mix"
-              onChange={(v) => a.updateFx(track.id, slot.id, { mix: Math.round(v * 1000) / 1000 })}
-            />
-            <span className="w-8 text-right font-mono text-2xs text-muted-foreground tabular-nums">{Math.round(slot.mix * 100)}%</span>
-          </span>
-        </Tip>
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-xs" aria-label="Effekt-Menü"><Ellipsis /></Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-48" onCloseAutoFocus={(e) => e.preventDefault()}>
-            <DropdownMenuLabel className="text-2xs text-muted-foreground">Slot {index + 1}: {def?.name ?? slot.type}</DropdownMenuLabel>
-            {def?.presets?.length ? (
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger className="h-7 text-xs"><SlidersHorizontal /> Preset laden</DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className="max-h-72 min-w-40">
-                  {def.presets.map((p) => (
-                    <DropdownMenuItem key={p.name} className="h-7 text-xs" onSelect={() => applyPreset(p.name)}>{p.name}</DropdownMenuItem>
-                  ))}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
-            ) : null}
-            <DropdownMenuItem className="h-7 text-xs" disabled={!def} onSelect={resetAll}><ListRestart /> Auf Standard zurücksetzen</DropdownMenuItem>
-            <DropdownMenuItem className="h-7 text-xs" disabled={index === 0} onSelect={() => a.moveFx(track.id, slot.id, index - 1)}><ArrowUp /> Nach oben</DropdownMenuItem>
-            <DropdownMenuItem className="h-7 text-xs" disabled={index === count - 1} onSelect={() => a.moveFx(track.id, slot.id, index + 1)}><ArrowDown /> Nach unten</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" className="h-7 text-xs" onSelect={() => a.removeFx(track.id, slot.id)}><Trash2 /> Entfernen</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+      <ContextMenu modal={false}>
+        <ContextMenuTrigger asChild>
+          <div className="flex h-8 items-center gap-1.5 pr-0.5 pl-0.5" data-fx-slot={slot.id}>
+            <span
+              className="grid h-6 w-4 cursor-grab place-items-center text-muted-foreground hover:text-foreground active:cursor-grabbing"
+              title="Ziehen zum Umsortieren"
+              draggable
+              onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', slot.id); onDragStart(); }}
+              onDragEnd={onDragEnd}
+            >
+              <GripVertical className="size-3.5" />
+            </span>
+            <Tip label={slot.enabled ? 'An. Ausschalten umgeht den Effekt' : 'Umgangen. Einschalten'}>
+              <Switch
+                size="sm"
+                checked={slot.enabled}
+                aria-label={`${def?.name ?? slot.type} an`}
+                onCheckedChange={(on) => a.updateFx(track.id, slot.id, { enabled: on })}
+              />
+            </Tip>
+            <button
+              type="button"
+              className={cn('flex min-w-0 flex-1 items-center gap-1 truncate rounded-sm text-left text-xs hover:text-foreground', !def && 'text-destructive', !slot.enabled && 'text-muted-foreground')}
+              title={def ? 'Parameter ein- oder ausklappen, Rechtsklick: Menü' : `Effekt ${slot.type} ist nicht verfügbar`}
+              aria-expanded={open}
+              onClick={() => useMixerUi.getState().openSlot(open ? null : slot.id)}
+            >
+              {def ? <ChevronRight className={cn('size-3 shrink-0 text-muted-foreground transition-transform', open && 'rotate-90')} /> : <TriangleAlert className="size-3 shrink-0" />}
+              <span className="truncate">{def?.name ?? slot.type}</span>
+            </button>
+            <Tip label={`Mix ${Math.round(slot.mix * 100)} %. Doppelklick: 100 %`}>
+              <span className="flex items-center gap-1">
+                <MiniKnob
+                  min={0} max={1} value={slot.mix} defaultValue={1} size={20} label="Mix"
+                  format={(v) => `${Math.round(v * 100)} %`}
+                  onChange={(v) => a.updateFx(track.id, slot.id, { mix: Math.round(v * 1000) / 1000 })}
+                />
+                <span className="w-8 text-right font-mono text-2xs text-muted-foreground tabular-nums">{Math.round(slot.mix * 100)}%</span>
+              </span>
+            </Tip>
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-xs" aria-label="Effekt-Menü"><Ellipsis /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-48" onCloseAutoFocus={(e) => e.preventDefault()}>
+                {entries(DROPDOWN)}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </ContextMenuTrigger>
+        <ContextMenuContent className="min-w-48" onCloseAutoFocus={(e) => e.preventDefault()}>
+          {entries(CONTEXT)}
+        </ContextMenuContent>
+      </ContextMenu>
       {open && def && <SlotEditor def={def} slot={slot} track={track} />}
     </div>
   );

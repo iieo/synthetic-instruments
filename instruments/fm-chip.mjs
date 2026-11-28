@@ -1,5 +1,5 @@
 import { midiToHz, rng } from '../lib/audio.mjs';
-import { clamp, dcBlock, fadeIn, fadeOut, ceilPeak, noteSeed } from './synth/dsp.mjs';
+import { clamp, OnePole, dcBlock, fadeIn, fadeOut, ceilPeak, noteSeed } from './synth/dsp.mjs';
 import { FS, MULT2, WAVES, opOut, envInc, fnumFor, dac, resample } from './fm-chip/chip.mjs';
 import { PRESETS } from './fm-chip/presets.mjs';
 
@@ -102,9 +102,9 @@ export function render({ midi = 60, velocity = 0.8, duration = 0.5, seed = 1, pr
   const rand = rng(noteSeed(seed, [midi], `fm-chip-${preset}`));
   const hz = midiToHz(midi + (P.shift || 0));
   const { block, fnum } = fnumFor(hz);
-  const velTl = Math.round((1 - vel) * 20);
+  const velTl = Math.round((1 - vel) * 26);
   const carP = { ...P.car, tl: Math.min(63, P.car.tl + velTl), ws: waveform != null ? WAVES.indexOf(waveform) : P.car.ws };
-  const modP = P.mod && { ...P.mod, tl: clamp(P.mod.tl + Math.round((1 - vel) * 8) + Math.round((0.5 - bright) * 24), 0, 63) };
+  const modP = P.mod && { ...P.mod, tl: clamp(P.mod.tl + Math.round((1 - vel) * 16) + Math.round((0.5 - bright) * 24), 0, 63) };
 
   const chans = [{ block, fnum }];
   if (P.layer) chans.push({ block, fnum: Math.min(1023, fnum + P.layer) });
@@ -173,8 +173,9 @@ export function render({ midi = 60, velocity = 0.8, duration = 0.5, seed = 1, pr
 
   const y = resample(x);
   dcBlock(y, 20);
+  const lp = new OnePole(650 + 9500 * vel * vel);
   const g = GAIN[preset];
-  for (let i = 0; i < y.length; i++) y[i] *= g;
+  for (let i = 0; i < y.length; i++) y[i] = lp.lp(y[i]) * g;
   fadeIn([y], 0.0004);
   fadeOut([y], 0.004);
   ceilPeak([y], -1);
