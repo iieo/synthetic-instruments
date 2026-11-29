@@ -1,6 +1,7 @@
 import { useStudio } from '../../store';
 import { arr, obj, str } from '../schema';
-import { MAX_PARALLEL, runningTasks, startTask } from '../subagents';
+import { MAX_PARALLEL } from '../limits';
+import { runningTasks, startTask } from '../subagents';
 import { defineTool } from './types';
 
 type DelegateIn = { tasks: { title: string; instructions: string }[] };

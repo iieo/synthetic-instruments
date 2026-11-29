@@ -7,12 +7,11 @@ import { createClient, deliverToMain, quietStreamRound } from './agent';
 import { buildUiContext, wrapContext } from './context';
 import { getCredential } from './credentials';
 import { buildSystem } from './prompt';
+export { MAX_PARALLEL } from './limits';
 import { validate } from './schema';
 import { MAX_TOKENS, useAiSettings } from './settings';
 import { apiToolDefs, getTool } from './tools';
 
-/** Parallel subagents per conversation; more only queue up at the API's rate limit. */
-export const MAX_PARALLEL = 4;
 const MAX_ROUNDS = 30;
 /** Tools a subagent may not call: no further delegation, no playback while others work. */
 const BLOCKED = new Set(['delegate', 'play', 'stop']);
