@@ -19,9 +19,9 @@ export interface WindowState extends WindowRect {
 
 export interface Bounds { w: number; h: number }
 
-export type MainTab = 'playlist' | 'channelRack' | 'pianoRoll';
+export type MainTab = 'playlist' | 'channelRack' | 'pianoRoll' | 'lyrics';
 export type DockTab = 'mixer' | 'pianoRoll';
-export const MAIN_TABS: MainTab[] = ['playlist', 'channelRack', 'pianoRoll'];
+export const MAIN_TABS: MainTab[] = ['playlist', 'channelRack', 'pianoRoll', 'lyrics'];
 export const DOCK_TABS: DockTab[] = ['mixer', 'pianoRoll'];
 const isMain = (id: string): id is MainTab => (MAIN_TABS as string[]).includes(id);
 const isDock = (id: string): id is DockTab => (DOCK_TABS as string[]).includes(id);
@@ -176,7 +176,7 @@ export const useWindows = create<WindowsStore>()((set, get) => {
   };
   /** Next main tab that is not floating, so undocking never leaves an empty slot when avoidable. */
   const otherMain = (floating: string[], not: string): MainTab | null =>
-    (['channelRack', 'playlist', 'pianoRoll'] as MainTab[]).find((t) => t !== not && !floating.includes(t)) ?? null;
+    (['channelRack', 'playlist', 'pianoRoll', 'lyrics'] as MainTab[]).find((t) => t !== not && !floating.includes(t)) ?? null;
 
   return {
     ...loadLayout(),
@@ -201,7 +201,7 @@ export const useWindows = create<WindowsStore>()((set, get) => {
       const s = get();
       if (id === 'beatgen') return apply({ dialogOpen: true }, id);
       if (s.floating.includes(id)) return apply({}, id);
-      if (id === 'playlist' || id === 'channelRack') return apply({ mainTab: id }, id);
+      if (id === 'playlist' || id === 'channelRack' || id === 'lyrics') return apply({ mainTab: id }, id);
       if (id === 'mixer') return apply({ dockOpen: true, dockTab: 'mixer' }, id);
       if (id === 'pianoRoll') {
         if (s.mainTab === 'pianoRoll') return apply({}, id);

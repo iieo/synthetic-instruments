@@ -116,8 +116,12 @@ export interface SongMetrics {
   change8: number;
   /** Longest stretch without any change in the bar content, in bars. */
   longestStatic: number;
-  melody: { channel: string; range: number; leaps: number; repeats: number; directionChanges: number; climaxBar: number } | null;
+  melody: { channel: string; range: number; leaps: number; repeats: number; directionChanges: number; climaxBar: number; restShare: number } | null;
   chordToneShare: number | null;
+  /** Count of chord onsets with close intervals (< 7 semitones) below C3 (MIDI 48). */
+  lowChordMud: number;
+  /** Number of distinct chords identified across chord tracks. */
+  uniqueChords: number;
   syncopation: Record<string, number>;
   velocityStd: Record<string, number>;
   missingTransitions: number[];
@@ -159,6 +163,15 @@ export function measureSong(song: FlatSong): SongMetrics {
     let dirChanges = 0, lastDir = 0;
     for (const d of ints) { const s = Math.sign(d); if (s && lastDir && s !== lastDir) dirChanges++; if (s) lastDir = s; }
     const top = Math.max(...midis);
+    const activeSpan = Math.max(barTicks, (line[line.length - 1].t + line[line.length - 1].len) - line[0].t);
+    let sounded = 0;
+    let curEnd = line[0].t;
+    for (const e of line) {
+      const s = Math.max(e.t, curEnd);
+      const en = e.t + e.len;
+      if (en > s) { sounded += en - s; curEnd = en; }
+    }
+    const restShare = Math.max(0, Math.min(1, 1 - sounded / activeSpan));
     melody = {
       channel: lead.name,
       range: top - Math.min(...midis),
@@ -166,6 +179,7 @@ export function measureSong(song: FlatSong): SongMetrics {
       repeats: ints.length ? ints.filter((d) => d === 0).length / ints.length : 0,
       directionChanges: ints.length ? dirChanges / ints.length : 0,
       climaxBar: Math.floor(line[midis.indexOf(top)].t / barTicks) + 1,
+      restShare,
     };
     const harm = song.channels.filter((c) => c.role === 'chords' || c.role === 'bass');
     if (harm.length) {
@@ -193,6 +207,26 @@ export function measureSong(song: FlatSong): SongMetrics {
     velocityStd[c.name] = Math.round(std(c.events.map((e) => e.vel)) * 1000) / 1000;
   }
 
+  // Low-register chord mud (close intervals < 7 semitones below C3) & harmonic variety
+  let lowChordMud = 0;
+  const chordNames = new Set<string>();
+  for (const c of song.channels.filter((x) => x.role === 'chords')) {
+    const byOnset = new Map<number, number[]>();
+    for (const e of c.events) {
+      const arr = byOnset.get(e.t) ?? [];
+      arr.push(e.midi);
+      byOnset.set(e.t, arr);
+    }
+    for (const midis of byOnset.values()) {
+      if (midis.length < 2) continue;
+      const sorted = [...midis].sort((a, b) => a - b);
+      if (sorted[0] < 48 && sorted[1] - sorted[0] < 7) lowChordMud++;
+      const ch = identifyChord(sorted);
+      if (ch) chordNames.add(ch.name);
+    }
+  }
+  const uniqueChords = chordNames.size;
+
   const missingTransitions: number[] = [];
   if (!song.patternOnly) {
     for (const s of song.sections.slice(1)) {
@@ -205,7 +239,7 @@ export function measureSong(song: FlatSong): SongMetrics {
       if (!auto && !lastBarDiffers && !silenceBefore) missingTransitions.push(s.startBar);
     }
   }
-  return { bars, sections, change8, longestStatic: longest, melody, chordToneShare, syncopation, velocityStd, missingTransitions };
+  return { bars, sections, change8, longestStatic: longest, melody, chordToneShare, lowChordMud, uniqueChords, syncopation, velocityStd, missingTransitions };
 }
 
 /** Highest note per onset: the melody line of a channel that may play chords. */
@@ -234,7 +268,9 @@ export function songHints(m: SongMetrics, song: FlatSong): string[] {
     if (mel.repeats > 0.5) out.push(`${pct(mel.repeats)} der Melodieschritte wiederholen denselben Ton. Mehr Kontur: Schritte und ein, zwei Sprünge, Richtung wechseln.`);
     if (mel.leaps > 0.45) out.push(`${pct(mel.leaps)} der Intervalle sind Sprünge über eine große Terz. Nach Sprüngen schrittweise in Gegenrichtung zurückführen.`);
     if (mel.leaps === 0 && mel.range >= 3) out.push('Die Melodie hat keinen einzigen Sprung. Ein Quart- oder Sextsprung auf dem Gipfelton macht die Hook merkbarer.');
+    if (mel.restShare < 0.08) out.push(`Die Melodie in ${mel.channel} hat kaum Pausen (${pct(mel.restShare)} Atemraum). Kurze Phrasen-Pausen (mind. ein Vierteltakt) lassen die Hook atmen.`);
   }
+  if (m.lowChordMud > 0) out.push(`${m.lowChordMud} Akkord-Einsätze haben enge Intervalle (kleiner als eine Quinte) unter C3. Voicing höher legen (octave 4, voicing "open" oder "rootless"), damit der Bassbereich klar bleibt.`);
   if (m.chordToneShare !== null) {
     if (m.chordToneShare < 0.5) out.push(`Nur ${pct(m.chordToneShare)} der Melodietöne auf Zählzeiten sind Akkordtöne. Auf betonten Schlägen öfter Akkordtöne treffen, Spannungstöne auf leichte Zeiten legen.`);
     else if (m.chordToneShare > 0.95) out.push(`${pct(m.chordToneShare)} der betonten Melodietöne sind Akkordtöne. Ein paar Vorhalte (9, 4 oder 6 auf der Eins, dann auflösen) geben mehr Farbe.`);
@@ -257,7 +293,8 @@ export function formatSongAnalysis(m: SongMetrics, song: FlatSong): string {
     `${song.patternOnly ? 'Pattern-Loop' : 'Song'}: ${m.bars} Takte, ${m.sections.length} Teile. Rollen: ${song.channels.map((c) => `${c.name}=${c.role}`).join(', ')}`,
     `Teile: ${m.sections.map((s) => `T.${s.startBar} ${s.name} (${s.bars} T., ${s.notesPerBar} Noten/Takt)`).join('; ')}`,
     `Wechsel alle 8 Takte: ${pct(m.change8)}. Längste Strecke ohne Änderung: ${m.longestStatic} Takte.`,
-    m.melody ? `Melodie (${m.melody.channel}): Umfang ${m.melody.range} HT, Sprünge ${pct(m.melody.leaps)}, Tonwiederholungen ${pct(m.melody.repeats)}, Richtungswechsel ${pct(m.melody.directionChanges)}, Gipfel in Takt ${m.melody.climaxBar}` : 'Melodie: keine Lead-Spur erkannt',
+    m.melody ? `Melodie (${m.melody.channel}): Umfang ${m.melody.range} HT, Sprünge ${pct(m.melody.leaps)}, Tonwiederholungen ${pct(m.melody.repeats)}, Richtungswechsel ${pct(m.melody.directionChanges)}, Pausen ${pct(m.melody.restShare)}, Gipfel in Takt ${m.melody.climaxBar}` : 'Melodie: keine Lead-Spur erkannt',
+    m.uniqueChords > 0 ? `Harmonik: ${m.uniqueChords} verschiedene Akkorde${m.lowChordMud ? `, ${m.lowChordMud} enge tiefe Voicings (< C3)` : ''}` : '',
     m.chordToneShare !== null ? `Akkordtöne auf Zählzeiten: ${pct(m.chordToneShare)}` : '',
     Object.keys(m.syncopation).length ? `Synkopen (Anteil Einsätze neben den Vierteln): ${Object.entries(m.syncopation).map(([k, v]) => `${k} ${pct(v)}`).join(', ')}` : '',
     Object.keys(m.velocityStd).length ? `Velocity-Streuung: ${Object.entries(m.velocityStd).map(([k, v]) => `${k} ${r(v)}`).join(', ')}` : '',

@@ -31,6 +31,16 @@ export function getEngine(): AudioEngine {
   const transport = new Transport(ctx, mixer, renders);
   mixer.sync(useStudio.getState().project);
 
+  // WebKit interrupts the context on sleep or an output device change and doesn't resume it itself.
+  const wake = () => {
+    const state = ctx.state as AudioContextState | 'interrupted';
+    if (state === 'interrupted' || (state === 'suspended' && (transport.state.playing || transport.state.preparing))) void ctx.resume().catch(() => {});
+  };
+  ctx.addEventListener('statechange', wake);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
+  window.addEventListener('focus', wake);
+  window.addEventListener('pointerdown', () => { if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {}); }, true);
+
   let warmTimer: ReturnType<typeof setTimeout> | null = null;
   useStudio.subscribe((s, prev) => {
     if (s.project === prev.project) return;

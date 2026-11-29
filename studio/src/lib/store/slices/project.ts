@@ -1,4 +1,5 @@
 import { KEY_SCALES, type ProjectKey } from '../../model/types';
+import type { SongLyrics } from '../../music/lyrics';
 import type { SongBrief } from '../../music/seed';
 import type { Commit } from '../history';
 
@@ -10,6 +11,7 @@ export interface ProjectSlice {
   /** null clears the key. Invalid input is ignored. */
   setProjectKey: (key: ProjectKey | null) => void;
   setSongBrief: (brief: SongBrief | null) => void;
+  setLyrics: (lyrics: SongLyrics | null) => void;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -27,4 +29,5 @@ export const projectSlice = (commit: Commit): ProjectSlice => ({
     p.key = { root: ((Math.round(key.root) % 12) + 12) % 12, scale: key.scale };
   }),
   setSongBrief: (brief) => commit('setSongBrief', (p) => { p.songBrief = brief ? structuredClone(brief) : null; }),
+  setLyrics: (lyrics) => commit('setLyrics', (p) => { p.lyrics = lyrics ? structuredClone(lyrics) : null; }),
 });

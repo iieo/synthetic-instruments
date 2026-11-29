@@ -144,6 +144,12 @@ export class Transport {
     useTransport.setState({ preparing: true });
 
     const project = getProject();
+    // An empty pattern only plays silence; with clips in the playlist the song is what's meant.
+    if (this.state.mode === 'pattern' && fromTick === undefined && project.playlist.clips.length) {
+      const pid = resolveCurrentPatternId();
+      const [a, b] = loopRange(project, 'pattern', pid);
+      if (!collectEvents(project, 'pattern', pid, a, b).length) useTransport.setState({ mode: 'song', position: 0 });
+    }
     const mode = this.state.mode;
     this.patternId = resolveCurrentPatternId();
     this.range = this.currentRange(project);

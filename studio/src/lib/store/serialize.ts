@@ -1,4 +1,5 @@
 import { createEmptyProject, emptyStep, newId } from '../model/defaults';
+import { parseSongLyrics } from '../music/lyrics';
 import { parseSongBrief } from '../music/seed';
 import {
   KEY_SCALES, MASTER_ID, PROJECT_VERSION, type ProjectKey,
@@ -277,6 +278,7 @@ function normalize(r: Raw): Project {
     audioAssets,
     key: parseKey(r.key),
     songBrief: parseSongBrief(r.songBrief),
+    lyrics: parseSongLyrics(r.lyrics),
   };
 }
 

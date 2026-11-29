@@ -62,6 +62,7 @@ export const SHORTCUTS: Shortcut[] = [
   { id: 'view:playlist', label: 'Playlist', group: 'Ansicht', scope: 'global', keys: [k('F5')] },
   { id: 'view:channelRack', label: 'Channel Rack', group: 'Ansicht', scope: 'global', keys: [k('F6')] },
   { id: 'view:pianoRoll', label: 'Piano Roll', group: 'Ansicht', scope: 'global', keys: [k('F7')] },
+  { id: 'view:lyrics', label: 'Songtext & Teleprompter', group: 'Ansicht', scope: 'global', keys: [k('F10')] },
   { id: 'view:mixer', label: 'Mixer ein/aus', group: 'Ansicht', scope: 'global', keys: [k('F9')] },
   { id: 'view:zoomIn', label: 'Editor vergrößern', group: 'Ansicht', scope: 'global', keys: [mod('+', { anyShift: true }), mod('=', { anyShift: true })], note: 'Im fokussierten Editor, nicht die Seite.' },
   { id: 'view:zoomOut', label: 'Editor verkleinern', group: 'Ansicht', scope: 'global', keys: [mod('-')] },

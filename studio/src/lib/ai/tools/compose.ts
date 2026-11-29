@@ -9,7 +9,10 @@ import {
   applyFill, bjorklund, drumRole, genreDrumRows, humanizeNotes, humanizeSteps, msToTicks, rhythmString, stepsFromString,
   swingNotes, swingPercentToProject, type FillRow, type FillStyle,
 } from '../../music/rhythm';
-import { BRIEF_GENRES, DIMENSIONS, formatBrief, matchGenre, rollBrief, type BriefLocks, type BriefMode, type CatalogEntry, type Dimension, type SongBrief } from '../../music/seed';
+import {
+  BRIEF_GENRES, BRIEF_MODES, DIMENSIONS, formatBrief, matchGenre, rollBrief, SONG_LENGTHS, SOUND_PALETTES,
+  type BriefLocks, type BriefMode, type CatalogEntry, type Dimension, type SongBrief, type SongLength, type SoundPalette,
+} from '../../music/seed';
 import { emptyStep } from '../../model/defaults';
 import { getProject, useStudio } from '../../store';
 import type { NoteInput } from '../../store/slices/patterns';
@@ -24,8 +27,12 @@ import { defineTool } from './types';
 
 const KEY_MODES: Record<string, string> = {
   major: 'major', dur: 'major', maj: 'major', minor: 'minor', moll: 'minor', min: 'minor', m: 'minor',
-  dorian: 'dorian', dorisch: 'dorian', phrygian: 'phrygian', phrygisch: 'phrygian', lydian: 'lydian', lydisch: 'lydian',
-  mixolydian: 'mixolydian', mixolydisch: 'mixolydian', harmonicminor: 'harmonicMinor', 'harmonic-minor': 'harmonicMinor',
+  dorian: 'dorian', dorisch: 'dorian', phrygian: 'phrygian', phrygisch: 'phrygian',
+  phrygiandominant: 'phrygianDominant', 'phrygian-dominant': 'phrygianDominant', hijaz: 'phrygianDominant',
+  lydian: 'lydian', lydisch: 'lydian', mixolydian: 'mixolydian', mixolydisch: 'mixolydian',
+  harmonicminor: 'harmonicMinor', 'harmonic-minor': 'harmonicMinor',
+  melodicminor: 'melodicMinor', 'melodic-minor': 'melodicMinor',
+  blues: 'blues',
 };
 
 /** "A", "Am", "A minor", "F# dorian" -> tonic and scale; falls back to the project key, then the song brief. */
@@ -107,33 +114,39 @@ const SEED_SCHEMA: Schema = { anyOf: [{ type: 'string', enum: ['random'] }, { ty
 
 type PlanIn = {
   genre: string | null; mood: string | null; reference: string | null; seed: 'random' | number | null;
-  locks: { key: string | null; mode: BriefMode | null; tempo: number | null; swing: number | null; progression: string | null; form: string | null } | null;
+  locks: {
+    key: string | null; mode: BriefMode | null; timeSig: string | null; tempo: number | null; swing: number | null;
+    progression: string | null; form: string | null; soundPalette: SoundPalette | null; length: SongLength | null;
+  } | null;
   reroll: Dimension[] | null; apply: boolean;
 };
 
 const planSong = defineTool<PlanIn>({
   name: 'plan_song',
-  description: 'Würfelt aus dem Kreativ-Seed einen Song-Brief und speichert ihn im Projekt: Tonart, Modus, Tempo, Swing, Akkordfolgen für Strophe, Chorus und Bridge, Form mit Taktzahlen und Energie, Hook-Archetyp, Drum-Variante, Instrumentvorschläge aus dem Katalog, Übergänge und Signature Moves. Rufe es vor einem neuen Song auf und baue danach auf dem Brief auf. Gleicher Seed ergibt denselben Brief. locks halten einzelne Werte fest (die anderen Würfe bleiben gleich), reroll würfelt nur die genannten Dimensionen des aktuellen Briefs neu. apply true setzt Tempo, Swing und Tonart im Projekt.',
+  description: 'Würfelt aus dem Kreativ-Seed einen Song-Brief und speichert ihn im Projekt: Tonart, Modus, Taktart, Tempo, Swing, Akkordfolgen für Strophe, Chorus und Bridge, harmonischer Rhythmus, Form mit Taktzahlen und Energie, Phrasenbau, Hook-Archetyp, Melodie-Technik, Bass-Konzept, Textur, Drum-Variante, Instrumentvorschläge aus dem Katalog, Übergänge und Signature Moves. Rufe es vor einem neuen Song auf und baue danach auf dem Brief auf. Gleicher Seed ergibt denselben Brief. locks halten einzelne Werte fest (inkl. timeSig, soundPalette, length), reroll würfelt nur die genannten Dimensionen des aktuellen Briefs neu. apply true setzt Tempo, Taktart, Swing und Tonart im Projekt.',
   mutating: true,
   schema: obj({
-    genre: nullable(str(`Genre, z. B. ${BRIEF_GENRES.slice(0, 8).join(', ')}; freie Beschreibungen werden zugeordnet; null: aus dem Seed`)),
+    genre: nullable(str(`Genre (${BRIEF_GENRES.join(', ')}); freie Beschreibungen werden zugeordnet; null: aus dem Seed`)),
     mood: nullable(str('Stimmung in Worten, z. B. "melancholisch, nachts"')),
     reference: nullable(str('Referenz-Künstler oder Song, nur als Notiz im Brief')),
     seed: SEED_SCHEMA,
     locks: nullable(obj({
       key: nullable(str('Grundton wie A, F#, Bb')),
-      mode: nullable(oneOf(['major', 'minor', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'harmonicMinor'])),
+      mode: nullable(oneOf(BRIEF_MODES)),
+      timeSig: nullable(str('Taktart, z. B. "4/4", "3/4", "6/8", "5/4", "7/8"')),
       tempo: nullable(num('BPM')),
       swing: nullable(num('MPC-Swing in Prozent, 50 gerade bis 66 Triolen')),
       progression: nullable(str('Akkordfolge als Stufen, z. B. "i VI III VII"')),
       form: nullable(str('Form wie "Intro 8, Verse 16, Chorus 8, Verse 16, Chorus 8, Outro 8"')),
+      soundPalette: nullable(oneOf(SOUND_PALETTES, 'Klangwelt: hybrid, synthetic, recorded, acoustic, vintage, world')),
+      length: nullable(oneOf(SONG_LENGTHS, 'Umfang: sketch (kurz), standard, epic (lang)')),
     }, 'Festgehaltene Werte; null: nichts festhalten')),
     reroll: nullable(arr(oneOf(DIMENSIONS), 'Nur diese Dimensionen des gespeicherten Briefs neu würfeln')),
-    apply: bool('Tempo, Swing und Tonart des Briefs ins Projekt übernehmen'),
+    apply: bool('Tempo, Taktart, Swing und Tonart des Briefs ins Projekt übernehmen'),
   }),
   describe: (i) => [
     `Song-Brief planen${i.genre ? `: ${i.genre}` : ''}${i.mood ? `, ${i.mood}` : ''}`,
-    [i.seed !== null && `Seed ${i.seed}`, i.reroll?.length && `neu würfeln: ${i.reroll.join(', ')}`, i.apply && 'Tempo, Swing und Tonart übernehmen'].filter(Boolean).join(', '),
+    [i.seed !== null && `Seed ${i.seed}`, i.reroll?.length && `neu würfeln: ${i.reroll.join(', ')}`, i.apply && 'Tempo, Taktart, Swing und Tonart übernehmen'].filter(Boolean).join(', '),
   ].filter((x): x is string => !!x),
   run: (i) => {
     const p = getProject();
@@ -163,30 +176,32 @@ const planSong = defineTool<PlanIn>({
     a.setSongBrief(brief);
     if (i.apply) {
       a.setBpm(brief.tempo);
+      a.setTimeSig(brief.timeSig.num, brief.timeSig.den);
       a.setSwing(swingPercentToProject(brief.swing));
       a.setProjectKey({ root: brief.key.root, scale: brief.mode });
     }
-    return `${formatBrief(brief)}${i.apply ? '\nIm Projekt gesetzt: Tempo, Swing und Tonart.' : ''}`;
+    return `${formatBrief(brief)}${i.apply ? '\nIm Projekt gesetzt: Tempo, Taktart, Swing und Tonart.' : ''}`;
   },
   summary: () => {
     const b = getProject().songBrief;
-    return b ? `Song-Brief: ${b.genreName}, ${b.key.name} ${b.mode}, ${b.tempo} BPM (Seed ${b.seed})` : 'Kein Song-Brief (Seed aus)';
+    return b ? `Song-Brief: ${b.genreName}, ${b.key.name} ${b.mode}, ${b.timeSig.num}/${b.timeSig.den}, ${b.tempo} BPM (Seed ${b.seed})` : 'Kein Song-Brief (Seed aus)';
   },
 });
 
 // ---------- expand_chords ----------
 
-const CHORD_RHYTHMS = ['whole', 'half', 'quarter', 'stabs', 'pump8', 'arp-up', 'arp-down', 'arp-updown'] as const;
+const CHORD_RHYTHMS = ['whole', 'half', 'quarter', 'stabs', 'pump8', 'syncopated', 'bossa', 'waltz', 'broken', 'arp-up', 'arp-down', 'arp-updown', 'skank', 'charleston'] as const;
+const VOICINGS = ['close', 'open', 'spread', 'quartal', 'rootless', 'power'] as const;
 
 type ChordsIn = {
   pattern: string | null; channel: string; progression: string; key: string | null; bars_per_chord: number | null;
-  start_bar: number | null; rhythm: string; voicing: 'close' | 'open' | 'spread'; octave: number | null; voice_leading: boolean;
+  start_bar: number | null; rhythm: string; voicing: (typeof VOICINGS)[number]; octave: number | null; voice_leading: boolean;
   velocity: number | null; mode: 'replace' | 'append';
 };
 
 const expandChordsTool = defineTool<ChordsIn>({
   name: 'expand_chords',
-  description: `Schreibt eine Akkordfolge als Noten mit Stimmführung (jeder Akkord wird so umgekehrt, dass die Stimmen sich möglichst wenig bewegen). progression: Akkordsymbole ("Am7 Fmaj7 C G/B") oder Stufen ("i VI III VII", "ii7 V7 Imaj7", auch bVII, V/V). Stufen brauchen eine Tonart (key, sonst die des Projekts oder Song-Briefs). rhythm: ${CHORD_RHYTHMS.join(', ')} oder ein Step-Raster je Sechzehntel ("X..x..x.", - hält, . Pause). voicing close, open (Drop 2) oder spread (Bass plus offene Lage). Ein Akkord dauert bars_per_chord Takte (Standard 1).`,
+  description: `Schreibt eine Akkordfolge als Noten mit Stimmführung (jeder Akkord wird so umgekehrt, dass die Stimmen sich möglichst wenig bewegen). progression: Akkordsymbole ("Am7 Fmaj7 C G/B") oder Stufen ("i VI III VII", "ii7 V7 Imaj7", auch bVII, V/V). Stufen brauchen eine Tonart (key, sonst die des Projekts oder Song-Briefs). rhythm: ${CHORD_RHYTHMS.join(', ')} oder ein Step-Raster je Sechzehntel ("X..x..x.", - hält, . Pause). voicing: close, open (Drop 2), spread (Bass plus offene Lage), quartal (Quartvoicing, modern/schwebend), rootless (ohne Grundton für Jazz/Neo-Soul über eigenem Bass), power (1-5-8 für Rock/Metal). skank: kurze Chops auf 2 und 4 (Reggae One-Drop), charleston: Jazz-Comping auf 1 und der Und von 2. Ein Akkord dauert bars_per_chord Takte (Standard 1).`,
   mutating: true,
   schema: obj({
     pattern: nullable(str('Pattern-ID oder Name, null für das aktuelle')),
@@ -195,8 +210,8 @@ const expandChordsTool = defineTool<ChordsIn>({
     key: nullable(str('z. B. "A minor", "F# dorian"; null: Tonart des Projekts oder Briefs')),
     bars_per_chord: nullable(num('Takte pro Akkord, z. B. 0.5, 1, 2; Standard 1')),
     start_bar: nullable(int('Starttakt im Pattern, 1-basiert; Standard 1')),
-    rhythm: str('whole, half, quarter, stabs, pump8, arp-up, arp-down, arp-updown oder Step-Raster'),
-    voicing: oneOf(['close', 'open', 'spread']),
+    rhythm: str(`${CHORD_RHYTHMS.join(', ')} oder Step-Raster`),
+    voicing: oneOf(VOICINGS),
     octave: nullable(int('Oktave der Akkordmitte, 4 = um C4; Standard 4')),
     voice_leading: bool('true: minimale Bewegung zwischen den Akkorden'),
     velocity: nullable(num('0 bis 1, Standard 0.75')),
@@ -237,7 +252,7 @@ const expandChordsTool = defineTool<ChordsIn>({
 
 // ---------- make_bassline ----------
 
-const BASS_STYLES = ['root', 'octaves', 'walking', 'syncopated', '808-glide', 'offbeat'] as const satisfies readonly BassStyle[];
+const BASS_STYLES = ['root', 'octaves', 'walking', 'syncopated', '808-glide', 'offbeat', 'pedal', 'bossa', 'funk', 'melodic', 'waltz', 'eighths', 'tresillo'] as const satisfies readonly BassStyle[];
 
 type BassIn = {
   pattern: string | null; channel: string; progression: string | null; from_chords_channel: string | null; key: string | null;
@@ -262,7 +277,7 @@ function chordsFromChannel(pat: Pattern, ch: Channel, patternEnd: number): BassC
 
 const makeBasslineTool = defineTool<BassIn>({
   name: 'make_bassline',
-  description: 'Schreibt eine Basslinie zu einer Akkordfolge (progression wie bei expand_chords) oder zu den Akkorden, die schon in einem Channel liegen (from_chords_channel). style: root (Grundtöne in Achteln), octaves (Oktavsprünge), walking (Viertel mit Durchgangstönen zum nächsten Akkord), syncopated (Funk-Synkopen), 808-glide (lange 808-Noten auf der Kick mit Slide zur Oktave), offbeat (House-Offbeat). avoid_kick true lässt Platz, wo die Kick spielt.',
+  description: 'Schreibt eine Basslinie zu einer Akkordfolge (progression wie bei expand_chords) oder zu den Akkorden, die schon in einem Channel liegen (from_chords_channel). style: root (Grundtöne), octaves (Oktavsprünge), walking (Viertel mit Durchgangstönen), syncopated (Synkopen), 808-glide (lange 808-Noten auf der Kick mit Slide), offbeat (House-Offbeat), pedal (Orgelpunkt auf erstem Grundton), bossa (punktierte Viertel + Quinte), funk (16tel-Ghost/Slap-Groove), melodic (Gegenbewegung/Arpeggio), waltz (3/4 Grundton-Quinte), eighths (Rock-Achtelpuls auf dem Grundton), tresillo (3-3-2: Reggaeton, Afrobeats, Dancehall). avoid_kick true lässt Platz, wo die Kick spielt.',
   mutating: true,
   schema: obj({
     pattern: nullable(str('Pattern-ID oder Name, null für das aktuelle')),
@@ -405,12 +420,12 @@ type FillIn = { pattern: string | null; length: '1b' | '2b' | '1bar'; style: Fil
 
 const drumFillTool = defineTool<FillIn>({
   name: 'drum_fill',
-  description: 'Schreibt einen Fill in die Drum-Steps eines Patterns, am Ende des Patterns oder am Ende von bar. Nutze dafür meist eine Kopie des Groove-Patterns (create_pattern mit clone_from) und setze sie im Arrangement vor einen neuen Teil. style: snare-roll (Sechzehntel mit steigender Lautstärke), tom-run (Toms von hoch nach tief, ohne Toms eine Snare-Rolle), stutter (erste Achtel des Fensters wiederholt), drop-out (alles aus: Luft vor dem nächsten Teil). length: 1b, 2b oder 1bar.',
+  description: 'Schreibt einen Fill in die Drum-Steps eines Patterns, am Ende des Patterns oder am Ende von bar. Nutze dafür meist eine Kopie des Groove-Patterns (create_pattern mit clone_from) und setze sie im Arrangement vor einen neuen Teil. style: snare-roll (Sechzehntel mit steigender Lautstärke), tom-run (Toms von hoch nach tief, ohne Toms eine Snare-Rolle), stutter (erste Achtel des Fensters wiederholt), drop-out (alles aus: Luft vor dem nächsten Teil), ghost-build (leise Ghost-Snares in harten Akzent), perc-break (synkopierter Percussion-/Conga-/Rim-Break). length: 1b, 2b oder 1bar.',
   mutating: true,
   schema: obj({
     pattern: nullable(str('Pattern-ID oder Name, null für das aktuelle')),
     length: oneOf(['1b', '2b', '1bar']),
-    style: oneOf(['snare-roll', 'tom-run', 'stutter', 'drop-out']),
+    style: oneOf(['snare-roll', 'tom-run', 'stutter', 'drop-out', 'ghost-build', 'perc-break']),
     bar: nullable(int('Takt im Pattern (1-basiert), an dessen Ende der Fill liegt; null: letzter Takt')),
   }),
   describe: (i) => [`Fill ${i.style}, ${i.length}${i.bar ? `, Ende Takt ${i.bar}` : ''} in ${i.pattern ?? 'aktuellem Pattern'}`],
@@ -484,16 +499,17 @@ const humanizeTool = defineTool<HumanIn>({
   summary: (i) => `Humanisiert: ${channelName(i.channel)}`,
 });
 
-type SwingIn = { percent: number; pattern: string | null; channel: string | null };
+type SwingIn = { percent: number; pattern: string | null; channel: string | null; grid: '16' | '8' | null };
 
 const applySwingTool = defineTool<SwingIn>({
   name: 'apply_swing',
-  description: 'Swing in MPC-Prozent: 50 gerade, 54 locker, 58 natürlich, 62 träge, 66 Triolen-Shuffle (Faustwerte). channel null setzt den Swing des ganzen Projekts (wirkt auf alle Steps); mit channel werden nur die Piano-Roll-Noten dieses Channels verschoben, damit z. B. Hi-Hats swingen und die Kick gerade bleibt.',
+  description: 'Swing in MPC-Prozent: 50 gerade, 54 locker, 58 natürlich, 62 träge, 66 Triolen-Shuffle (Faustwerte). channel null setzt den Swing des ganzen Projekts (wirkt auf alle Steps); mit channel werden nur die Piano-Roll-Noten dieses Channels verschoben, damit z. B. Hi-Hats swingen und die Kick gerade bleibt. Der Projekt-Swing wirkt nur auf Sechzehntel; für Achtel-Swing (Jazz-Ride, Blues-Shuffle, Boom-Bap-Achtel) channel angeben und grid "8".',
   mutating: true,
   schema: obj({
     percent: num('50 bis 75'),
     pattern: nullable(str('Pattern bei channel; null für das aktuelle')),
     channel: nullable(str('null: Projekt-Swing')),
+    grid: nullable(oneOf(['16', '8'], 'Raster für channel: "16" Sechzehntel (Standard), "8" Achtel-Swing')),
   }),
   describe: (i) => [`Swing ${i.percent} %${i.channel ? ` auf ${i.channel}` : ' für das Projekt'}`],
   run: (i) => {
@@ -507,8 +523,8 @@ const applySwingTool = defineTool<SwingIn>({
     const ch = findChannel(p, i.channel);
     const notes = notesOf(pat, ch);
     if (!notes.length) throw new Error(`${ch.name} hat in ${pat.name} keine Piano-Roll-Noten. Für Steps den Projekt-Swing nutzen (channel null)`);
-    writeChannelNotes(p, pat, ch, swingNotes(notes, i.percent), 'replace');
-    return `Swing ${i.percent} % auf ${notes.length} Noten von ${ch.name} in "${pat.name}".`;
+    writeChannelNotes(p, pat, ch, swingNotes(notes, i.percent, i.grid === '8' ? 2 * TICKS_PER_STEP : TICKS_PER_STEP), 'replace');
+    return `Swing ${i.percent} %${i.grid === '8' ? ' (Achtel)' : ''} auf ${notes.length} Noten von ${ch.name} in "${pat.name}".`;
   },
   summary: (i) => `Swing ${i.percent} %${i.channel ? ` auf ${channelName(i.channel)}` : ''}`,
 });

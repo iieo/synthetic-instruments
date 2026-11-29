@@ -95,7 +95,7 @@ export const stepsFromString = (s: string): Partial<Step>[] => [...s].map((c) =>
 
 // ---------- fills ----------
 
-export type FillStyle = 'snare-roll' | 'tom-run' | 'stutter' | 'drop-out';
+export type FillStyle = 'snare-roll' | 'tom-run' | 'stutter' | 'drop-out' | 'ghost-build' | 'perc-break';
 
 export interface FillRow { id: string; role: DrumRole | null; steps: Step[] }
 
@@ -103,7 +103,8 @@ export interface FillRow { id: string; role: DrumRole | null; steps: Step[] }
  * Writes a fill into the step rows over [from, from + len) (step indices). snare-roll: 16ths on the snare
  * with a velocity ramp, other hits except kick on the first fill step cleared; tom-run: 16ths walking down
  * the toms (snare if there are none); stutter: repeats the first 8th of the fill window on every row;
- * drop-out: clears everything (one beat of air before the next section).
+ * drop-out: clears everything (one beat of air before the next section); ghost-build: quiet ghost hits building
+ * into a loud accent on the last two steps; perc-break: syncopated percussion/conga/rim break.
  */
 export function applyFill(rows: FillRow[], from: number, len: number, style: FillStyle): { rows: FillRow[]; used: string } {
   const out = rows.map((r) => ({ ...r, steps: r.steps.map((s) => ({ ...s })) }));
@@ -112,6 +113,7 @@ export function applyFill(rows: FillRow[], from: number, len: number, style: Fil
   const ramp = (k: number) => Math.round((0.45 + 0.55 * (len > 1 ? k / (len - 1) : 1)) * 100) / 100;
   const snare = out.find((r) => r.role === 'snare') ?? out.find((r) => r.role === 'clap') ?? out.find((r) => r.role === 'rim');
   const toms = out.filter((r) => r.role === 'tom');
+  const percs = out.filter((r) => r.role === 'conga' || r.role === 'perc' || r.role === 'rim' || r.role === 'metal');
   const keep = (r: FillRow) => r.role === 'kick' || r.role === 'crash';
   switch (style) {
     case 'drop-out':
@@ -124,6 +126,28 @@ export function applyFill(rows: FillRow[], from: number, len: number, style: Fil
         r.steps.forEach((s, i) => { if (inWin(i)) Object.assign(s, src[(i - from) % cell]); });
       }
       return { rows: out, used: 'stutter' };
+    }
+    case 'ghost-build': {
+      if (!snare) return { rows: out, used: 'keine Snare, Clap oder Rim gefunden' };
+      for (const r of out) if (!keep(r) && r !== snare) r.steps.forEach((s, i) => { if (inWin(i)) off(s); });
+      for (let k = 0; k < len; k++) {
+        const tail = k >= len - 2;
+        const v = tail ? (k === len - 1 ? 0.96 : 0.82) : Math.round((0.22 + 0.25 * (k / Math.max(1, len - 2))) * 100) / 100;
+        snare.steps[from + k] = { ...snare.steps[from + k], on: true, velocity: v };
+      }
+      return { rows: out, used: 'ghost-build' };
+    }
+    case 'perc-break': {
+      const target = percs.length ? percs : toms.length ? toms : snare ? [snare] : [];
+      if (!target.length) return { rows: out, used: 'keine Percussion, Toms oder Snare gefunden' };
+      for (const r of out) if (!target.includes(r)) r.steps.forEach((s, i) => { if (inWin(i)) off(s); });
+      const syncPattern = [true, false, true, true, false, true, true, true];
+      for (let k = 0; k < len; k++) {
+        const on = syncPattern[k % syncPattern.length];
+        const ch = target[k % target.length];
+        ch.steps[from + k] = { ...ch.steps[from + k], on, velocity: on ? ramp(k) : 0 };
+      }
+      return { rows: out, used: percs.length ? 'perc-break' : 'perc-break (Fallback)' };
     }
     case 'tom-run':
       if (toms.length) {

@@ -1,5 +1,6 @@
 // Project data model. Everything here is plain JSON: no class instances, no audio objects.
 // Times are in ticks (PPQ per quarter note). One step of the step sequencer is a 16th note.
+import type { SongLyrics } from '../music/lyrics';
 import type { SongBrief } from '../music/seed';
 
 export const PPQ = 96;
@@ -34,10 +35,12 @@ export interface Project {
   key?: ProjectKey | null;
   /** Song brief rolled from the creative seed (plan_song). Absent or null = none. */
   songBrief?: SongBrief | null;
+  /** Structured lyrics with bar timing and delivery cues for singing/teleprompter. */
+  lyrics?: SongLyrics | null;
 }
 
 export const KEY_SCALES = [
-  'major', 'minor', 'harmonicMinor', 'melodicMinor', 'dorian', 'phrygian', 'lydian', 'mixolydian',
+  'major', 'minor', 'harmonicMinor', 'melodicMinor', 'dorian', 'phrygian', 'phrygianDominant', 'lydian', 'mixolydian',
   'pentatonicMajor', 'pentatonicMinor', 'blues', 'chromatic',
 ] as const;
 export type KeyScale = (typeof KEY_SCALES)[number];

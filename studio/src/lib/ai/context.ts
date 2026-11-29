@@ -8,6 +8,7 @@ import { getProject } from '../store';
 import { resolveCurrentPatternId, useSession } from '../store/session';
 import { formatNote, formatPos, formatSteps, mixerLabel, noteName, round, toDb } from './notation';
 import type { AiScope } from './ui';
+import { lyricsSummaryLine } from '../music/lyrics';
 import { creativeLine } from './creative';
 
 /** Notes listed in full in the context block; above this only count, ids and ranges. */
@@ -134,6 +135,7 @@ export function buildUiContext(scope?: AiScope, opts: UiContextOptions = {}): st
   lines.push(`Projekt "${p.name}": ${p.bpm} BPM, Taktart ${p.timeSig.num}/${p.timeSig.den}, Swing ${Math.round(p.swing * 100)} %, ${p.channels.length} Channels, ${p.patterns.length} Patterns, ${p.playlist.clips.length} Playlist-Clips`);
   lines.push(transportLine(p));
   lines.push(creativeLine(p.songBrief));
+  lines.push(lyricsSummaryLine(p.lyrics));
 
   const pat = p.patterns.find((x) => x.id === resolveCurrentPatternId());
   if (pat) lines.push(`Aktuelles Pattern: ${patternLine(p, pat)}`);

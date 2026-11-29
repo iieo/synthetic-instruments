@@ -247,11 +247,25 @@ function UserMessage({ entry }: { entry: Extract<ChatEntry, { role: 'user' }> })
       <Message from="user" className="max-w-[90%] gap-1">
         {(entry.scopeLabel || entry.queued !== undefined) && (
           <div className="ml-auto flex max-w-full items-center gap-1">
-            {entry.queued === true && <Badge variant="outline" className="h-5 px-1.5 text-xs text-primary"><Loader2Icon className="animate-spin" />wird beim nächsten Schritt nachgereicht</Badge>}
+            {entry.queued === true && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-xs text-primary"><Loader2Icon className="animate-spin" />Queue</Badge>
+                </TooltipTrigger>
+                <TooltipContent>Wird beim nächsten Schritt nachgereicht</TooltipContent>
+              </Tooltip>
+            )}
             {entry.queued === false && <Badge variant="outline" className="h-5 px-1.5 text-xs text-muted-foreground"><CornerDownRightIcon />Hinweis</Badge>}
-            {entry.queued === 'dropped' && <Badge variant="outline" className="h-5 px-1.5 text-xs text-destructive">nicht mehr angekommen, bitte neu senden</Badge>}
+            {entry.queued === 'dropped' && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-xs text-destructive">Verloren</Badge>
+                </TooltipTrigger>
+                <TooltipContent>Nicht mehr angekommen, bitte neu senden</TooltipContent>
+              </Tooltip>
+            )}
             {entry.scopeLabel && (
-              <Badge variant="outline" className="h-5 max-w-full px-1.5 text-xs text-muted-foreground">
+              <Badge variant="outline" className="h-5 max-w-full min-w-0 px-1.5 text-xs text-muted-foreground">
                 <CrosshairIcon /><span className="truncate">{entry.scopeLabel}</span>
               </Badge>
             )}

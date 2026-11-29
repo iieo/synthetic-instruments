@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  Circle, Copy, Download, Drum, FilePlus, FolderOpen, Grid3x3, Keyboard, Library, ListMusic, MessageSquare, Metronome, PanelBottom,
+  Circle, Copy, Download, Drum, FilePlus, FileText, FolderOpen, Grid3x3, Keyboard, Library, ListMusic, MessageSquare, Metronome, PanelBottom,
   Pause, Pencil, Piano, Plus, Redo2, Repeat, Save, SaveAll, Scale, Settings, SlidersVertical, Sparkles, Square, Undo2, WandSparkles,
   type LucideIcon,
 } from 'lucide-react';
@@ -159,6 +159,7 @@ export function buildCommands(): Command[] {
     { id: 'view:playlist', label: 'Playlist', group: 'Ansicht', icon: ListMusic, keywords: 'arrangement song fenster', run: () => w().showMain('playlist') },
     { id: 'view:channelRack', label: 'Channel Rack', group: 'Ansicht', icon: Grid3x3, keywords: 'channels steps fenster', run: () => w().showMain('channelRack') },
     { id: 'view:pianoRoll', label: 'Piano Roll', group: 'Ansicht', icon: Piano, keywords: 'noten fenster', run: () => w().showMain('pianoRoll') },
+    { id: 'view:lyrics', label: 'Songtext & Teleprompter', group: 'Ansicht', icon: FileText, keywords: 'lyrics text gesang teleprompter singen', run: () => w().showMain('lyrics') },
     { id: 'view:mixer', label: 'Mixer ein/aus', group: 'Ansicht', icon: SlidersVertical, keywords: 'dock spuren fenster', run: toggleMixerDock },
     { id: 'view:dock', label: 'Dock ein/aus', group: 'Ansicht', icon: PanelBottom, keywords: 'unten leiste', run: () => w().setDockOpen(!w().dockOpen) },
     { id: 'view:browser', label: 'Instrumente ein/aus', group: 'Ansicht', icon: Library, keywords: 'browser seitenleiste links', run: () => useBrowserUi.getState().toggle() },

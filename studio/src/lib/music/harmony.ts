@@ -162,13 +162,19 @@ export function identifyChord(midis: number[]): ChordSpec | null {
 
 // ---------- voicing and voice leading ----------
 
-export type Voicing = 'close' | 'open' | 'spread';
+export type Voicing = 'close' | 'open' | 'spread' | 'quartal' | 'rootless' | 'power';
 
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 /** Chord tones as pitch classes, at most `maxVoices` (the 5th goes first, then 11th). */
-function chordPcs(c: ChordSpec, maxVoices: number): number[] {
+function chordPcs(c: ChordSpec, maxVoices: number, rootless = false): number[] {
   let iv = [...new Set(c.intervals.map((x) => (x === 12 ? 0 : x)))];
+  if (rootless) {
+    // Drop root and keep colour tones (3, 5, 7, 9); if only a triad, add the 9th (2) for warmth.
+    const withoutRoot = iv.filter((x) => x !== 0);
+    if (withoutRoot.length < 3 && !withoutRoot.includes(2) && !withoutRoot.includes(14)) withoutRoot.push(14);
+    iv = withoutRoot;
+  }
   const drop = [7, 17, 14];
   for (const d of drop) if (iv.length > maxVoices && iv.includes(d) && iv.length > 3) iv = iv.filter((x) => x !== d);
   while (iv.length > maxVoices) iv.pop();
@@ -224,7 +230,35 @@ export function voiceProgression(chords: ChordSpec[], opts: VoiceOptions = {}): 
   const out: number[][] = [];
   let prev: number[] | null = null;
   for (const c of chords) {
-    const pcs = chordPcs(c, maxVoices);
+    if (voicing === 'power') {
+      let r = (octave + 1) * 12 + c.root;
+      while (r > center + 5) r -= 12;
+      while (r < center - 7) r += 12;
+      const v = [r, r + 7, r + 12].map((n) => fitInto(n, lo, hi));
+      prev = v;
+      out.push(v);
+      continue;
+    }
+    if (voicing === 'quartal') {
+      const pcs = chordPcs(c, Math.min(maxVoices, 4));
+      let base = (octave + 1) * 12 + pcs[0];
+      while (base > center - 2) base -= 12;
+      while (base < center - 14) base += 12;
+      const v = [base, base + 5, base + 10];
+      if (maxVoices >= 4) v.push(base + 15);
+      // Adjust top voice to the nearest chord tone so the chord quality still reads.
+      const thirdPc = c.intervals.includes(3) ? pitchClass(c.root + 3) : c.intervals.includes(4) ? pitchClass(c.root + 4) : null;
+      if (thirdPc !== null && !v.some((n) => pitchClass(n) === thirdPc)) {
+        const last = v[v.length - 1];
+        let best = last;
+        for (let d = -2; d <= 2; d++) if (pitchClass(last + d) === thirdPc) best = last + d;
+        v[v.length - 1] = best;
+      }
+      prev = v;
+      out.push(v.map((n) => fitInto(n, lo, hi)));
+      continue;
+    }
+    const pcs = chordPcs(c, maxVoices, voicing === 'rootless');
     let cands = closeCandidates(pcs, center - 9, center + 4);
     if (!voiceLeading || !prev) {
       const rootPos = cands.filter((v) => pitchClass(v[0]) === c.root);
@@ -256,7 +290,7 @@ export function fitInto(midi: number, lo: number, hi: number): number {
 
 // ---------- rhythm ----------
 
-export type ChordRhythm = 'whole' | 'half' | 'quarter' | 'stabs' | 'pump8' | 'arp-up' | 'arp-down' | 'arp-updown';
+export type ChordRhythm = 'whole' | 'half' | 'quarter' | 'stabs' | 'pump8' | 'syncopated' | 'bossa' | 'waltz' | 'broken' | 'arp-up' | 'arp-down' | 'arp-updown' | 'skank' | 'charleston';
 
 interface Hit { start: number; length: number; vel: number }
 
@@ -275,7 +309,16 @@ export function gridHits(grid: string, span: number, offset = 0): Hit[] {
 }
 
 const RHYTHM_GRID: Record<string, string> = {
-  half: 'X-------x-------', quarter: 'X---x---x---x---', stabs: '..x...x...x...x.', pump8: 'X-x-x-x-x-x-x-x-',
+  half: 'X-------x-------',
+  quarter: 'X---x---x---x---',
+  stabs: '..x...x...x...x.',
+  pump8: 'X-x-x-x-x-x-x-x-',
+  syncopated: 'X--x--X---x-X---',
+  bossa: 'X--x---x--x---x-',
+  waltz: 'X---x---x---',
+  // Reggae/one-drop: short chops on beats 2 and 4. Jazz comping: beat 1 and the "and" of 2.
+  skank: '....x.......x...',
+  charleston: 'X-....x---......',
 };
 
 export interface ExpandOptions extends VoiceOptions {
@@ -296,6 +339,16 @@ export function expandChords(chords: ChordSpec[], opts: ExpandOptions): { notes:
   voicings.forEach((v, ci) => {
     const t0 = start + ci * chordTicks;
     const upper = opts.voicing === 'spread' ? v.slice(1) : v;
+    if (rhythm === 'broken') {
+      // Alberti / broken piano pattern in 8th notes: low - high - mid - high.
+      const asc = [...v].sort((a, b) => a - b);
+      const loN = asc[0], hiN = asc[asc.length - 1], midN = asc[Math.floor(asc.length / 2)];
+      const seq = asc.length >= 4 ? [loN, asc[1], hiN, asc[2]] : [loN, hiN, midN, hiN];
+      for (let t = 0, i = 0; t < chordTicks; t += 2 * TICKS_PER_STEP, i++) {
+        notes.push({ start: t0 + t, length: Math.min(2 * TICKS_PER_STEP - 2, chordTicks - t), midi: seq[i % seq.length], velocity: clampVel((i % 4 === 0 ? 0.82 : 0.66) * scale), pan: 0 });
+      }
+      return;
+    }
     if (rhythm.startsWith('arp')) {
       const asc = [...upper].sort((a, b) => a - b);
       const seq = rhythm === 'arp-down' ? [...asc].reverse() : rhythm === 'arp-updown' && asc.length > 2 ? [...asc, ...asc.slice(1, -1).reverse()] : asc;
@@ -317,7 +370,7 @@ const clampVel = (v: number) => Math.max(0.05, Math.min(1, Math.round(v * 100) /
 
 // ---------- bass ----------
 
-export type BassStyle = 'root' | 'octaves' | 'walking' | 'syncopated' | '808-glide' | 'offbeat';
+export type BassStyle = 'root' | 'octaves' | 'walking' | 'syncopated' | '808-glide' | 'offbeat' | 'pedal' | 'bossa' | 'funk' | 'melodic' | 'waltz' | 'eighths' | 'tresillo';
 
 export interface BassChord { chord: ChordSpec; start: number; length: number }
 
@@ -394,6 +447,74 @@ export function makeBassline(chords: BassChord[], opts: BassOptions): NoteLike[]
           add(t, nextT - t, r, k === 0 ? velocity : velocity * 0.9);
         });
         if (next !== null && next !== r) add(end - 2 * S, 2 * S, next, velocity, { slide: true });
+        break;
+      }
+      case 'pedal': {
+        const pedalRoot = rootOf(chords[0].chord);
+        for (let t = bc.start; t < end; t += 4 * S) add(t, Math.min(4 * S - 6, end - t), pedalRoot, t === bc.start ? velocity : velocity * 0.84);
+        break;
+      }
+      case 'bossa': {
+        for (let bar = bc.start; bar < end; bar += 16 * S) {
+          if (bar < end) add(bar, Math.min(6 * S - 4, end - bar), r, velocity);
+          if (bar + 6 * S < end) add(bar + 6 * S, Math.min(2 * S - 2, end - (bar + 6 * S)), fifth, velocity * 0.78);
+          if (bar + 8 * S < end) add(bar + 8 * S, Math.min(6 * S - 4, end - (bar + 8 * S)), fifth, velocity * 0.86);
+          if (bar + 14 * S < end) add(bar + 14 * S, Math.min(2 * S - 2, end - (bar + 14 * S)), approach() ?? r, velocity * 0.76);
+        }
+        break;
+      }
+      case 'funk': {
+        const hits: [number, number, number, number][] = [
+          [0, 2, r, velocity],
+          [3, 1, r, velocity * 0.55],
+          [6, 2, oct, velocity * 0.88],
+          [10, 2, fifth, velocity * 0.82],
+          [13, 1, r, velocity * 0.6],
+          [14, 2, approach() ?? fifth, velocity * 0.84],
+        ];
+        for (let bar = bc.start; bar < end; bar += 16 * S) {
+          for (const [st, len, m, vel] of hits) {
+            const t = bar + st * S;
+            if (t < end) add(t, Math.min(len * S - 2, end - t), m, vel);
+          }
+        }
+        break;
+      }
+      case 'melodic': {
+        const stepNotes = [r, fifth, third, approach() ?? oct];
+        for (let t = bc.start, k = 0; t < end; t += 4 * S, k++) {
+          const isLast = t + 4 * S >= end;
+          const m = isLast ? (approach() ?? fifth) : stepNotes[k % stepNotes.length];
+          add(t, Math.min(4 * S - 6, end - t), m, k === 0 ? velocity : velocity * 0.84);
+        }
+        break;
+      }
+      case 'eighths': {
+        // Rock/punk pulse: root in 8ths, beats a bit louder, last 8th before a change approaches the next root.
+        for (let t = bc.start, k = 0; t < end; t += 2 * S, k++) {
+          const last = t + 2 * S >= end;
+          add(t, Math.min(2 * S - 3, end - t), last ? (approach() ?? r) : r, k % 2 ? velocity * 0.8 : velocity);
+        }
+        break;
+      }
+      case 'tresillo': {
+        // 3-3-2 per bar (steps 1, 7, 13): reggaeton, afrobeats, dancehall, moombah, pop.
+        for (let bar = bc.start; bar < end; bar += 16 * S) {
+          const lastBar = bar + 16 * S >= end;
+          const hits: [number, number, number, number][] = [[0, 5, r, velocity], [6, 5, r, velocity * 0.85], [12, 3, lastBar ? (approach() ?? fifth) : fifth, velocity * 0.8]];
+          for (const [st, len, m, vel] of hits) {
+            const t = bar + st * S;
+            if (t < end) add(t, Math.min(len * S - 3, end - t), m, vel);
+          }
+        }
+        break;
+      }
+      case 'waltz': {
+        for (let bar = bc.start; bar < end; bar += barTicks) {
+          add(bar, Math.min(4 * S - 4, end - bar), r, velocity);
+          if (bar + 4 * S < end) add(bar + 4 * S, Math.min(4 * S - 6, end - (bar + 4 * S)), fifth, velocity * 0.75);
+          if (bar + 8 * S < end) add(bar + 8 * S, Math.min(4 * S - 6, end - (bar + 8 * S)), approach() ?? fifth, velocity * 0.78);
+        }
         break;
       }
     }

@@ -33,6 +33,7 @@ export default function Rail() {
       {editor('playlist')}
       {editor('channelRack')}
       {editor('pianoRoll')}
+      {editor('lyrics')}
       <RailButton icon={mixer.icon} label="Mixer" kbd={kbd('view:mixer')} active={mixerShown} onClick={toggleMixerDock} />
       <RailButton icon={Drum} label="Neuer Beat" active={dialogOpen} onClick={openNewBeat} />
       <div className="flex-1" />
