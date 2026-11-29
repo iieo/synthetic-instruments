@@ -1,5 +1,6 @@
 import { createPlaylistTrack, newId } from '../../model/defaults';
-import type { AudioClip, AutomationClip, AutomationPoint, Clip, Id, ParamPath, PatternClip, PlaylistTrack } from '../../model/types';
+import { splitClipsByChannel as split, type SplitReport } from '../../model/split';
+import type { AudioClip, AutomationClip, AutomationPoint, Clip, Id, ParamPath, PatternClip, PlaylistTrack, Project } from '../../model/types';
 import type { Commit, GetFn } from '../history';
 import type { StudioState } from '../index';
 
@@ -26,6 +27,8 @@ export interface PlaylistSlice {
     target: ParamPath; trackId: Id; start: number; length: number; name?: string;
     points?: AutomationPoint[]; value?: number;
   }) => { automationId: Id; clipId: Id };
+  /** One playlist track per instrument (src/lib/model/split.ts), for the given pattern clips or all of them. */
+  splitClipsByChannel: (clipIds?: Id[]) => SplitReport;
 }
 
 export const playlistSlice = (commit: Commit, get: GetFn<StudioState>): PlaylistSlice => ({
@@ -108,5 +111,10 @@ export const playlistSlice = (commit: Commit, get: GetFn<StudioState>): Playlist
       p.playlist.clips.push({ id: clipId, kind: 'automation', automationId, trackId, start: Math.max(0, Math.round(start)), length: len, offset: 0 });
     });
     return { automationId, clipId };
+  },
+  splitClipsByChannel: (clipIds) => {
+    let report: SplitReport = { clips: [], sources: 0, newPatterns: 0, newTracks: 0 };
+    commit(`splitClipsByChannel:${Date.now()}`, (p) => { report = split(p as Project, clipIds); });
+    return report;
   },
 });

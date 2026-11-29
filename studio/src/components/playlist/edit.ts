@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { getEngine } from '@/lib/audio/engine';
 import { useTransport } from '@/lib/audio/Transport';
 import { patternLengthTicks, ticksPerBar } from '@/lib/model/time';
@@ -180,4 +181,23 @@ export function makeUnique(clipId: Id) {
     const id = st.placeClip({ ...rest, patternId });
     view().set({ brush: { kind: 'pattern', patternId }, selection: new Set([id]) });
   });
+}
+
+/**
+ * One track per instrument (FL "Split by channel") for the given pattern clips, all of them by default.
+ * One undo step; the new clips end up selected.
+ */
+export function splitByInstrument(clipIds?: Id[]): boolean {
+  const r = useStudio.getState().splitClipsByChannel(clipIds);
+  if (!r.sources) {
+    toast('Keine Pattern-Clips mit Noten oder Steps zum Aufteilen');
+    return false;
+  }
+  view().select(r.clips.map((c) => c.clipId));
+  const tracks = new Set(r.clips.map((c) => c.trackId)).size;
+  toast.success(`Auf ${tracks} ${tracks === 1 ? 'Spur' : 'Spuren'} nach Instrumenten aufgeteilt`, {
+    description: r.newPatterns ? `${r.newPatterns} neue Patterns, eins pro Instrument und Abschnitt` : undefined,
+    action: { label: 'Rückgängig', onClick: () => useStudio.getState().undo() },
+  });
+  return true;
 }

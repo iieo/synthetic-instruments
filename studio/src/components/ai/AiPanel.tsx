@@ -30,6 +30,7 @@ import Composer, { SuggestionRow } from './Composer';
 import { kbd } from '../shell/shortcuts';
 import MessageMenu from './MessageMenu';
 import { suggestionsFor, useAiContext, useContextPref, type ResolvedContext } from './context';
+import TasksStrip from './TasksStrip';
 import { composer, openAiSettings, usePanelState } from './panelState';
 import RunCard, { type TurnEntry } from './RunCard';
 import { useStartVisible } from './StartScreen';
@@ -104,6 +105,7 @@ export default function AiPanel() {
             <Button size="xs" className="absolute top-1/2 right-2 -translate-y-1/2" onClick={openAiSettings}>Anmelden</Button>
           </Alert>
         )}
+        <TasksStrip chatKey={key} />
         {!busy && entries.length > 0 && <SuggestionRow items={suggestionsFor(ctx.kind)} onPick={send} />}
         <Composer
           busy={busy}

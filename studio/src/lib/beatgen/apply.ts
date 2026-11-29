@@ -105,7 +105,7 @@ export function applyBeatPlan(plan: BeatPlan, opts: ApplyOptions = {}): ApplyRes
     }
 
     // Playlist
-    const clipIds: Id[] = [];
+    let clipIds: Id[] = [];
     let songStartBar = 0;
     if (mode === 'song' && plan.arrangement.length) {
       const project = s().project;
@@ -116,18 +116,17 @@ export function applyBeatPlan(plan: BeatPlan, opts: ApplyOptions = {}): ApplyRes
       const total = plan.arrangement.reduce((sum, a) => sum + a.bars, 0) * bar;
       const free = project.playlist.tracks.find((t) =>
         !project.playlist.clips.some((c) => c.trackId === t.id && c.start < start + total && c.start + c.length > start));
-      const genreName = GENRE_PROFILES[plan.genre]?.name ?? plan.genre;
-      let trackId: Id;
-      if (free) {
-        trackId = free.id;
-        if (/^Spur \d+$/.test(free.name) && !project.playlist.clips.some((c) => c.trackId === free.id)) s().updatePlaylistTrack(trackId, { name: genreName });
-      } else trackId = s().addPlaylistTrack(genreName);
+      // Placed on a free track first, then split: every instrument ends up on its own track.
+      const trackId = free?.id ?? s().addPlaylistTrack(GENRE_PROFILES[plan.genre]?.name ?? plan.genre);
       let t = start;
       for (const a of plan.arrangement) {
         const pid = patternIds[a.section];
         if (pid) clipIds.push(s().placeClip({ kind: 'pattern', trackId, patternId: pid, start: t, length: a.bars * bar }));
         t += a.bars * bar;
       }
+      const split = s().splitClipsByChannel(clipIds).clips;
+      const moved = new Set(split.map((c) => c.sourceClipId));
+      clipIds = [...clipIds.filter((id) => !moved.has(id)), ...split.map((c) => c.clipId)];
     }
 
     const mixLine = (opts.mixer ?? true) ? applyMix(plan.mix, plan.channels, channelIds, notes) : '';

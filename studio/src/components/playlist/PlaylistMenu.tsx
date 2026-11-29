@@ -3,7 +3,7 @@
 import { useRef } from 'react';
 import {
   Check, CircleSlash, ClipboardPaste, Copy, CopyPlus, Grid3x3, ListMusic, LocateFixed, MousePointerClick, Palette,
-  Pencil, Piano, Repeat, Scissors, Sparkles, Trash2, Unlink, Volume2, VolumeX,
+  Pencil, Piano, Repeat, Rows3, Scissors, Sparkles, Trash2, Unlink, Volume2, VolumeX,
 } from 'lucide-react';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
@@ -21,7 +21,7 @@ import { clipLabel } from './ai';
 import { hasClipboard } from './clipboard';
 import {
   barAt, copySelection, cutSelection, deleteSelection, duplicateSelection, makeUnique, openPattern, paste,
-  patternUses, placePattern, seek, selectAll, selectedClips, selectionRange, setLoop, toggleMute,
+  patternUses, placePattern, seek, selectAll, selectedClips, selectionRange, setLoop, splitByInstrument, toggleMute,
 } from './edit';
 
 export interface PlaylistMenuState {
@@ -158,6 +158,14 @@ export default function PlaylistMenu({ menu, onClose, onRefocus, onRename }: {
                   <Unlink /> Clip einzigartig machen
                 </DropdownMenuItem>
               )}
+              {pattern && (
+                <DropdownMenuItem
+                  className={item} title="Jedes Instrument bekommt eine eigene Spur, benannt wie sein Channel"
+                  onSelect={() => splitByInstrument(sel.filter((c) => c.kind === 'pattern').map((c) => c.id))}
+                >
+                  <Rows3 /> Nach Instrumenten aufteilen
+                </DropdownMenuItem>
+              )}
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem className={item} variant="destructive" onSelect={deleteSelection}>
@@ -190,6 +198,13 @@ export default function PlaylistMenu({ menu, onClose, onRefocus, onRename }: {
               {loopItems}
               <DropdownMenuItem className={item} disabled={!project.playlist.clips.length} onSelect={selectAll}>
                 <MousePointerClick /> Alles auswählen<Hint>{kbd('pl:selectAll')}</Hint>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className={item} disabled={!project.playlist.clips.some((c) => c.kind === 'pattern')}
+                title="Jedes Instrument bekommt eine eigene Spur, benannt wie sein Channel"
+                onSelect={() => splitByInstrument()}
+              >
+                <Rows3 /> Alles nach Instrumenten aufteilen
               </DropdownMenuItem>
             </DropdownMenuGroup>
           </>

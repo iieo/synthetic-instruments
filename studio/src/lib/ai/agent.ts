@@ -14,6 +14,7 @@ import {
   CLAUDE_CODE_IDENTITY, credentialKind, getCredential, normalizeCredential, OAUTH_BETA, type Credential, type CredentialKind,
 } from './credentials';
 import { buildSystem } from './prompt';
+import { abortAllTasks } from './subagents';
 import { finishRun, startRun, trackStep, type RunRecord } from './runs';
 import { validate } from './schema';
 import { MAX_TOKENS, needsApproval, useAiSettings } from './settings';
@@ -262,11 +263,46 @@ async function streamRound(
   }
 }
 
+/** streamRound without a chat bubble, for subagents. */
+export function quietStreamRound(client: Anthropic, signal: AbortSignal, params: () => StreamParams): Promise<BetaMessage> {
+  const noop = { reset() {}, onEvent() {}, finish() {}, cancel() {} } as unknown as Live;
+  return streamRound(client, noop, signal, params, () => {});
+}
+
 export interface SendOptions {
   /** What the request is about; described to the model in the studio context. */
   scope?: AiScope;
   /** Label for the chat bubble; default from the scope, e.g. "12 Noten · Bass". */
   label?: string;
+  /** Message from the app itself (a subagent report): no user bubble, no context block. */
+  internal?: boolean;
+}
+
+/**
+ * Hands a subagent report to the orchestrator: into the running request of the conversation, or as a
+ * new request when it is idle. While another conversation runs, it waits until that one ends.
+ */
+export function deliverToMain(key: string, text: string): void {
+  const running = useChat.getState().running;
+  if (running === key) {
+    useChat.setState((s) => ({ hints: [...s.hints, { key, entryId: '', content: text }] }));
+    return;
+  }
+  if (running) { pendingReports.push({ key, text }); return; }
+  void sendMessage(key, text, { internal: true });
+}
+
+const pendingReports: { key: string; text: string }[] = [];
+
+/** Reports that arrived too late for a run (or during another conversation's run) start the next one. */
+function flushReports(leftover: { key: string; text: string }[]) {
+  const all = [...leftover, ...pendingReports.splice(0)];
+  if (!all.length) return;
+  const byKey = new Map<string, string[]>();
+  for (const r of all) byKey.set(r.key, [...(byKey.get(r.key) ?? []), r.text]);
+  const [first, ...rest] = [...byKey];
+  for (const [k, texts] of rest) for (const t of texts) pendingReports.push({ key: k, text: t });
+  setTimeout(() => { void sendMessage(first[0], first[1].join('\n\n'), { internal: true }); }, 0);
 }
 
 /** Queues a hint for the running request; it reaches Claude with the next tool results or right after the current answer. */
@@ -308,7 +344,8 @@ export async function sendMessage(key: string, text: string, opts?: SendOptions)
   // Claimed before the first await, so a double click can't start a second loop.
   const running = useChat.getState().running;
   if (running) {
-    if (running === key && text.trim()) queueHint(key, text.trim(), opts);
+    if (opts?.internal) deliverToMain(key, text);
+    else if (running === key && text.trim()) queueHint(key, text.trim(), opts);
     return;
   }
   const abort = new AbortController();
@@ -337,7 +374,7 @@ export async function sendMessage(key: string, text: string, opts?: SendOptions)
     } catch (e) {
       console.warn('studio context failed', e);
     }
-    addEntry(key, { id: entryId(), role: 'user', text, ...(label ? { scopeLabel: label } : {}) });
+    if (!opts?.internal) addEntry(key, { id: entryId(), role: 'user', text, ...(label ? { scopeLabel: label } : {}) });
     const historyStart = getConv(key).history.length;
     // The context goes in front of the user's text as its own block; the system prompt stays byte-identical for caching.
     pushHistory(key, {
@@ -453,8 +490,12 @@ export async function sendMessage(key: string, text: string, opts?: SendOptions)
           ...(usage.requests && e.id === lastEntry ? { usage: { ...usage } } : {}),
         })),
     }));
+    // Subagent reports that came in after the last round get their own run instead of being lost.
+    const reports = useChat.getState().hints.filter((h) => h.key === key && !h.entryId).map((h) => ({ key, text: h.content }));
+    useChat.setState((s) => ({ hints: s.hints.filter((h) => !(h.key === key && !h.entryId)) }));
     dropHints(key);
     useChat.setState({ running: null, abort: null });
+    flushReports(reports);
   }
 }
 
@@ -479,7 +520,9 @@ export async function testConnection(raw?: string): Promise<{ ok: boolean; text:
   }
 }
 
+/** Stops the running request and every subagent of the open project. */
 export function abortMessage() {
   useChat.getState().abort?.abort();
   denyAllWaiting();
+  abortAllTasks(useStudio.getState().project.id);
 }

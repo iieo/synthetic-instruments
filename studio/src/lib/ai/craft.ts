@@ -68,6 +68,7 @@ Avoid the chord conveyor belt (same rhythm, same voicing all song). Vary per sec
 - Fills: last 1 or 2 beats of every 4th or 8th bar; bigger one at section ends. drum_fill styles: snare-roll, tom-run, stutter, drop-out, ghost-build, perc-break. Crash or impact on the downbeat of the new section.
 
 ## 6. Arrangement, Timbre & Orchestration
+- Playlist layout: one track per instrument, named like its channel, never all instruments on one track. arrange does this by itself: placing a section pattern ("Strophe") puts each channel on its own track as "Strophe · Bass". Leave track null. To mute or vary one instrument in one section, edit or remove that instrument's clip instead of cloning the whole section. If an older arrangement still has everything on one track, call split_by_instrument once.
 - Work in 8, 16, 32 bar phrases; changes land on phrase boundaries (bar 9, 17 ...), never bar 7.
 - Something changes every 8 bars (every 4 in sparse music): add or remove one element, open a filter, switch hats to ride, change chord rhythm, mute the lead for 2 bars, add a counter-melody, a delay throw, one beat of silence.
 - Timbre contrast: pair contrasting families instead of stacking similar sounds (e.g. warm wurlitzer/juno-pad + crisp pluck/marimba; deep cello/sub-drone + airy duduk/flute/celesta; vintage moog-bass + bright clavinet/brass). Use the full 340+ instrument catalog — recorded open-source instruments and physical-modelled synths/world instruments alike — according to the brief's soundPalette.

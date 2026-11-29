@@ -1,15 +1,19 @@
 'use client';
 
-import { ArrowLeft, ArrowRight, Eraser, FlipHorizontal2, Grid3x3, Piano, Sparkles, SquareCheck, SquareX } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronsDown, ChevronsUp, Eraser, FlipHorizontal2, Grid3x3, Music, Piano, RotateCcw, Sparkles, SquareCheck, SquareX } from 'lucide-react';
+import { getEngine } from '@/lib/audio/engine';
+import { noteName } from '@/lib/music/theory';
 import type { AiScope } from '@/lib/ai/ui';
 import { useStudio } from '@/lib/store';
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator,
+  DropdownMenuShortcut, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { aiKeyHint, openInlineAt, type Point } from '../pianoroll/AiMenu';
 import { kbd, kbdAll } from '../shell/shortcuts';
 import { invertChannelSteps } from './ChannelMenu';
 import { openInPianoRoll } from './nav';
+import { pitchInfo, setStepMidi } from './pitch';
 
 export interface StepMenuAt extends Point {
   /** The step under the pointer; undefined for the row background. */
@@ -19,9 +23,21 @@ export interface StepMenuAt extends Point {
 /** Menu of a row's step area at a viewport position (right-click on a step without dragging, or on the row background). */
 export default function StepMenu({ at, channelId, patternId, onClose }: { at: StepMenuAt; channelId: string; patternId: string; onClose: () => void }) {
   const a = () => useStudio.getState();
-  const state = a();
-  const name = state.project.channels.find((c) => c.id === channelId)?.name ?? 'Channel';
-  const stepOn = at.step !== undefined && !!state.project.patterns.find((p) => p.id === patternId)?.data[channelId]?.steps[at.step]?.on;
+  const project = useStudio((s) => s.project);
+  const channel = project.channels.find((c) => c.id === channelId);
+  const name = channel?.name ?? 'Channel';
+  const step = at.step !== undefined ? project.patterns.find((p) => p.id === patternId)?.data[channelId]?.steps[at.step] : undefined;
+  const stepOn = !!step?.on;
+  const pitch = channel ? pitchInfo(channel) : null;
+  const midi = step?.midi ?? channel?.rootMidi ?? 60;
+  const pitchable = !!channel && !!pitch?.pitched && at.step !== undefined;
+  const setMidi = (m: number) => {
+    if (!channel || at.step === undefined) return;
+    if (!stepOn) a().setStep(patternId, channelId, at.step, true);
+    const v = setStepMidi(patternId, channel, at.step, m);
+    void getEngine().previewChannel(channelId, v, step?.velocity ?? 0.8).catch(() => {});
+  };
+  const octave = Math.floor(midi / 12) * 12;
   const scope: AiScope = { kind: 'channel', channelId, patternId };
   const item = 'h-7 text-xs';
   const hint = (s: string) => <DropdownMenuShortcut className="text-2xs tracking-normal">{s}</DropdownMenuShortcut>;
@@ -37,7 +53,7 @@ export default function StepMenu({ at, channelId, patternId, onClose }: { at: St
         onContextMenu={(e) => e.preventDefault()}
       >
         <DropdownMenuLabel className="max-w-64 truncate text-2xs">
-          {name}{at.step !== undefined ? `, Step ${at.step + 1}` : ''}
+          {name}{at.step !== undefined ? `, Step ${at.step + 1}` : ''}{pitchable && stepOn ? `, ${noteName(midi)}` : ''}
         </DropdownMenuLabel>
         <DropdownMenuItem className={item} onSelect={() => openInlineAt(scope, name, at)}>
           <Sparkles className="text-primary" /> Mit KI bearbeiten …
@@ -49,6 +65,40 @@ export default function StepMenu({ at, channelId, patternId, onClose }: { at: St
             <DropdownMenuItem className={item} onSelect={() => a().setStep(patternId, channelId, at.step!, !stepOn)}>
               {stepOn ? <SquareX /> : <SquareCheck />} {stepOn ? 'Step löschen' : 'Step setzen'}
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        {pitchable && channel && pitch && (
+          <>
+            <DropdownMenuItem className={item} disabled={midi >= pitch.hi} onSelect={(e) => { e.preventDefault(); setMidi(midi + 1); }}>
+              <ArrowUp /> Halbton höher {hint('Mausrad')}
+            </DropdownMenuItem>
+            <DropdownMenuItem className={item} disabled={midi <= pitch.lo} onSelect={(e) => { e.preventDefault(); setMidi(midi - 1); }}>
+              <ArrowDown /> Halbton tiefer {hint('Mausrad')}
+            </DropdownMenuItem>
+            <DropdownMenuItem className={item} disabled={midi + 12 > pitch.hi} onSelect={(e) => { e.preventDefault(); setMidi(midi + 12); }}>
+              <ChevronsUp /> Oktave höher {hint('⇧ Mausrad')}
+            </DropdownMenuItem>
+            <DropdownMenuItem className={item} disabled={midi - 12 < pitch.lo} onSelect={(e) => { e.preventDefault(); setMidi(midi - 12); }}>
+              <ChevronsDown /> Oktave tiefer {hint('⇧ Mausrad')}
+            </DropdownMenuItem>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className={item}><Music /> Tonhöhe wählen</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="max-h-80 min-w-32 overflow-y-auto">
+                <DropdownMenuRadioGroup value={String(midi)} onValueChange={(v) => setMidi(Number(v))}>
+                  {Array.from({ length: 12 }, (_, k) => octave + k).filter((m) => m >= pitch.lo && m <= pitch.hi).map((m) => (
+                    <DropdownMenuRadioItem key={m} value={String(m)} className="h-7 font-mono text-xs" onSelect={(e) => e.preventDefault()}>
+                      {noteName(m)}{m === channel.rootMidi ? <span className="ml-auto pl-3 font-sans text-2xs text-muted-foreground">Grundton</span> : null}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+            {midi !== channel.rootMidi && (
+              <DropdownMenuItem className={item} onSelect={() => setMidi(channel.rootMidi)}>
+                <RotateCcw /> Auf Grundton {noteName(channel.rootMidi)}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
           </>
         )}

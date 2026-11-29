@@ -44,6 +44,11 @@ export const TOOL_LABELS: Record<string, string> = {
   set_project_key: 'Tonart',
   prepare_recording: 'Aufnahme vorbereiten',
   analyze_vocal: 'Gesang analysieren',
+  get_lyrics: 'Songtext lesen',
+  write_lyrics: 'Songtext schreiben',
+  review_lyrics: 'Songtext prüfen',
+  split_by_instrument: 'Nach Instrumenten aufteilen',
+  delegate: 'An Subagents abgeben',
 };
 
 export const toolLabel = (name: string) => TOOL_LABELS[name] ?? name;

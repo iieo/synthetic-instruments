@@ -9,6 +9,7 @@ import { resolveCurrentPatternId, useSession } from '../store/session';
 import { formatNote, formatPos, formatSteps, mixerLabel, noteName, round, toDb } from './notation';
 import type { AiScope } from './ui';
 import { lyricsSummaryLine } from '../music/lyrics';
+import { tasksContextLine } from './subagents';
 import { creativeLine } from './creative';
 
 /** Notes listed in full in the context block; above this only count, ids and ranges. */
@@ -136,6 +137,7 @@ export function buildUiContext(scope?: AiScope, opts: UiContextOptions = {}): st
   lines.push(transportLine(p));
   lines.push(creativeLine(p.songBrief));
   lines.push(lyricsSummaryLine(p.lyrics));
+  lines.push(tasksContextLine(p.id));
 
   const pat = p.patterns.find((x) => x.id === resolveCurrentPatternId());
   if (pat) lines.push(`Aktuelles Pattern: ${patternLine(p, pat)}`);

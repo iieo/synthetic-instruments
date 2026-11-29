@@ -1,5 +1,6 @@
 import type { BetaToolUnion } from '@anthropic-ai/sdk/resources/beta';
 import { COMPOSE_TOOLS } from './compose';
+import { DELEGATE_TOOLS } from './delegate';
 import { EDIT_TOOLS } from './edit';
 import { LISTEN_TOOLS } from './listen';
 import { LYRICS_TOOLS } from './lyrics';
@@ -14,7 +15,7 @@ import type { AiTool } from './types';
 export type { AiTool } from './types';
 
 /** Fixed order: the tool list is part of the cached prompt prefix. */
-export const TOOLS: AiTool[] = [...READ_TOOLS, ...SELECT_TOOLS, ...LISTEN_TOOLS, ...EDIT_TOOLS, ...MIX_TOOLS, ...MORE_TOOLS, ...VOCAL_TOOLS, ...LYRICS_TOOLS, ...COMPOSE_TOOLS];
+export const TOOLS: AiTool[] = [...READ_TOOLS, ...SELECT_TOOLS, ...LISTEN_TOOLS, ...EDIT_TOOLS, ...MIX_TOOLS, ...MORE_TOOLS, ...VOCAL_TOOLS, ...LYRICS_TOOLS, ...COMPOSE_TOOLS, ...DELEGATE_TOOLS];
 
 const byName = new Map(TOOLS.map((t) => [t.name, t]));
 export const getTool = (name: string) => byName.get(name);

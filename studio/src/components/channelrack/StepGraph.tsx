@@ -33,6 +33,12 @@ function specFor(param: GraphParam, ch: Channel): Spec {
   }
 }
 
+const octaveLines = (spec: Spec) => {
+  const out: number[] = [];
+  for (let m = Math.ceil(spec.min / 12) * 12; m <= spec.max; m += 12) if (m > spec.min) out.push(m);
+  return out;
+};
+
 const valueOf = (s: Step, param: GraphParam, spec: Spec): number => {
   const v = param === 'velocity' ? s.velocity : param === 'pan' ? s.pan : param === 'midi' ? s.midi : s.fine;
   return v ?? spec.def;
@@ -124,23 +130,42 @@ export default function StepGraph({ channel: ch, patternId, steps, param, offset
         onPointerLeave={() => { if (!draft) setHover(null); }}
       >
         {spec.center && <div className="absolute inset-x-0 h-px bg-border" style={{ bottom: zero * HEIGHT }} />}
+        {param === 'midi' && octaveLines(spec).map((m) => (
+          <div key={m} className="pointer-events-none absolute inset-x-0 h-px bg-border/60" style={{ bottom: norm(m) * HEIGHT }}>
+            <span className="absolute right-0.5 -translate-y-full text-[8px] leading-none text-muted-foreground/70">{noteName(m)}</span>
+          </div>
+        ))}
         {shown.map((s, i) => {
-          const n = norm(valueOf(s, param, spec));
+          const v = valueOf(s, param, spec);
+          const n = norm(v);
           const lo = Math.min(n, zero), hi = Math.max(n, zero);
           return (
-            <div
-              key={i}
-              className={`absolute rounded-[1px] ${s.on ? 'bg-primary' : 'bg-muted-foreground/40'}`}
-              style={{
-                left: i * STEP_PITCH + 2, width: STEP_PITCH - 7,
-                bottom: lo * HEIGHT, height: Math.max(2, (hi - lo) * HEIGHT),
-              }}
-            />
+            <div key={i}>
+              <div
+                className={`absolute rounded-[1px] ${s.on ? 'bg-primary' : 'bg-muted-foreground/40'}`}
+                style={{
+                  left: i * STEP_PITCH + 2, width: STEP_PITCH - 7,
+                  bottom: lo * HEIGHT, height: Math.max(2, (hi - lo) * HEIGHT),
+                }}
+              />
+              {param === 'midi' && s.on && (
+                <span
+                  className="pointer-events-none absolute text-center font-mono text-[8px] leading-none text-foreground"
+                  style={{ left: i * STEP_PITCH - 1, width: STEP_PITCH - 1, bottom: Math.min(hi * HEIGHT + 1, HEIGHT - 8) }}
+                >
+                  {noteName(Math.round(v))}
+                </span>
+              )}
+            </div>
           );
         })}
       </div>
-      <div className="w-24 pb-1 text-[11px] text-muted-foreground">
-        {hover ? <>Step {hover.i + 1}<br /><span className="text-foreground">{spec.fmt(valueOf(shown[hover.i], param, spec))}</span></> : 'Alt setzt zurück'}
+      <div className="w-32 pb-1 text-[11px] text-muted-foreground">
+        {hover
+          ? <>Step {hover.i + 1}<br /><span className="text-foreground">{spec.fmt(valueOf(shown[hover.i], param, spec))}</span></>
+          : param === 'midi'
+            ? <>Höher ziehen spielt den Step höher. Alt: Grundton {noteName(ch.rootMidi)}</>
+            : 'Alt setzt zurück'}
       </div>
     </div>
   );

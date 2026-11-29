@@ -1,13 +1,14 @@
 'use client';
 
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Headphones, Info, Music, Plus, Scissors, Settings2, Sparkles, VolumeX } from 'lucide-react';
+import { Headphones, Info, Piano, Plus, Scissors, Settings2, Sparkles, VolumeX } from 'lucide-react';
 import { getEngine } from '@/lib/audio/engine';
 import { useTransport } from '@/lib/audio/Transport';
 import { addInstrumentChannel, INSTRUMENT_DRAG_TYPE } from '@/lib/engine/instrumentChannel';
 import { getInstrument } from '@/lib/engine/manifest';
 import { useManifest } from '@/lib/engine/useManifest';
 import { MASTER_ID, TICKS_PER_STEP, type Channel, type Step } from '@/lib/model/types';
+import { noteName } from '@/lib/music/theory';
 import { useStudio } from '@/lib/store';
 import { useCurrentPatternId, useSession } from '@/lib/store/session';
 import { cn } from '@/lib/utils';
@@ -28,10 +29,11 @@ import ChannelOptions from './ChannelOptions';
 import { openInPianoRoll } from './nav';
 import { CHANNEL_DRAG_TYPE, HEAD_W, ROW_PAD, STEP_GAP, STEP_W } from './layout';
 import PatternBar from './PatternBar';
+import { pitchInfo, shiftStepMidi } from './pitch';
 import StepMenu, { type StepMenuAt } from './StepMenu';
 import StepGraph, { GRAPH_PARAMS, type GraphParam } from './StepGraph';
 
-const HINT = 'Rechtsklick auf einen Channel-Namen öffnet sein Menü, Rechtsklick auf einen Step das Step-Menü. Rechtsklick und Ziehen löscht Steps. Doppelklick öffnet die Piano Roll. Instrumente lassen sich auch aus dem Browser hierher ziehen.';
+const HINT = 'Steps legen fest, wann ein Channel spielt. Die Tonhöhe eines aktiven Steps änderst du mit dem Mausrad auf dem Step (Umschalt: ganze Oktave), über sein Rechtsklick-Menü oder im Graph „Tonhöhe“. Für Melodien mit eigener Länge pro Note öffnest du die Piano Roll über den Knopf am Zeilenende oder per Doppelklick auf den Namen. Rechtsklick und Ziehen löscht Steps. Instrumente lassen sich auch aus dem Browser hierher ziehen.';
 
 function Tip({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
@@ -160,12 +162,15 @@ export default function ChannelRack() {
           {[{ id: 'off', label: 'Aus' }, ...GRAPH_PARAMS].map((g) => (
             <ToggleGroupItem
               key={g.id} value={g.id} className="h-7 px-2 text-xs data-[state=on]:bg-primary/15 data-[state=on]:text-primary"
-              title={g.id === 'off' ? 'Graph-Editor ausblenden' : `Graph-Editor: ${g.label} pro Step für den ausgewählten Channel`}
+              title={g.id === 'off' ? 'Graph-Editor ausblenden' : g.id === 'midi'
+                ? 'Graph-Editor: Tonhöhe pro Step für den ausgewählten Channel. Höher ziehen spielt den Step höher.'
+                : `Graph-Editor: ${g.label} pro Step für den ausgewählten Channel`}
             >
               {g.label}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
+        <PitchHint channel={channels.find((c) => c.id === selected)} />
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <Tip label={HINT}>
             <Button variant="ghost" size="icon-sm" aria-label="Hinweise zum Channel Rack"><Info /></Button>
@@ -238,6 +243,17 @@ export default function ChannelRack() {
         </ContextMenuContent>
       </ContextMenu>
     </div>
+  );
+}
+
+/** Tells where pitch lives, as long as a pitched channel is selected. */
+function PitchHint({ channel }: { channel: Channel | undefined }) {
+  useManifest();
+  if (!channel || !pitchInfo(channel).pitched) return null;
+  return (
+    <span className="min-w-0 truncate text-2xs text-muted-foreground @max-[860px]:hidden">
+      Tonhöhe: Mausrad auf einem aktiven Step, Umschalt für Oktaven
+    </span>
   );
 }
 
@@ -325,6 +341,14 @@ interface RowProps {
   onRename: (id: string) => void;
 }
 
+function stepTitle(i: number, on: boolean, note: string | null): string {
+  const head = `Step ${i + 1}${on && note ? `, ${note}` : ''}.`;
+  if (!note) return `${head} Klick setzt oder löscht, Ziehen malt, Rechtsklick: Menü.`;
+  return on
+    ? `${head} Mausrad: Tonhöhe in Halbtönen, mit Umschalt in Oktaven. Klick löscht, Rechtsklick: Menü.`
+    : `${head} Klick setzt den Step, danach stellst du mit dem Mausrad die Tonhöhe ein.`;
+}
+
 const ChannelRow = memo(function ChannelRow(props: RowProps) {
   const { channel: ch, steps, stepCount, patternId, noteCount, selected, renaming, optionsOpen, onRenamed, onOptions, onRename } = props;
   const a = useStudio.getState();
@@ -336,6 +360,37 @@ const ChannelRow = memo(function ChannelRow(props: RowProps) {
   // A right press that stays on one step opens the step menu instead of deleting (`menu`).
   const [paint, setPaint] = useState<{ value: boolean; idx: Set<number>; menu?: StepMenuAt } | null>(null);
   const [menu, setMenu] = useState<StepMenuAt | null>(null);
+  const pitch = pitchInfo(ch);
+  const stepsEl = useRef<HTMLDivElement>(null);
+  const latest = useRef({ ch, steps, patternId, pitched: pitch.pitched });
+  useEffect(() => { latest.current = { ch, steps, patternId, pitched: pitch.pitched }; });
+
+  // Native listener: React's wheel handler is passive and could not stop the rack from scrolling.
+  useEffect(() => {
+    const el = stepsEl.current;
+    if (!el) return;
+    let acc = 0;
+    let previewTimer: ReturnType<typeof setTimeout> | undefined;
+    const onWheel = (e: WheelEvent) => {
+      const { ch, steps, patternId, pitched } = latest.current;
+      const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-step]');
+      const i = cell ? Number(cell.dataset.step) : -1;
+      if (!pitched || i < 0 || !steps?.[i]?.on) return;
+      e.preventDefault();
+      // Shift turns the wheel horizontal on macOS, so take whichever axis moved.
+      const raw = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      acc += e.deltaMode === 1 ? raw * 16 : raw;
+      if (Math.abs(acc) < 40) return;
+      const dir = acc < 0 ? 1 : -1;
+      acc = 0;
+      const midi = shiftStepMidi(patternId, ch, i, dir * (e.shiftKey ? 12 : 1));
+      useSession.getState().selectChannel(ch.id);
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(() => { void getEngine().previewChannel(ch.id, midi, steps[i].velocity).catch(() => {}); }, 120);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => { el.removeEventListener('wheel', onWheel); clearTimeout(previewTimer); };
+  }, []);
 
   useEffect(() => {
     if (!paint) return;
@@ -489,34 +544,50 @@ const ChannelRow = memo(function ChannelRow(props: RowProps) {
         </ChannelOptions>
         <span className="w-1" />
       </div>
-      <div data-steps className="flex items-center" style={{ gap: STEP_GAP }}>
+      <div ref={stepsEl} data-steps className="flex items-center" style={{ gap: STEP_GAP }}>
         {Array.from({ length: stepCount }, (_, i) => {
           const on = stepOn(i);
           const dark = Math.floor(i / 4) % 2 === 1;
           const vel = steps?.[i]?.velocity ?? 0.8;
+          const override = steps?.[i]?.midi;
+          const midi = override ?? ch.rootMidi;
+          const label = pitch.pitched && on && override !== undefined ? noteName(override) : null;
           return (
             <button
               key={i}
-              aria-label={`Step ${i + 1}`}
+              data-step={i}
+              aria-label={pitch.pitched && on ? `Step ${i + 1}, ${noteName(midi)}` : `Step ${i + 1}`}
               aria-pressed={on}
+              title={stepTitle(i, on, pitch.pitched ? noteName(midi) : null)}
               className={cn(
-                'h-6 shrink-0 rounded-sm border border-black/40 data-[play]:border-foreground data-[play]:brightness-150',
+                'flex h-6 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-black/40 font-mono text-[8px] leading-none font-semibold text-primary-foreground data-[play]:border-foreground data-[play]:brightness-150',
                 on ? 'bg-primary' : dark ? 'bg-chart-5/20 hover:bg-chart-5/30' : 'bg-accent hover:bg-muted-foreground/40',
               )}
               style={{ width: STEP_W, ...(on ? { opacity: 0.45 + 0.55 * vel } : null) }}
               onMouseDown={(e) => down(i, e)}
               onMouseEnter={() => enter(i)}
-            />
+            >
+              {label}
+            </button>
           );
         })}
       </div>
-      {noteCount > 0 && (
-        <Tip label="Noten in der Piano Roll, Klick öffnet sie">
-          <Button variant="ghost" size="xs" className="ml-2 font-mono text-2xs text-muted-foreground tabular-nums" onClick={() => openInPianoRoll(ch.id)}>
-            <Music /> {noteCount}
-          </Button>
-        </Tip>
-      )}
+      <Tip label={noteCount > 0
+        ? `Piano Roll öffnen: ${noteCount} ${noteCount === 1 ? 'Note' : 'Noten'} mit Tonhöhe und Länge`
+        : 'Piano Roll öffnen: Noten mit eigener Tonhöhe und Länge setzen'}
+      >
+        <Button
+          variant="ghost" size="xs" aria-label={`Piano Roll für ${ch.name}`}
+          className={cn(
+            'ml-2 shrink-0 text-2xs text-muted-foreground tabular-nums',
+            noteCount === 0 && !selected && 'opacity-50 group-hover/row:opacity-100 focus-visible:opacity-100',
+          )}
+          onClick={() => openInPianoRoll(ch.id)}
+        >
+          <Piano />
+          {selected ? <span>Piano Roll{noteCount > 0 ? ` · ${noteCount}` : ''}</span> : noteCount > 0 && <span className="font-mono">{noteCount}</span>}
+        </Button>
+      </Tip>
       {menu && <StepMenu at={menu} channelId={ch.id} patternId={patternId} onClose={() => setMenu(null)} />}
     </div>
   );

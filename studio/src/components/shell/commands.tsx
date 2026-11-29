@@ -2,7 +2,7 @@
 
 import {
   Circle, Copy, Download, Drum, FilePlus, FileText, FolderOpen, Grid3x3, Keyboard, Library, ListMusic, MessageSquare, Metronome, PanelBottom,
-  Pause, Pencil, Piano, Plus, Redo2, Repeat, Save, SaveAll, Scale, Settings, SlidersVertical, Sparkles, Square, Undo2, WandSparkles,
+  Pause, Pencil, Piano, Plus, Redo2, Repeat, Rows3, Save, SaveAll, Scale, Settings, SlidersVertical, Sparkles, Square, Undo2, WandSparkles,
   type LucideIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -16,6 +16,7 @@ import { exportProjectWav, hasUnsavedChanges, openProjectFile, saveProjectFile }
 import { useStudio } from '@/lib/store';
 import { resolveCurrentPatternId, useSession } from '@/lib/store/session';
 import { focusComposer, openAiSettings } from '../ai/panelState';
+import { splitByInstrument } from '../playlist/edit';
 import { useBrowserUi } from '../browser/state';
 import { vocalCommand } from '../recording/vocalCommand';
 import { confirmAction } from './ConfirmDialog';
@@ -191,6 +192,10 @@ export function buildCommands(): Command[] {
     { id: 'redo', label: 'Wiederholen', group: 'Bearbeiten', icon: Redo2, keywords: 'redo', run: () => s().redo() },
     { id: 'pattern:new', label: 'Neues Pattern', group: 'Bearbeiten', icon: Plus, keywords: 'pattern anlegen', run: addPattern },
     { id: 'pattern:clone', label: 'Pattern klonen', group: 'Bearbeiten', icon: Copy, keywords: 'pattern kopieren duplizieren', run: clonePattern },
+    {
+      id: 'playlist:splitByInstrument', label: 'Playlist nach Instrumenten aufteilen', group: 'Bearbeiten', icon: Rows3,
+      keywords: 'spuren tracks channels split by channel arrangement trennen', run: () => { w().showMain('playlist'); splitByInstrument(); },
+    },
 
     { id: 'help:shortcuts', label: 'Tastenkürzel anzeigen', group: 'Hilfe', icon: Keyboard, keywords: 'shortcuts tasten hilfe kürzel', run: openShortcuts },
     { id: 'help:licenses', label: 'Lizenzen und Quellen', group: 'Hilfe', icon: Scale, keywords: 'lizenz quellen namensnennung credits copyright samples aufnahmen open source cc0 cc-by mit', run: () => openLicenses() },

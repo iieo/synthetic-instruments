@@ -21,14 +21,14 @@ function freeTrack(p: Project, start: number, end: number): number {
 
 const arrange = defineTool<{ actions: ArrangeAction[] }>({
   name: 'arrange',
-  description: 'Bearbeitet die Playlist (Song-Modus) in Takten. place setzt einen Pattern-Clip (start_bar 1-basiert, null: hinter den letzten Clip; bars null: Patternlänge; ist der Clip länger als das Pattern, wiederholt es sich; track 1-basiert, null: erste freie Spur; jeder Clip endet bis Takt 1000). remove entfernt einen Clip per clip_id. clear entfernt alle Clips, oder nur die eines Patterns, wenn pattern gesetzt ist. Aktionen laufen der Reihe nach.',
+  description: 'Bearbeitet die Playlist (Song-Modus) in Takten. place setzt ein Pattern (start_bar 1-basiert, null: hinter den letzten Clip; bars null: Patternlänge; ist der Clip länger als das Pattern, wiederholt es sich; jeder Clip endet bis Takt 1000). Jedes Instrument des Patterns landet dabei automatisch auf seiner eigenen Spur, benannt wie der Channel, als Pattern "<Pattern> · <Channel>" mit nur diesem Channel; der Klang bleibt gleich. track gilt nur für leere Patterns (1-basiert, null: erste freie Spur). remove entfernt einen Clip per clip_id. clear entfernt alle Clips, oder nur die eines Patterns samt seiner Instrument-Clips, wenn pattern gesetzt ist. Aktionen laufen der Reihe nach.',
   mutating: true,
   schema: obj({
     actions: arr(obj({
       action: oneOf(['place', 'remove', 'clear']),
       pattern: nullable(str('Pattern-ID oder Name')),
       clip_id: nullable(str()),
-      track: nullable(int('Playlist-Spur, 1-basiert')),
+      track: nullable(int('Playlist-Spur, 1-basiert, nur für leere Patterns; sonst null')),
       start_bar: nullable(num('Starttakt, 1-basiert')),
       bars: nullable(num('Länge in Takten')),
     })),
@@ -60,15 +60,27 @@ const arrange = defineTool<{ actions: ArrangeAction[] }>({
         while (ti >= getProject().playlist.tracks.length) a.addPlaylistTrack();
         const trackId = getProject().playlist.tracks[ti].id;
         const id = a.placeClip({ kind: 'pattern', patternId: pat.id, trackId, start, length });
-        out.push(`Clip ${id}: "${pat.name}" Spur ${ti + 1}, Takt ${round(start / bar + 1, 3)} bis ${round((start + length) / bar + 1, 3)}`);
+        const split = a.splitClipsByChannel([id]);
+        const range = `Takt ${round(start / bar + 1, 3)} bis ${round((start + length) / bar + 1, 3)}`;
+        if (!split.clips.length) {
+          out.push(`Clip ${id}: "${pat.name}" (leer) Spur ${ti + 1}, ${range}`);
+          continue;
+        }
+        const np = getProject();
+        const parts = split.clips.map((c) => {
+          const ch = np.channels.find((x) => x.id === c.channelId);
+          return `Clip ${c.clipId} ${ch?.name ?? '?'} Spur ${np.playlist.tracks.findIndex((t) => t.id === c.trackId) + 1}`;
+        });
+        out.push(`"${pat.name}" ${range}: ${parts.join('; ')}`);
       } else if (act.action === 'remove') {
         const c = p.playlist.clips.find((x) => x.id === act.clip_id);
         if (!c) throw new Error(`Clip "${act.clip_id}" gibt es nicht`);
         a.removeClip(c.id);
         out.push(`Clip ${c.id} entfernt`);
       } else {
-        const patId = act.pattern ? findPattern(p, act.pattern).id : null;
-        const clips = p.playlist.clips.filter((c) => !patId || (c.kind === 'pattern' && c.patternId === patId));
+        const target = act.pattern ? findPattern(p, act.pattern) : null;
+        const ids = target ? new Set(p.patterns.filter((x) => x.id === target.id || x.name.startsWith(`${target.name} · `)).map((x) => x.id)) : null;
+        const clips = p.playlist.clips.filter((c) => !ids || (c.kind === 'pattern' && ids.has(c.patternId)));
         for (const c of clips) a.removeClip(c.id);
         out.push(`${clips.length} Clips entfernt`);
       }
@@ -77,11 +89,39 @@ const arrange = defineTool<{ actions: ArrangeAction[] }>({
   },
   summary: (_i, r) => {
     const lines = r.split('\n');
-    const placed = lines.filter((l) => l.startsWith('Clip ') && !l.endsWith('entfernt')).length;
+    const placed = lines.filter((l) => !l.endsWith('entfernt')).reduce((n, l) => n + (l.match(/Clip \S+ /g)?.length ?? 0), 0);
     const removed = lines.filter((l) => l.endsWith(' entfernt') && l.startsWith('Clip ')).length
       + lines.reduce((n, l) => n + Number(/^(\d+) Clips entfernt/.exec(l)?.[1] ?? 0), 0);
     return `Playlist: ${[placed && `${placed} ${placed === 1 ? 'Clip' : 'Clips'} gesetzt`, removed && `${removed} entfernt`].filter(Boolean).join(', ') || 'bearbeitet'}`;
   },
+});
+
+const splitByInstrument = defineTool<{ clip_ids: string[] | null }>({
+  name: 'split_by_instrument',
+  description: 'Teilt Pattern-Clips der Playlist nach Instrumenten auf: jeder Channel bekommt eine eigene Spur (benannt und gefärbt wie der Channel) und darauf einen Clip mit einem Pattern "<Pattern> · <Channel>", das nur diesen Channel enthält, an derselben Stelle mit gleicher Länge, Versatz und Stummschaltung. Der Klang bleibt gleich. Nötig nur für ältere Arrangements, arrange macht das beim Setzen selbst. clip_ids null: alle Pattern-Clips.',
+  mutating: true,
+  schema: obj({ clip_ids: nullable(arr(str('Clip-ID'), 'nur diese Clips, null: alle')) }),
+  describe: (i) => [i.clip_ids ? `${i.clip_ids.length} Clips nach Instrumenten aufteilen` : 'Alle Pattern-Clips nach Instrumenten aufteilen'],
+  run: ({ clip_ids }) => {
+    const p = getProject();
+    for (const id of clip_ids ?? []) if (!p.playlist.clips.some((c) => c.id === id)) throw new Error(`Clip "${id}" gibt es nicht`);
+    const r = useStudio.getState().splitClipsByChannel(clip_ids ?? undefined);
+    if (!r.sources) return 'Keine Pattern-Clips mit Inhalt gefunden, nichts geändert.';
+    const np = getProject();
+    const bar = ticksPerBar(np.timeSig);
+    const perTrack = new Map<string, number>();
+    for (const c of r.clips) perTrack.set(c.trackId, (perTrack.get(c.trackId) ?? 0) + 1);
+    const tracks = [...perTrack].map(([id, n]) => {
+      const i = np.playlist.tracks.findIndex((t) => t.id === id);
+      return `Spur ${i + 1} "${np.playlist.tracks[i]?.name}": ${n} ${n === 1 ? 'Clip' : 'Clips'}`;
+    });
+    const end = r.clips.reduce((m, c) => Math.max(m, ...np.playlist.clips.filter((x) => x.id === c.clipId).map((x) => x.start + x.length)), 0);
+    return [
+      `${r.sources} Clips auf ${r.clips.length} Instrument-Clips verteilt, ${r.newPatterns} neue Patterns, ${r.newTracks} neue Spuren, bis Takt ${round(end / bar + 1, 2)}.`,
+      ...tracks,
+    ].join('\n');
+  },
+  summary: (_i, r) => (r.startsWith('Keine') ? 'Nichts aufzuteilen' : `Playlist nach Instrumenten aufgeteilt (${r.split('\n').length - 1} Spuren)`),
 });
 
 // ---------- mixer ----------
@@ -301,4 +341,4 @@ const master = defineTool<MasterIn>({
   summary: (i) => `Mastering „${MASTERING_STYLES.find((m) => m.id === i.style)?.name ?? i.style}“ auf ${trackName(i.track ?? 'master')}`,
 });
 
-export const MIX_TOOLS = [arrange, mixer, addEffect, setEffectParams, master];
+export const MIX_TOOLS = [arrange, splitByInstrument, mixer, addEffect, setEffectParams, master];
