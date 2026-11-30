@@ -235,20 +235,25 @@ export const eqFx: FxDefinition = {
       const targetTypes = targetStages.map((s) => s.type);
       const targetUsed = Math.max(1, targetStages.filter((s) => s !== FLAT).length);
       b.scheduledTypes = targetTypes;
-      if (time !== undefined) {
+      const apply = (at?: number) => {
+        if (time === undefined) {
+          applyStages(b, undefined, true);
+          return;
+        }
+        applyTypesOnly(b, targetTypes, targetUsed);
+        const paramAt = at ?? Math.max(time, ctx.currentTime);
         targetStages.forEach((s, i) => {
           const f = b.filters[i];
-          setAP(ctx, f.frequency, clamp(s.freq, 10, nyq), time);
-          setAP(ctx, f.Q, s.q, time);
-          setAP(ctx, f.gain, s.gain, time);
+          setAP(ctx, f.frequency, clamp(s.freq, 10, nyq), paramAt);
+          setAP(ctx, f.Q, s.q, paramAt);
+          setAP(ctx, f.gain, s.gain, paramAt);
         });
-      }
-      const apply = () => (time === undefined ? applyStages(b, undefined, true) : applyTypesOnly(b, targetTypes, targetUsed));
+      };
       sched.at(time, () => {
         if (!b.on) { apply(); return; }
         const at = Math.max(time ?? 0, ctx.currentTime);
         fadeBand(b, false, at);
-        sched.at(at + 0.025, () => { apply(); if (b.on) fadeBand(b, true, at + 0.025); });
+        sched.at(at + 0.025, () => { apply(at + 0.025); if (b.on) fadeBand(b, true, at + 0.025); });
       }, 0.03);
     };
 

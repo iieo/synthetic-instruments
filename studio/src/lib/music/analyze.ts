@@ -1,4 +1,5 @@
 // Song analysis against the anti-generic checklist. Pure: a flattened song in, measurements and hints out.
+import { ticksPerBeat } from '../model/time';
 import { TICKS_PER_STEP, type Project } from '../model/types';
 import { identifyChord } from './harmony';
 import { pitchClass } from './theory';
@@ -14,6 +15,7 @@ export interface BriefSection { name: string; startBar: number; bars: number; en
 
 export interface FlatSong {
   barTicks: number;
+  beatTicks: number;
   bars: number;
   channels: SongChannel[];
   sections: SongSection[];
@@ -142,7 +144,7 @@ export function flattenSong(p: Project, infos: ChannelInfo[], patternTicks: (id:
   const brief: BriefSection[] = (p.songBrief?.form.sections ?? []).map((s) => { const x = { name: s.name, startBar: at, bars: s.bars, energy: s.energy }; at += s.bars; return x; });
   const automation = p.playlist.clips.filter((c) => c.kind === 'automation' && !c.mute).map((c) => [c.start, c.start + c.length] as [number, number]);
   return {
-    barTicks, bars, sections, automation, patternOnly, brief,
+    barTicks, beatTicks: ticksPerBeat(p.timeSig), bars, sections, automation, patternOnly, brief,
     channels: infos.filter((c) => events[c.id]?.length).map((c) => ({ id: c.id, name: c.name, role: roles[c.id] ?? 'other', events: events[c.id].sort((a, b) => a.t - b.t || a.midi - b.midi), ...(c.instrument ? { instrument: c.instrument } : {}) })),
   };
 }
@@ -229,7 +231,7 @@ export function measureSong(song: FlatSong): SongMetrics {
     };
     const harm = song.channels.filter((c) => c.role === 'chords' || c.role === 'bass');
     if (harm.length) {
-      const beat = barTicks / 4;
+      const beat = song.beatTicks || barTicks / 4;
       let hit = 0, total = 0;
       for (const e of line) {
         if (e.t % beat !== 0) continue;
@@ -246,10 +248,11 @@ export function measureSong(song: FlatSong): SongMetrics {
 
   const syncopation: Record<string, number> = {};
   const velocityStd: Record<string, number> = {};
+  const beatGrid = song.beatTicks || barTicks / 4;
   for (const c of song.channels) {
     if (c.events.length < 8) continue;
     const onsets = [...new Set(c.events.map((e) => e.t))];
-    syncopation[c.name] = onsets.filter((t) => t % (barTicks / 4) !== 0).length / onsets.length;
+    syncopation[c.name] = onsets.filter((t) => t % beatGrid !== 0).length / onsets.length;
     velocityStd[c.name] = Math.round(std(c.events.map((e) => e.vel)) * 1000) / 1000;
   }
 

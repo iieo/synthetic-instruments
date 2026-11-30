@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use serde::Serialize;
@@ -114,7 +115,10 @@ enum FetchEvent {
 }
 
 #[derive(Default)]
-struct Fetches(Mutex<HashMap<u32, JoinHandle<()>>>);
+struct Fetches {
+    running: Mutex<HashMap<u32, (u64, JoinHandle<()>)>>,
+    next_gen: AtomicU64,
+}
 
 fn http_client() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
@@ -172,25 +176,28 @@ fn anthropic_fetch(
         return Err(format!("Nur Aufrufe an {ANTHROPIC_ORIGIN} sind erlaubt."));
     }
     // Die Sperre gilt bis nach dem Eintragen, damit ein schnell fertiger Aufruf sich nicht vorher austrägt.
-    let mut running = fetches.0.lock().map_err(|e| e.to_string())?;
-    if let Some(prev) = running.remove(&id) {
+    let mut running = fetches.running.lock().map_err(|e| e.to_string())?;
+    if let Some((_, prev)) = running.remove(&id) {
         prev.abort();
     }
+    let gen = fetches.next_gen.fetch_add(1, Ordering::Relaxed);
     let handle = tauri::async_runtime::spawn(async move {
         if let Err(message) = run_fetch(url, method, headers, body, &on_event).await {
             let _ = on_event.send(FetchEvent::Error { message });
         }
-        if let Ok(mut running) = app.state::<Fetches>().0.lock() {
-            running.remove(&id);
+        if let Ok(mut running) = app.state::<Fetches>().running.lock() {
+            if running.get(&id).is_some_and(|(g, _)| *g == gen) {
+                running.remove(&id);
+            }
         }
     });
-    running.insert(id, handle);
+    running.insert(id, (gen, handle));
     Ok(())
 }
 
 #[tauri::command]
 fn anthropic_fetch_cancel(fetches: State<'_, Fetches>, id: u32) -> Result<(), String> {
-    if let Some(handle) = fetches.0.lock().map_err(|e| e.to_string())?.remove(&id) {
+    if let Some((_, handle)) = fetches.running.lock().map_err(|e| e.to_string())?.remove(&id) {
         handle.abort();
     }
     Ok(())

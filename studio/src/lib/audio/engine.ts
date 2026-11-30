@@ -7,7 +7,7 @@ import { assetStore } from './assets';
 import { collectEvents, loopRange, noteRequest, type NoteEvent } from './events';
 import { MixerGraph } from './MixerGraph';
 import { channelOf } from './play';
-import { Transport } from './Transport';
+import { Transport, useTransport } from './Transport';
 
 export interface AudioEngine {
   ctx: AudioContext;
@@ -30,6 +30,7 @@ export function getEngine(): AudioEngine {
   const renders = getRenderService();
   const transport = new Transport(ctx, mixer, renders);
   mixer.sync(useStudio.getState().project);
+  if (useStudio.getState().project.playlist.clips.length) preferSong(transport);
 
   // WebKit interrupts the context on sleep or an output device change and doesn't resume it itself.
   const wake = () => {
@@ -46,6 +47,7 @@ export function getEngine(): AudioEngine {
     if (s.project === prev.project) return;
     mixer.sync(s.project);
     if (s.project.audioAssets !== prev.project.audioAssets) void assetStore.ensure(ctx, s.project.audioAssets);
+    if (s.project.playlist.clips.length && (s.loadSeq !== prev.loadSeq || !prev.project.playlist.clips.length)) preferSong(transport);
     // Render new notes of the current pattern in the background, so Play starts without waiting.
     if (warmTimer) clearTimeout(warmTimer);
     warmTimer = setTimeout(() => void warmCurrentPattern(renders), 300);
@@ -79,6 +81,25 @@ export function getEngine(): AudioEngine {
 
   engine = { ctx, mixer, transport, renders, preview, previewChannel };
   return engine;
+}
+
+let songPending: (() => void) | null = null;
+
+/**
+ * A song that appears (project loaded, arrangement generated or placed by the AI) is what Play should
+ * play, with the playlist playhead, not the first pattern in a loop. A running pattern keeps playing
+ * and the mode switches when it stops.
+ */
+function preferSong(transport: Transport) {
+  const s = useTransport.getState();
+  if (s.mode === 'song' || songPending) return;
+  if (!s.playing && !s.preparing) { transport.setMode('song'); return; }
+  songPending = useTransport.subscribe((t) => {
+    if (t.playing || t.preparing) return;
+    songPending?.();
+    songPending = null;
+    if (t.mode !== 'song') transport.setMode('song');
+  });
 }
 
 async function warmCurrentPattern(renders: RenderService) {

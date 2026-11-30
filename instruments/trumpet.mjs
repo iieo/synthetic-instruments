@@ -37,7 +37,7 @@ const smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
  * midi defaults to 60 and is clamped to meta.range.
  * mute: null or 'cup'. tongue: true (hard 't'), a number 0..1 for a softer 'd', or false for a breath attack.
  */
-export function render({ midi = 60, velocity = 0.8, duration = 1, seed = 1, vibrato, scoop = 0, fall = 0, mute = null, tongue = true }) {
+export function render({ midi = 60, velocity = 0.8, duration = 1, seed = 1, vibrato, scoop = 0, fall = 0, mute = null, tongue = true } = {}) {
   const T = tune;
   const [v0, v1] = Array.isArray(velocity) ? velocity : [velocity, velocity];
   for (const [k, x] of Object.entries({ midi, velocity: v0, 'velocity end': v1, duration, seed, scoop, fall })) {

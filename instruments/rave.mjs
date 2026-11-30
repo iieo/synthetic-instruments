@@ -195,7 +195,7 @@ function pad({ notes, v, duration, r, bend, glide }) {
 const PRESETS = { stab, whoop, screech, pad };
 
 export function render({ preset = 'stab', midi = 57, chord, velocity = 0.8, duration = 0.25, seed = 1, bend, glide } = {}) {
-  const fn = PRESETS[preset];
+  const fn = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? PRESETS[preset] : null;
   if (!fn) throw new Error(`unknown preset ${preset}`);
   const notes = chord && chord.length ? [...chord] : [midi];
   let h = Math.imul(seedInt(seed), 2654435761) >>> 0;

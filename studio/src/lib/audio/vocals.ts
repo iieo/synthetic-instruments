@@ -1,4 +1,5 @@
 import { keyToPc } from '../beatgen/theory';
+import { resolveLineBars, type SongLyrics } from '../music/lyrics';
 import { MASTER_ID, type FxSlot, type Id, type KeyScale, type MixerTrack, type Project, type ProjectKey } from '../model/types';
 import { useStudio } from '../store';
 import { getFx } from './fx/registry';
@@ -126,6 +127,66 @@ export function takePasses(start: number, total: number, range: [number, number]
   return out;
 }
 
+// ---------- take window ----------
+
+export interface CaptureWindow {
+  /** Context time the recorder starts. */
+  captureFrom: number;
+  /** Context time where the clip begins (song tick `tick`). */
+  time: number;
+  tick: number;
+  /** Context time where the clip ends (punch out); null = at Stop. */
+  until: number | null;
+}
+
+/**
+ * What a take keeps. `start`: song tick `tick` sounds at context time `time`, the recorder may start at
+ * `captureFrom` (count-in). With a punch range [from, to) only that range becomes the clip; null when
+ * playback starts at or behind its end. `range` is the transport's loop: a punch never runs past its end.
+ */
+export function captureWindow(
+  start: { time: number; tick: number; spt: number; captureFrom: number },
+  punch: [number, number] | null,
+  range: [number, number],
+): CaptureWindow | null {
+  if (!punch) return { captureFrom: start.captureFrom, time: start.time, tick: start.tick, until: null };
+  const from = Math.max(punch[0], start.tick);
+  const to = Math.min(punch[1], range[1]);
+  if (from >= to) return null;
+  const time = start.time + (from - start.tick) * start.spt;
+  return { captureFrom: time, time, tick: from, until: start.time + (to - start.tick) * start.spt };
+}
+
+/**
+ * Frames of the captured audio that belong to the clip: a sample captured at context time c is song
+ * time c - latency, so everything before `time + latency` is skipped; a punch out cuts at `until`.
+ */
+export function takeSpan(firstFrame: number, totalFrames: number, time: number, latency: number, sr: number, until: number | null): { skip: number; frames: number } {
+  const skip = Math.max(0, Math.round((time + latency) * sr) - firstFrame);
+  let frames = totalFrames - skip;
+  if (until !== null) frames = Math.min(frames, Math.round((until - time) * sr));
+  return { skip, frames: Math.max(0, frames) };
+}
+
+/** Song parts from the lyrics as bar ranges [from, to) (1-based), for "record only this part". */
+export function sectionBars(lyrics: SongLyrics | null | undefined): { name: string; from: number; to: number }[] {
+  if (!lyrics) return [];
+  const lines = resolveLineBars(lyrics);
+  return lyrics.sections.flatMap((sec) => {
+    const own = lines.filter((l) => l.section === sec);
+    const from = sec.startBar && sec.startBar > 0 ? sec.startBar : own[0]?.startBar;
+    if (!from) return [];
+    const to = sec.bars && sec.bars > 0 ? from + sec.bars : Math.max(from + 1, ...own.map((l) => l.startBar + l.bars));
+    return [{ name: sec.name, from, to }];
+  });
+}
+
+/** "Takt 9 bis 17" for a tick range, German decimals. */
+export function barRange(start: number, end: number, barTicks: number): string {
+  const f = (t: number) => (Math.round((t / barTicks + 1) * 100) / 100).toLocaleString('de-DE');
+  return `Takt ${f(start)} bis ${f(end)}`;
+}
+
 let recordTrackHint: Id | null = null;
 
 /** Playlist track recordings go to: the one set up last, else one named like the armed mixer track. */
@@ -138,6 +199,29 @@ export function recordingPlaylistTrack(project: Project, armedMixerTrack: Id): I
 
 export function setRecordingPlaylistTrack(id: Id | null): void {
   recordTrackHint = id;
+}
+
+/**
+ * Where a take goes, inside the caller's batch: the mixer track it plays into (master is replaced by a
+ * mixer track "Aufnahme", armed) and its playlist track (found by recordingPlaylistTrack, else an empty
+ * "Spur N" renamed, else a new track named like the mixer track).
+ */
+export function ensureRecordingTarget(mixerTrack: Id): { mixerTrack: Id; playlistTrack: Id } {
+  const s = () => useStudio.getState();
+  let mt = mixerTrack;
+  if (mt === MASTER_ID || !s().project.mixer.tracks.some((t) => t.id === mt)) {
+    mt = claimMixerTrack('Aufnahme', (t) => norm(t.name) === 'aufnahme').id;
+    for (const t of s().project.mixer.tracks) if (t.armed && t.id !== mt) s().updateMixerTrack(t.id, { armed: false });
+    s().updateMixerTrack(mt, { armed: true });
+  }
+  const found = recordingPlaylistTrack(s().project, mt);
+  if (found) return { mixerTrack: mt, playlistTrack: found };
+  const mixer = s().project.mixer.tracks.find((t) => t.id === mt)!;
+  const pl = s().project.playlist;
+  const empty = pl.tracks.find((t) => /^Spur \d+$/.test(t.name) && !pl.clips.some((c) => c.trackId === t.id));
+  const id = empty?.id ?? s().addPlaylistTrack(mixer.name);
+  s().updatePlaylistTrack(id, { name: mixer.name, color: mixer.color, mute: false });
+  return { mixerTrack: mt, playlistTrack: id };
 }
 
 /** The mixer track with the vocal chain: armed, else named "Gesang", else any with a marked slot. */

@@ -517,13 +517,18 @@ export async function sendMessage(key: string, text: string, opts?: SendOptions)
     }));
     // Subagent reports that came in after the last round get their own run instead of being lost.
     const sameProject = useStudio.getState().loadSeq === startSeq && useStudio.getState().project.id === key;
-    const reports = sameProject
+    const reports = sameProject && !aborted
       ? useChat.getState().hints.filter((h) => h.key === key && !h.entryId).map((h) => ({ key, text: h.content }))
       : [];
+    if (aborted) {
+      for (let i = pendingReports.length - 1; i >= 0; i--) {
+        if (pendingReports[i].key === key) pendingReports.splice(i, 1);
+      }
+    }
     useChat.setState((s) => ({ hints: s.hints.filter((h) => !(h.key === key && !h.entryId)) }));
     dropHints(key);
     useChat.setState({ running: null, abort: null });
-    flushReports(reports);
+    if (!aborted) flushReports(reports);
   }
 }
 

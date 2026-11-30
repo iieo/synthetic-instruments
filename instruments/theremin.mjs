@@ -46,7 +46,7 @@ export function render({
   midi = 60, velocity = 0.8, duration = 1, seed = 1, preset = 'classic', glide, vibrato, vibratoRate, swell, from, line,
 } = {}) {
   if (preset == null) preset = 'classic';
-  const P = PRESETS[preset];
+  const P = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? PRESETS[preset] : null;
   if (!P) throw new Error(`theremin: unknown preset ${preset}, use one of ${meta.presets.join(', ')}`);
   const [lo, hi] = meta.range;
   midi = num('midi', midi, 60, lo, hi);

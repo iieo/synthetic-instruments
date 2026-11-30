@@ -136,7 +136,7 @@ async function runTask(task: SubTask, signal: AbortSignal): Promise<void> {
         tool_choice: { type: 'auto' },
         messages: history,
       }));
-      const content = historyContent(msg.content).filter((b) => b.type !== 'fallback');
+      const content = historyContent(msg.content);
       if (msg.stop_reason === 'max_tokens') {
         if (truncations >= MAX_TRUNCATIONS) { finish('error', truncatedReport(truncations)); return; }
         truncations++;

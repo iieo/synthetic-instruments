@@ -147,7 +147,7 @@ function samplePcm(sf, z, cacheDir) {
     writeFileSync(ogg, sf.buf.subarray(sf.smpl.start + s.start, sf.smpl.start + s.end));
     const r = spawnSync('ffmpeg', ['-v', 'error', '-i', ogg, '-f', 'f32le', '-ac', '1', '-'], { maxBuffer: 1 << 30 });
     if (r.status !== 0) throw new Error(`ffmpeg ${ogg}: ${r.stderr}`);
-    data = new Float32Array(r.stdout.buffer.slice(r.stdout.byteOffset, r.stdout.byteOffset + r.stdout.byteLength));
+    data = new Float32Array(r.stdout.buffer.slice(r.stdout.byteOffset, r.stdout.byteOffset + (r.stdout.byteLength & ~3)));
     base = 0;
   } else {
     const maxSample = Math.floor(sf.smpl.size / 2);

@@ -1,9 +1,10 @@
+import { getEngine } from '../../audio/engine';
 import { applyMasteringChain, MASTERING_MARK, MASTERING_STYLES, type MasteringStyle } from '../../audio/fx/presets';
 import { getFx, listFx, resolveFxParams, type FxDefinition } from '../../audio/fx/registry';
 import { getInstrument, isPadInstrument } from '../../engine/manifest';
 import { emptyStep } from '../../model/defaults';
-import { patternLengthTicks, ticksPerBar } from '../../model/time';
-import { MASTER_ID, MAX_PATTERN_STEPS, TICKS_PER_STEP, type Channel, type MixerTrack, type Note, type Pattern, type Project, type Step } from '../../model/types';
+import { patternLengthTicks, secondsToTicks, ticksPerBar } from '../../model/time';
+import { MASTER_ID, MAX_PATTERN_STEPS, TICKS_PER_STEP, type Channel, type Clip, type MixerTrack, type Note, type Pattern, type Project, type Step } from '../../model/types';
 import { drumRole, type DrumRole } from '../../music/rhythm';
 import type { NoteInput } from '../../store/slices/patterns';
 import { getProject, useStudio } from '../../store';
@@ -15,8 +16,9 @@ import { defineTool } from './types';
 // ---------- playlist ----------
 
 type ArrangeAction = {
-  action: 'place' | 'remove' | 'clear';
+  action: 'place' | 'edit' | 'remove' | 'clear';
   pattern: string | null; clip_id: string | null; track: number | null; start_bar: number | null; bars: number | null; vary_last: boolean | null;
+  mute?: boolean | null; cut_start?: number | null;
 };
 
 const isDrumChannel = (ch: Channel) => {
@@ -130,24 +132,79 @@ function freeTrack(p: Project, start: number, end: number): number {
   return i < 0 ? p.playlist.tracks.length : i;
 }
 
+/** One line per clip for tool results, e.g. "Clip x Audio „Aufnahme 3“ Spur 4 „Gesang“, Takt 9 bis 17, stumm". */
+export function clipSummary(p: Project, c: Clip): string {
+  const bar = ticksPerBar(p.timeSig);
+  const ti = p.playlist.tracks.findIndex((t) => t.id === c.trackId);
+  const what = c.kind === 'pattern' ? `Pattern „${p.patterns.find((x) => x.id === c.patternId)?.name ?? c.patternId}“`
+    : c.kind === 'audio' ? `Audio „${p.audioAssets[c.assetId]?.name ?? c.assetId}“`
+      : `Automation „${p.automations.find((a) => a.id === c.automationId)?.name ?? c.automationId}“`;
+  return `Clip ${c.id} ${what} Spur ${ti + 1} „${p.playlist.tracks[ti]?.name ?? '?'}“, Takt ${round(c.start / bar + 1, 3)} bis ${round((c.start + c.length) / bar + 1, 3)}${c.mute ? ', stumm' : ''}`;
+}
+
+/** The edit action of arrange: move, retrack, resize, trim the start, mute. One undo step per clip. */
+function editClip(act: ArrangeAction): string {
+  const p = getProject();
+  const c = p.playlist.clips.find((x) => x.id === act.clip_id);
+  if (!c) throw new Error(`Clip "${act.clip_id}" gibt es nicht`);
+  const bar = ticksPerBar(p.timeSig);
+  const patch: Partial<Clip> & { id: string } = { id: c.id };
+  let start = c.start, length = c.length, offset = c.offset;
+  if (act.cut_start != null && act.cut_start !== 0) {
+    const cut = Math.max(-offset, Math.min(length - 1, Math.round(act.cut_start * bar)));
+    start += cut; offset += cut; length -= cut;
+  }
+  if (act.start_bar != null) {
+    if (act.start_bar < 1) throw new Error('start_bar beginnt bei 1');
+    start = Math.round((act.start_bar - 1) * bar);
+  }
+  if (act.bars != null) {
+    if (act.bars <= 0) throw new Error('bars muss größer als 0 sein');
+    length = Math.max(1, Math.round(act.bars * bar));
+  }
+  let note = '';
+  if (c.kind === 'audio') {
+    const a = p.audioAssets[c.assetId];
+    const max = a ? Math.max(1, secondsToTicks(a.frames / a.sampleRate, p.bpm) - offset) : length;
+    if (length > max) { length = max; note = ' (gekürzt auf das Ende der Aufnahme)'; }
+  }
+  if (start + length > MAX_SONG_BARS * bar) throw new Error(`Der Clip reicht bis Takt ${round((start + length) / bar + 1, 2)}. Der Song darf höchstens ${MAX_SONG_BARS} Takte lang sein`);
+  Object.assign(patch, { start, length, offset });
+  if (act.track != null) {
+    if (act.track < 1 || act.track > 64) throw new Error('track liegt zwischen 1 und 64');
+    while (act.track > getProject().playlist.tracks.length) useStudio.getState().addPlaylistTrack();
+    patch.trackId = getProject().playlist.tracks[act.track - 1].id;
+  }
+  if (act.mute != null) patch.mute = act.mute;
+  useStudio.getState().updateClips([patch]);
+  const now = getProject().playlist.clips.find((x) => x.id === c.id)!;
+  return `Geändert: ${clipSummary(getProject(), now)}${note}`;
+}
+
 const arrange = defineTool<{ actions: ArrangeAction[] }>({
   name: 'arrange',
-  description: 'Bearbeitet die Playlist (Song-Modus) in Takten. place setzt ein Pattern (start_bar 1-basiert, null: hinter den letzten Clip; bars null: Patternlänge; ist der Clip länger als das Pattern, wiederholt es sich, und das Ergebnis warnt, wenn dadurch ein Crash aus Takt 1 oder ein Fill aus dem letzten Takt mitten im Teil erklingt; jeder Clip endet bis Takt 1000). vary_last true schreibt dafür ein Pattern "<Pattern> (<n> Takte)" über die ganze Clip-Länge, in dem der Crash nur am Anfang und der Fill nur am Ende spielt (bis 256 Steps). Besser ist meist, den Teil gleich so lang zu schreiben, wie er im Song steht. Jedes Instrument des Patterns landet automatisch auf seiner eigenen Spur, benannt wie der Channel, als Pattern "<Pattern> · <Channel>" mit nur diesem Channel; der Klang bleibt gleich. Diese Instrument-Patterns bleiben mit dem Quell-Pattern synchron: Änderungen an "Chorus" (write_notes, set_steps, humanize, drum_fill …) landen auch im Song, neue Channels in "Chorus" bekommen eigene Clips. track gilt nur für leere Patterns (1-basiert, null: erste freie Spur). remove entfernt einen Clip per clip_id. clear entfernt alle Clips, oder nur die eines Patterns samt seiner Instrument-Clips, wenn pattern gesetzt ist. Aktionen laufen der Reihe nach.',
+  description: 'Bearbeitet die Playlist (Song-Modus) in Takten. place setzt ein Pattern (start_bar 1-basiert, null: hinter den letzten Clip; bars null: Patternlänge; ist der Clip länger als das Pattern, wiederholt es sich, und das Ergebnis warnt, wenn dadurch ein Crash aus Takt 1 oder ein Fill aus dem letzten Takt mitten im Teil erklingt; jeder Clip endet bis Takt 1000). vary_last true schreibt dafür ein Pattern "<Pattern> (<n> Takte)" über die ganze Clip-Länge, in dem der Crash nur am Anfang und der Fill nur am Ende spielt (bis 256 Steps). Besser ist meist, den Teil gleich so lang zu schreiben, wie er im Song steht. Jedes Instrument des Patterns landet automatisch auf seiner eigenen Spur, benannt wie der Channel, als Pattern "<Pattern> · <Channel>" mit nur diesem Channel; der Klang bleibt gleich. Diese Instrument-Patterns bleiben mit dem Quell-Pattern synchron: Änderungen an "Chorus" (write_notes, set_steps, humanize, drum_fill …) landen auch im Song, neue Channels in "Chorus" bekommen eigene Clips. track gilt nur für leere Patterns (1-basiert, null: erste freie Spur). edit ändert einen vorhandenen Clip per clip_id, auch Audio- und Aufnahme-Clips: start_bar verschiebt, track legt ihn auf eine andere Spur (1-basiert, fehlende Spuren entstehen), bars setzt die Länge (Audio höchstens bis zum Ende der Aufnahme), cut_start schneidet so viele Takte vorne ab (der Rest bleibt, wo er klang), mute schaltet stumm oder wieder an; null lässt das Feld unverändert. remove entfernt einen Clip per clip_id. clear entfernt alle Clips, oder nur die eines Patterns samt seiner Instrument-Clips, wenn pattern gesetzt ist. Aktionen laufen der Reihe nach.',
   mutating: true,
   schema: obj({
     actions: arr(obj({
-      action: oneOf(['place', 'remove', 'clear']),
+      action: oneOf(['place', 'edit', 'remove', 'clear']),
       pattern: nullable(str('Pattern-ID oder Name')),
       clip_id: nullable(str()),
       track: nullable(int('Playlist-Spur, 1-basiert, nur für leere Patterns; sonst null')),
       start_bar: nullable(num('Starttakt, 1-basiert')),
       bars: nullable(num('Länge in Takten')),
       vary_last: nullable(bool('nur bei place: Crash nur im ersten, Fill nur im letzten Durchlauf, wenn der Clip länger als das Pattern ist; null: false')),
+      mute: nullable(bool('nur bei edit: stumm schalten (true) oder wieder hörbar (false)')),
+      cut_start: nullable(num('nur bei edit: Takte, die vorne abgeschnitten werden')),
     })),
   }),
   describe: (i) => i.actions.map((a) => (a.action === 'place'
     ? `Setze ${a.pattern ?? '?'} ab Takt ${a.start_bar ?? 'Ende'}${a.bars !== null ? `, ${a.bars} Takte` : ''}${a.track !== null ? `, Spur ${a.track}` : ''}${a.vary_last ? ', Fill nur am Ende' : ''}`
-    : a.action === 'remove' ? `Entferne Clip ${a.clip_id}` : `Leere Playlist${a.pattern ? ` (nur ${a.pattern})` : ''}`)),
+    : a.action === 'edit' ? `Ändere Clip ${a.clip_id}${[
+      a.start_bar != null && `nach Takt ${a.start_bar}`, a.track != null && `auf Spur ${a.track}`, a.bars != null && `${a.bars} Takte lang`,
+      a.cut_start && `vorne ${a.cut_start} Takte kürzer`, a.mute != null && (a.mute ? 'stumm' : 'hörbar'),
+    ].filter(Boolean).map((x) => `, ${x}`).join('')}`
+      : a.action === 'remove' ? `Entferne Clip ${a.clip_id}` : `Leere Playlist${a.pattern ? ` (nur ${a.pattern})` : ''}`)),
   run: ({ actions }) => {
     if (actions.length > MAX_ARRANGE_ACTIONS) throw new Error(`Höchstens ${MAX_ARRANGE_ACTIONS} Aktionen pro Aufruf`);
     const out: string[] = [];
@@ -191,6 +248,8 @@ const arrange = defineTool<{ actions: ArrangeAction[] }>({
         });
         out.push(`"${pat.name}" ${range}: ${parts.join('; ')}`);
         if (warning) out.push(`  ${warning}`);
+      } else if (act.action === 'edit') {
+        out.push(editClip(act));
       } else if (act.action === 'remove') {
         const c = p.playlist.clips.find((x) => x.id === act.clip_id);
         if (!c) throw new Error(`Clip "${act.clip_id}" gibt es nicht`);
@@ -198,20 +257,26 @@ const arrange = defineTool<{ actions: ArrangeAction[] }>({
         out.push(`Clip ${c.id} entfernt`);
       } else {
         const target = act.pattern ? findPattern(p, act.pattern) : null;
-        const ids = target ? new Set(p.patterns.filter((x) => x.id === target.id || x.name.startsWith(`${target.name} · `)).map((x) => x.id)) : null;
+        const ids = target ? new Set(p.patterns.filter((x) => x.id === target.id || x.splitOf?.pattern === target.id || x.name.startsWith(`${target.name} · `)).map((x) => x.id)) : null;
         const clips = p.playlist.clips.filter((c) => !ids || (c.kind === 'pattern' && ids.has(c.patternId)));
         for (const c of clips) a.removeClip(c.id);
         out.push(`${clips.length} Clips entfernt`);
       }
     }
+    // A built arrangement is what the user wants to hear: Space should play the song with its playhead, not loop one pattern.
+    if (actions.some((x) => x.action === 'place')) {
+      const { transport } = getEngine();
+      if (!transport.state.playing && transport.state.mode !== 'song') transport.setMode('song');
+    }
     return out.join('\n');
   },
   summary: (_i, r) => {
     const lines = r.split('\n');
-    const placed = lines.filter((l) => !l.startsWith('  ') && !l.endsWith('entfernt')).reduce((n, l) => n + (l.match(/Clip \S+ /g)?.length ?? 0), 0);
+    const edited = lines.filter((l) => l.startsWith('Geändert:')).length;
+    const placed = lines.filter((l) => !l.startsWith('  ') && !l.endsWith('entfernt') && !l.startsWith('Geändert:')).reduce((n, l) => n + (l.match(/Clip \S+ /g)?.length ?? 0), 0);
     const removed = lines.filter((l) => l.endsWith(' entfernt') && l.startsWith('Clip ')).length
       + lines.reduce((n, l) => n + Number(/^(\d+) Clips entfernt/.exec(l)?.[1] ?? 0), 0);
-    return `Playlist: ${[placed && `${placed} ${placed === 1 ? 'Clip' : 'Clips'} gesetzt`, removed && `${removed} entfernt`].filter(Boolean).join(', ') || 'bearbeitet'}`;
+    return `Playlist: ${[placed && `${placed} ${placed === 1 ? 'Clip' : 'Clips'} gesetzt`, edited && `${edited} geändert`, removed && `${removed} entfernt`].filter(Boolean).join(', ') || 'bearbeitet'}`;
   },
 });
 

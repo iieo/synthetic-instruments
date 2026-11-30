@@ -53,7 +53,7 @@ export class StepSum {
 
 // First-order RC sections, trapezoidal (bilinear with prewarping), so the -3 dB point is exact.
 export class RC {
-  constructor(fc, fs = SR) { const g = Math.tan(Math.PI * fc / fs); this.a = g / (1 + g); this.s = 0; }
+  constructor(fc, fs = SR) { const g = Math.tan(Math.PI * Math.max(1, Math.min(fc, 0.45 * fs)) / fs); this.a = g / (1 + g); this.s = 0; }
   lp(x) { const v = this.a * (x - this.s), y = v + this.s; this.s = y + v; return y; }
   hp(x) { return x - this.lp(x); }
 }
@@ -61,7 +61,7 @@ export class RC {
 // Second-order low-pass (Sallen-Key style, given Q), trapezoidal state-variable form.
 export class LP2 {
   constructor(fc, q, fs = SR) {
-    const g = Math.tan(Math.PI * fc / fs), k = 1 / q;
+    const g = Math.tan(Math.PI * Math.max(1, Math.min(fc, 0.45 * fs)) / fs), k = 1 / q;
     this.a1 = 1 / (1 + g * (g + k)); this.a2 = g * this.a1; this.a3 = g * this.a2; this.s1 = 0; this.s2 = 0;
   }
   tick(x) {

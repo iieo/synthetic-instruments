@@ -18,8 +18,8 @@ const PRESETS = {
   },
 };
 
-export function render({ preset = 'pluck', midi = 72, velocity = 0.8, duration = 0.3, seed = 1, delay, feedback, mix, bend, glide = 0.02 }) {
-  const P = PRESETS[preset];
+export function render({ preset = 'pluck', midi = 72, velocity = 0.8, duration = 0.3, seed = 1, delay, feedback, mix, bend, glide = 0.02 } = {}) {
+  const P = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? PRESETS[preset] : null;
   if (!P) throw new Error(`unknown preset ${preset}`);
   const v = clamp(velocity, 0.05, 1), gate = Math.max(0.02, duration);
   const r = rng(noteSeed(seed, [midi], preset));

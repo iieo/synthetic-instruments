@@ -12,7 +12,7 @@ export const VOWELS = {
 
 // Vowel position over time: a fixed vowel, or a glide between two vowels in log frequency.
 export function vowelTrack(name, gate) {
-  if (VOWELS[name]) { const v = VOWELS[name]; return () => v; }
+  if (typeof name === 'string' && Object.hasOwn(VOWELS, name)) { const v = VOWELS[name]; return () => v; }
   const m = /^([aeiou])h?-([aeiou])h?$/.exec(name || '');
   if (!m) throw new Error(`unknown vowel ${name}`);
   const A = VOWELS[m[1]], B = VOWELS[m[2]];

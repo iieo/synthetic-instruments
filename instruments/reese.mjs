@@ -31,8 +31,8 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 // Asymmetric soft clip, zero at zero input; the bias adds even harmonics.
 const clip = (x, d, b) => (Math.tanh(d * (x + b)) - Math.tanh(d * b)) / d;
 
-export function render({ preset = 'clean', midi = 36, velocity = 0.8, duration = 1, seed = 1, glide = 0, from }) {
-  const p = PRESETS[preset];
+export function render({ preset = 'clean', midi = 36, velocity = 0.8, duration = 1, seed = 1, glide = 0, from } = {}) {
+  const p = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? PRESETS[preset] : null;
   if (!p) throw new Error(`unknown preset ${preset}`);
   const v = clamp(velocity, 0.05, 1), gate = Math.max(0.02, duration);
   const r = rng((seedInt(seed) * 2654435761 + midi * 40503) >>> 0 || 1);

@@ -93,10 +93,11 @@ function additive(p, notes, v, gate, r) {
   return finish([L, R], 1, {});
 }
 
-export function render({ preset = 'minor7', midi = 60, velocity = 0.8, duration = 0.2, seed = 1, shape, chord }) {
-  const p = PRESETS[preset];
+export function render({ preset = 'minor7', midi = 60, velocity = 0.8, duration = 0.2, seed = 1, shape, chord } = {}) {
+  const p = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? PRESETS[preset] : null;
   if (!p) throw new Error(`unknown preset ${preset}`);
-  const sh = SHAPES[shape ?? p.shape];
+  const shapeKey = shape ?? p.shape;
+  const sh = typeof shapeKey === 'string' && Object.hasOwn(SHAPES, shapeKey) ? SHAPES[shapeKey] : null;
   if (!sh) throw new Error(`unknown shape ${shape}`);
   const notes = chord && chord.length ? [...chord] : sh.map((s) => midi + s);
   const v = clamp(velocity, 0.05, 1), gate = Math.max(0.02, duration);

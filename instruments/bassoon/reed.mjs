@@ -69,7 +69,7 @@ export function reedVoice({ P, segments, v0, v1, duration, seed, vibrato, articu
   const tongueN = Math.round((tongued ? P.tongueN : 0.012) * RS);
   const f0 = segs[0].f;
   const kick = P.kick * Math.max(0, Math.min(1, (P.nominal[0] + 24 - segs[0].midi) / 18)) * (tongued ? 1 : 0.6);
-  const vFn = (t) => v0 + (v1 - v0) * smooth(t / duration);
+  const vFn = (t) => v0 + (v1 - v0) * (duration > 0 ? smooth(t / duration) : 1);
   const gammaOf = (v) => P.gamma[0] + (P.gamma[1] - P.gamma[0]) * v;
   const zeta0 = P.zeta;
 

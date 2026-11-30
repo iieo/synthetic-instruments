@@ -54,6 +54,7 @@ export default function StepGraph({ channel: ch, patternId, steps, param, offset
 }) {
   const spec = specFor(param, ch);
   const [draft, setDraft] = useState<Step[] | null>(null);
+  const draftRef = useRef<Step[] | null>(null);
   const [hover, setHover] = useState<{ i: number; v: number } | null>(null);
   const last = useRef<{ i: number; v: number } | null>(null);
   const shown = draft ?? steps;
@@ -104,20 +105,24 @@ export default function StepGraph({ channel: ch, patternId, steps, param, offset
     last.current = null;
     const arr = steps.map((s) => ({ ...s }));
     paint(e, arr);
-    setDraft(arr);
+    draftRef.current = arr;
+    setDraft([...arr]);
   };
   const move = (e: React.PointerEvent) => {
-    if (!draft) { setHover(at(e)); return; }
-    const arr = [...draft];
+    const arr = draftRef.current;
+    if (!arr) { setHover(at(e)); return; }
     paint(e, arr);
-    setDraft(arr);
+    setDraft([...arr]);
   };
   const up = () => {
-    if (draft) useStudio.getState().setSteps(patternId, ch.id, draft);
+    const arr = draftRef.current;
+    draftRef.current = null;
+    if (arr) useStudio.getState().setSteps(patternId, ch.id, arr);
     setDraft(null);
     last.current = null;
   };
   const cancel = () => {
+    draftRef.current = null;
     setDraft(null);
     last.current = null;
   };
@@ -202,6 +207,7 @@ export function NoteGraph({ channel: ch, patternId, notes, stepCount, param, off
 }) {
   const spec = specFor(param, ch);
   const [draft, setDraft] = useState<Map<string, number> | null>(null);
+  const draftRef = useRef<Map<string, number> | null>(null);
   const [hover, setHover] = useState<{ i: number; v: number } | null>(null);
   const last = useRef<{ i: number; v: number } | null>(null);
   const steps = noteSteps(notes, stepCount);
@@ -253,17 +259,20 @@ export function NoteGraph({ channel: ch, patternId, notes, stepCount, param, off
     last.current = null;
     const map = new Map<string, number>();
     paint(e, map);
-    setDraft(map);
+    draftRef.current = map;
+    setDraft(new Map(map));
   };
   const move = (e: React.PointerEvent) => {
-    if (!draft) { setHover(at(e)); return; }
-    const map = new Map(draft);
+    const map = draftRef.current;
+    if (!map) { setHover(at(e)); return; }
     paint(e, map);
-    setDraft(map);
+    setDraft(new Map(map));
   };
   const up = () => {
-    if (draft?.size) {
-      useStudio.getState().updateNotes(patternId, ch.id, [...draft].map(([id, v]) => (
+    const map = draftRef.current;
+    draftRef.current = null;
+    if (map?.size) {
+      useStudio.getState().updateNotes(patternId, ch.id, [...map].map(([id, v]) => (
         p === 'velocity' ? { id, velocity: v } : p === 'pan' ? { id, pan: v } : { id, fine: v === 0 ? undefined : v }
       )));
     }
@@ -271,6 +280,7 @@ export function NoteGraph({ channel: ch, patternId, notes, stepCount, param, off
     last.current = null;
   };
   const cancel = () => {
+    draftRef.current = null;
     setDraft(null);
     last.current = null;
   };

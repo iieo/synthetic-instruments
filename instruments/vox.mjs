@@ -55,8 +55,8 @@ function voice({ P, f0, v, gate, n, r, vowel, bend, glide, form }) {
   return out;
 }
 
-export function render({ preset = 'lead', midi = 69, velocity = 0.8, duration = 0.6, seed = 1, vowel = 'a', bend, glide }) {
-  const P = PRESETS[preset];
+export function render({ preset = 'lead', midi = 69, velocity = 0.8, duration = 0.6, seed = 1, vowel = 'a', bend, glide } = {}) {
+  const P = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? PRESETS[preset] : null;
   if (!P) throw new Error(`unknown preset ${preset}`);
   const v = clamp(velocity, 0.05, 1), gate = Math.max(0.03, duration);
   const r = rng(noteSeed(seed, [midi], preset + vowel));

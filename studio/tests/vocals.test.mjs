@@ -210,3 +210,90 @@ test('AI tools: set_project_key, setup_vocals, set_autotune, get_project', async
   assert.match(tune, /Autotune/);
   assert.match(String(await getTool('get_project').run({})), /Tonart F# Moll/);
 });
+
+test('captureWindow: plain take, punch range, start inside and behind the range', () => {
+  const start = { time: 10, tick: 0, spt: 0.01, captureFrom: 8 };
+  assert.deepEqual(vocals.captureWindow(start, null, [0, 1e6]), { captureFrom: 8, time: 10, tick: 0, until: null });
+  // punch bars 2..4 (ticks 384..1152) with playback from bar 1: recorder starts at the range start
+  const w = vocals.captureWindow(start, [384, 1152], [0, 1e6]);
+  assert.deepEqual(w, { captureFrom: 13.84, time: 13.84, tick: 384, until: 21.52 });
+  // playback starts inside the range: the clip starts at the play position
+  assert.equal(vocals.captureWindow({ ...start, tick: 500 }, [384, 1152], [0, 1e6]).tick, 500);
+  // behind the range: nothing to record
+  assert.equal(vocals.captureWindow({ ...start, tick: 1152 }, [384, 1152], [0, 1e6]), null);
+  // a loop ending inside the range cuts the punch at the loop end
+  assert.equal(vocals.captureWindow(start, [384, 1152], [0, 768]).until, 10 + 768 * 0.01);
+});
+
+test('takeSpan: latency skip and punch out', () => {
+  const sr = 1000;
+  // captured from t=8 s (frame 8000), clip at 10 s, 0.1 s latency: skip 2.1 s
+  assert.deepEqual(vocals.takeSpan(8000, 5000, 10, 0.1, sr, null), { skip: 2100, frames: 2900 });
+  // punch out at 12 s: exactly 2 s of audio
+  assert.deepEqual(vocals.takeSpan(10000, 3000, 10, 0.1, sr, 12), { skip: 100, frames: 2000 });
+  // stopped in the count-in: nothing left
+  assert.equal(vocals.takeSpan(8000, 1000, 10, 0.1, sr, null).frames, 0);
+  assert.equal(vocals.barRange(384 * 8, 384 * 16, 384), 'Takt 9 bis 17');
+  assert.equal(vocals.barRange(0, 576, 384), 'Takt 1 bis 2,5');
+});
+
+test('sectionBars: parts of the lyrics as bar ranges', () => {
+  const lyrics = { title: 't', language: 'de', style: '', sections: [
+    { id: 'a', name: 'Strophe 1', startBar: 1, bars: 8, lines: [{ id: 'l1', text: 'x' }] },
+    { id: 'b', name: 'Refrain', lines: [{ id: 'l2', text: 'y', bars: 4 }, { id: 'l3', text: 'z', bars: 4 }] },
+    { id: 'c', name: 'Strophe 2', startBar: 25, lines: [{ id: 'l4', text: 'w' }] },
+  ] };
+  assert.deepEqual(vocals.sectionBars(lyrics), [
+    { name: 'Strophe 1', from: 1, to: 9 }, { name: 'Refrain', from: 3, to: 11 }, { name: 'Strophe 2', from: 25, to: 27 },
+  ]);
+  assert.deepEqual(vocals.sectionBars(null), []);
+});
+
+test('ensureRecordingTarget: master becomes an armed "Aufnahme" track with its own playlist track', () => {
+  const s = () => useStudio.getState();
+  s().newProject(false);
+  const before = s().project.mixer.tracks.length;
+  const r = s().batch('t', () => vocals.ensureRecordingTarget('master'));
+  const p = s().project;
+  const mt = p.mixer.tracks.find((t) => t.id === r.mixerTrack);
+  assert.equal(mt.name, 'Aufnahme');
+  assert.equal(mt.armed, true);
+  assert.equal(p.mixer.tracks.length, before, 'reuses a free insert');
+  assert.equal(p.playlist.tracks.find((t) => t.id === r.playlistTrack).name, 'Aufnahme');
+  // second take: same target
+  assert.deepEqual(vocals.ensureRecordingTarget(r.mixerTrack), r);
+  // vocal track set up: takes go to "Gesang"
+  const v = vocals.setupVocalTrack({ style: 'pop' });
+  assert.equal(vocals.ensureRecordingTarget(v.mixerTrackId).playlistTrack, v.playlistTrackId);
+});
+
+test('AI: arrange edit moves, trims, retracks and mutes an audio clip; context lists it', async () => {
+  const { getTool } = await import('../src/lib/ai/tools/index.ts');
+  const { buildUiContext } = await import('../src/lib/ai/context.ts');
+  const s = () => useStudio.getState();
+  s().newProject(false);
+  const bar = 384;
+  // 4 s at 120 BPM = 2 bars
+  s().addAudioAsset({ id: 'aud_t', name: 'Aufnahme 1', sampleRate: 48000, numChannels: 1, frames: 192000, wavBase64: '' });
+  const id = s().placeClip({ kind: 'audio', trackId: s().project.playlist.tracks[0].id, start: 0, length: 2 * bar, assetId: 'aud_t', gain: 1, mixerTrack: 'master' });
+  assert.match(buildUiContext(), /Aufnahme 1", Spur 1 "Spur 1", Takt 1 bis 3/);
+  const arrange = getTool('arrange');
+  const act = (a) => ({ action: 'edit', pattern: null, clip_id: id, track: null, start_bar: null, bars: null, vary_last: null, mute: null, cut_start: null, ...a });
+  let out = String(await arrange.run({ actions: [act({ start_bar: 9, track: 3 })] }));
+  let c = s().project.playlist.clips.find((x) => x.id === id);
+  assert.equal(c.start, 8 * bar);
+  assert.equal(c.trackId, s().project.playlist.tracks[2].id);
+  assert.match(out, /Geändert: Clip .* Spur 3/);
+  await arrange.run({ actions: [act({ cut_start: 0.5 })] });
+  c = s().project.playlist.clips.find((x) => x.id === id);
+  assert.deepEqual([c.start, c.offset, c.length], [8 * bar + 192, 192, 2 * bar - 192]);
+  out = String(await arrange.run({ actions: [act({ bars: 10, mute: true })] }));
+  c = s().project.playlist.clips.find((x) => x.id === id);
+  assert.equal(c.length, 2 * bar - 192, 'audio never longer than the recording');
+  assert.equal(c.mute, true);
+  assert.match(out, /gekürzt auf das Ende der Aufnahme/);
+  assert.match(arrange.summary({ actions: [] }, out), /1 geändert/);
+  await arrange.run({ actions: [act({ mute: false })] });
+  assert.equal(s().project.playlist.clips.find((x) => x.id === id).mute, false);
+  await assert.rejects(async () => arrange.run({ actions: [act({ clip_id: 'nope' })] }));
+});

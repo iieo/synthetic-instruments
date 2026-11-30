@@ -94,8 +94,8 @@ function core(p, notes, total) {
 }
 
 // Legato line: notes [{ t, midi, duration, velocity, slide }] in seconds.
-export function renderSequence({ preset = 'clean', notes, tail = 0.3 }) {
-  const p = PRESETS[preset];
+export function renderSequence({ preset = 'clean', notes, tail = 0.3 } = {}) {
+  const p = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? PRESETS[preset] : null;
   if (!p) throw new Error(`unknown preset ${preset}`);
   if (!Array.isArray(notes)) throw new Error('notes must be an array of { t, midi, duration }');
   if (!notes.length) return new Float64Array(Math.max(2, Math.round(tail * SR)));
@@ -103,8 +103,8 @@ export function renderSequence({ preset = 'clean', notes, tail = 0.3 }) {
   return core(p, notes, end + p.release + tail);
 }
 
-export function render({ preset = 'clean', midi = 36, velocity = 0.8, duration = 1, slideFrom }) {
-  const p = PRESETS[preset];
+export function render({ preset = 'clean', midi = 36, velocity = 0.8, duration = 1, slideFrom } = {}) {
+  const p = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? PRESETS[preset] : null;
   if (!p) throw new Error(`unknown preset ${preset}`);
   const gate = Math.max(0.02, duration);
   const sf = slideFrom ?? (p.slideFrom != null ? midi + p.slideFrom : undefined);

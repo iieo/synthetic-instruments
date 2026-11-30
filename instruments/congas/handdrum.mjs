@@ -302,6 +302,7 @@ function ringFree(S) {
     amp[i] = Math.hypot(zr[i], zi[i]) * om[i] * om[i] * Math.abs(W[i]);
     if (amp[i] > eMax) eMax = amp[i];
   }
+  if (!(eMax > 0)) return nA;
   const floor = eMax * 1.5e-5;
   let end = nA;
   for (let i = 0; i < K; i++) {

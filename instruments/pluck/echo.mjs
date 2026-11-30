@@ -3,8 +3,9 @@ import { OnePole } from '../synth/dsp.mjs';
 
 // Number of seconds until the echoes have fallen below about -66 dB.
 export function echoTail({ time, feedback, mix }) {
-  if (!time || !mix) return 0;
-  const k = Math.ceil(Math.log(5e-4 / mix) / Math.log(Math.max(1e-3, feedback)));
+  if (!(time > 0) || !(mix > 0)) return 0;
+  const fb = Math.min(0.99, Math.max(1e-3, feedback));
+  const k = Math.ceil(Math.log(5e-4 / mix) / Math.log(fb));
   return Math.min(4, Math.max(1, k) * time);
 }
 

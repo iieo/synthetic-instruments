@@ -14,6 +14,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import PunchRange from './PunchRange';
+import RecordNowButton from './RecordNowButton';
 import VocalSetup from './VocalSetup';
 
 const DEFAULT_DEVICE = '__default';
@@ -116,7 +118,10 @@ export function RecordingPanel() {
         </Select>
       </div>
 
-      <p className="text-2xs text-muted-foreground">Aufgenommen wird auf die scharf geschaltete Spur (Mikrofon-Knopf im Kanalzug), sonst auf den Master. Start über Aufnahme im Transport.</p>
+      <PunchRange />
+
+      <p className="text-2xs text-muted-foreground">Aufgenommen wird auf die scharf geschaltete Spur (Mikrofon-Knopf im Kanalzug), sonst auf eine neue Spur „Aufnahme“. Jeder Take landet als Clip in der Playlist und lässt sich dort verschieben. Aufnahme während der Wiedergabe steigt sofort ein, erneutes Drücken hört auf.</p>
+      <div className="-mx-2"><RecordNowButton /></div>
 
       {r.error && (
         <div className="flex items-start gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-destructive">

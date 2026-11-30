@@ -166,7 +166,16 @@ export default function BeatGenerator() {
     setPlaced(result.summary);
   };
 
+  const swapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearSwapTimer = () => {
+    if (swapTimer.current !== null) {
+      clearTimeout(swapTimer.current);
+      swapTimer.current = null;
+    }
+  };
+
   const stopPreview = () => {
+    clearSwapTimer();
     getEngine().transport.stop();
     const clean = undoPreview();
     setPreviewing(false);
@@ -181,6 +190,7 @@ export default function BeatGenerator() {
   };
 
   const keep = () => {
+    clearSwapTimer();
     const p = preview.current;
     preview.current = null;
     setPreviewing(false);
@@ -189,6 +199,7 @@ export default function BeatGenerator() {
 
   const apply = (mode: Mode) => {
     if (!plan) return;
+    clearSwapTimer();
     try {
       if (previewing && mode === 'pattern') { keep(); return; }
       let patternBefore = useSession.getState().currentPatternId;
@@ -216,6 +227,7 @@ export default function BeatGenerator() {
 
   // Clean up an active preview if the dialog is closed/unmounted.
   useEffect(() => () => {
+    clearSwapTimer();
     if (preview.current) {
       getEngine().transport.stop();
       undoPreview();
@@ -225,10 +237,13 @@ export default function BeatGenerator() {
   // Re-rolling while the preview plays swaps the beat in place, like a loop starter.
   useEffect(() => {
     if (!previewing || !plan) return;
-    const id = setTimeout(() => {
+    clearSwapTimer();
+    swapTimer.current = setTimeout(() => {
+      swapTimer.current = null;
+      if (!preview.current) return;
       try { startPreview(plan); } catch (e) { fail(e); }
     }, 200);
-    return () => clearTimeout(id);
+    return clearSwapTimer;
   }, [plan]);
 
   const info = GENRE_PROFILES[genre];

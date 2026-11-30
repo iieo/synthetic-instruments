@@ -1,5 +1,6 @@
 // The hidden <studio_context> block sent with every user message: what the user sees and has selected.
 import { useMixerUi } from '../../components/mixer/state';
+import { useRecording } from '../audio/recording';
 import { useTransport } from '../audio/Transport';
 import { getInstrument } from '../engine/manifest';
 import { patternLengthTicks, ticksPerBar } from '../model/time';
@@ -79,6 +80,31 @@ function trackLine(p: Project, id: Id): string {
     + `${t.id !== MASTER_ID ? `, → ${mixerLabel(p, t.output)}` : ''}${feeds.length ? `, Channels: ${feeds.join(', ')}` : ''}${fx.length ? `, FX: ${fx.join(', ')}` : ', keine FX'}`;
 }
 
+const MAX_LISTED_AUDIO = 30;
+
+/** Audio clips (recordings, imports) with name, track and bars, so the AI can move or trim them with arrange edit. */
+function audioLines(p: Project): string[] {
+  const clips = p.playlist.clips.filter((c) => c.kind === 'audio').sort((a, b) => a.start - b.start);
+  if (!clips.length) return [];
+  const out = clips.slice(-MAX_LISTED_AUDIO).map((c) => {
+    if (c.kind !== 'audio') return '';
+    const ti = p.playlist.tracks.findIndex((t) => t.id === c.trackId);
+    return `  ${c.id}: "${p.audioAssets[c.assetId]?.name ?? c.assetId}", Spur ${ti + 1} "${p.playlist.tracks[ti]?.name ?? '?'}", Takt ${bars(c.start, p) + 1} bis ${bars(c.start + c.length, p) + 1}, → ${mixerLabel(p, c.mixerTrack)}${c.mute ? ', stumm' : ''}`;
+  });
+  const more = clips.length > MAX_LISTED_AUDIO ? ` (die letzten ${MAX_LISTED_AUDIO}, alle mit get_project)` : '';
+  return [`Audio-Clips und Aufnahmen (${clips.length})${more}; verschieben, kürzen, Spur wechseln, stumm schalten mit arrange edit:`, ...out];
+}
+
+function recordingLine(p: Project): string | null {
+  const r = useRecording.getState();
+  const t = useTransport.getState();
+  if (!t.recording && !r.inputEnabled && !r.punch) return null;
+  const armed = p.mixer.tracks.find((x) => x.armed && x.id !== MASTER_ID);
+  const bar = ticksPerBar(p.timeSig);
+  return `Aufnahme: ${t.recording ? 'scharf' : 'nicht scharf'}${r.capturing ? ', nimmt gerade auf' : ''}, Mikrofon ${r.inputEnabled ? 'offen' : 'zu'}, Ziel ${armed ? `${mixerLabel(p, armed.id)} "${armed.name}"` : 'neue Spur "Aufnahme"'}`
+    + `${r.punch ? `, nur Bereich Takt ${round(r.punch[0] / bar + 1, 3)} bis ${round(r.punch[1] / bar + 1, 3)} (Vorlauf ${r.preroll} Takt(e))` : ''}`;
+}
+
 function transportLine(p: Project): string {
   const t = useTransport.getState();
   const state = t.playing ? 'spielt' : t.preparing ? 'bereitet die Wiedergabe vor' : 'gestoppt';
@@ -135,6 +161,8 @@ export function buildUiContext(scope?: AiScope, opts: UiContextOptions = {}): st
   const lines: string[] = [];
   lines.push(`Projekt "${p.name}": ${p.bpm} BPM, Taktart ${p.timeSig.num}/${p.timeSig.den}, Swing ${Math.round(p.swing * 100)} %, ${p.channels.length} Channels, ${p.patterns.length} Patterns, ${p.playlist.clips.length} Playlist-Clips`);
   lines.push(transportLine(p));
+  const rec = recordingLine(p);
+  if (rec) lines.push(rec);
   lines.push(creativeLine(p.songBrief));
   lines.push(lyricsSummaryLine(p.lyrics));
   lines.push(tasksContextLine(p.id));
@@ -152,6 +180,7 @@ export function buildUiContext(scope?: AiScope, opts: UiContextOptions = {}): st
   if (s.clipSelection.length) lines.push(`Playlist-Auswahl (${s.clipSelection.length} Clips):`, ...clipLines(p, s.clipSelection));
   else lines.push('Playlist-Auswahl: keine');
   lines.push(`Ausgewählte Mixer-Spur: ${trackLine(p, useMixerUi.getState().selectedTrackId)}`);
+  lines.push(...audioLines(p));
 
   if (scope) lines.push('', `Der Auftrag bezieht sich auf: ${scopeBlock(p, scope, max).join('\n')}`);
   return lines.join('\n');

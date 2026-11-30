@@ -24,7 +24,7 @@ export default function RecordNowButton() {
       {running ? (
         <Button size="sm" variant="secondary" className="gap-1.5" onClick={stopRecording}>
           <SquareIcon className="size-3 fill-current" />
-          {capturing ? 'Aufnahme stoppen' : 'Vorzähler läuft, stoppen'}
+          {capturing ? 'Aufnahme stoppen' : 'Stoppen'}
         </Button>
       ) : (
         <Button

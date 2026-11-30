@@ -9,6 +9,7 @@ export const meta = {
 const TWO_PI = 2 * Math.PI;
 
 function clamp(x, lo, hi) {
+  if (!Number.isFinite(x)) return lo;
   return x < lo ? lo : x > hi ? hi : x;
 }
 

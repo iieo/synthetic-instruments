@@ -66,8 +66,9 @@ export function projectSummary(p: Project): string {
   lines.push(`\nPlaylist: ${p.playlist.tracks.length} Spuren, ${clips.length} Clips${clips.length ? ':' : ''}`);
   for (const c of clips) {
     const track = p.playlist.tracks.findIndex((t) => t.id === c.trackId) + 1;
-    const what = c.kind === 'pattern' ? `Pattern "${p.patterns.find((x) => x.id === c.patternId)?.name ?? c.patternId}"` : c.kind === 'audio' ? 'Audio' : 'Automation';
-    lines.push(`- ${c.id}: Spur ${track}, ${what}, ab Takt ${round(c.start / bar + 1, 3)}, ${round(c.length / bar, 3)} Takt(e)${c.mute ? ', stumm' : ''}`);
+    const what = c.kind === 'pattern' ? `Pattern "${p.patterns.find((x) => x.id === c.patternId)?.name ?? c.patternId}"`
+      : c.kind === 'audio' ? `Audio "${p.audioAssets[c.assetId]?.name ?? c.assetId}" → ${mixerLabel(p, c.mixerTrack)}` : 'Automation';
+    lines.push(`- ${c.id}: Spur ${track} "${p.playlist.tracks[track - 1]?.name ?? '?'}", ${what}, ab Takt ${round(c.start / bar + 1, 3)}, ${round(c.length / bar, 3)} Takt(e)${c.mute ? ', stumm' : ''}`);
   }
 
   lines.push('\nMixer (Insert-Nummer, ID, Name):');

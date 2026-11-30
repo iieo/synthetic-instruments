@@ -35,8 +35,8 @@ const PRESETS = {
   },
 };
 
-export function render({ preset = 'lead', midi = 69, chord, velocity = 0.8, duration = 0.5, seed = 1, bend, glide, from = 0 }) {
-  const P = PRESETS[preset];
+export function render({ preset = 'lead', midi = 69, chord, velocity = 0.8, duration = 0.5, seed = 1, bend, glide, from = 0 } = {}) {
+  const P = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? PRESETS[preset] : null;
   if (!P) throw new Error(`unknown preset ${preset}`);
   const notes = chord && chord.length ? [...chord] : [midi];
   const v = clamp(velocity, 0.05, 1), gate = Math.max(0.02, duration);

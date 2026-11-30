@@ -2,11 +2,11 @@ import { assetStore } from '../../audio/assets';
 import { getEngine } from '../../audio/engine';
 import { getFx } from '../../audio/fx/registry';
 import { isKeyScale, KEY_NAMES, keyLabel } from '../../audio/keys';
-import { prepareRecording, useRecording } from '../../audio/recording';
+import { prepareRecording, punchStartTick, setPreroll, useRecording } from '../../audio/recording';
 import { useTransport } from '../../audio/Transport';
 import { analyzeVocal } from '../../audio/vocal-analysis';
 import {
-  autotuneSlot, findVocalTrack, parseKeyRoot, parseVocalStyle, setAutotune, setupVocalTrack, strengthToTune,
+  autotuneSlot, barRange, findVocalTrack, sectionBars, parseKeyRoot, parseVocalStyle, setAutotune, setupVocalTrack, strengthToTune,
   tuneToStrength, VOCAL_STYLES, type VocalStyle,
 } from '../../audio/vocals';
 import { ticksPerBar } from '../../model/time';
@@ -167,29 +167,55 @@ function autotuneReport(trackId: string, slotId: string, added: boolean): string
 
 // ---------- prepare_recording ----------
 
-type PrepareIn = { bar: number | null; bars: number | null; count_in: number | null; loop: boolean | null; track: string | null };
+type PrepareIn = {
+  bar: number | null; bars: number | null; count_in: number | null; loop: boolean | null; track: string | null;
+  punch: boolean | null; section: string | null; preroll: number | null;
+};
 
 const prepareRecordingTool = defineTool<PrepareIn>({
   name: 'prepare_recording',
-  description: 'Bereitet eine Aufnahme vor, startet sie aber NICHT (das Mikrofon öffnet nur der Nutzer): Song-Modus, Startposition (bar, 1-basiert, null: Takt 1 bzw. aktuelle Position), Vorzähler in Takten (Standard 1), Loop über bars Takte für mehrere Takes. track: Mixer-Spur, die aufgenommen wird (null: die scharfe bzw. Gesangsspur). Im Chat erscheint danach ein Knopf "Aufnahme starten".',
+  description: 'Bereitet eine Aufnahme vor, startet sie aber NICHT (das Mikrofon öffnet nur der Nutzer): Song-Modus, Startposition (bar, 1-basiert, null: Takt 1 bzw. aktuelle Position), Vorzähler in Takten, Loop über bars Takte für mehrere Takes. punch true nimmt nur einen Bereich auf (Punch-In/Out): Takt bar für bars Takte; section stattdessen einen Teil aus dem Songtext per Name (z. B. "Strophe 2"). Die Wiedergabe beginnt preroll Takte davor (Standard 1), nur der Bereich wird Clip, ältere Takes dort werden stumm. Vorzähler ist dann standardmäßig 0, sonst 1. track: Mixer-Spur, die aufgenommen wird (null: die scharfe bzw. Gesangsspur). Im Chat erscheint danach ein Knopf "Aufnahme starten".',
   mutating: true,
   schema: obj({
     bar: nullable(num('Starttakt, 1-basiert')),
-    bars: nullable(int('Länge in Takten für den Loop')),
+    bars: nullable(int('Länge in Takten für Loop oder Bereich')),
     count_in: nullable(int('Vorzähler in Takten, 0 bis 4')),
     loop: nullable(bool('true: Loop-Aufnahme über bars Takte, jeder Durchgang ein Take')),
     track: nullable(str('Mixer-Spur, null: scharfe Spur')),
+    punch: nullable(bool('true: nur Takt bar bis bar+bars aufnehmen')),
+    section: nullable(str('Teil aus dem Songtext, z. B. "Strophe 2"; nimmt nur diesen Teil auf')),
+    preroll: nullable(int('Vorlauf in Takten vor dem Bereich, 0 bis 4, null: 1')),
   }),
-  describe: (i) => [`Aufnahme vorbereiten ab Takt ${i.bar ?? 1}${i.loop && i.bars ? `, Loop ${i.bars} Takte` : ''}`],
+  describe: (i) => [
+    i.section ? `Aufnahme vorbereiten: nur ${i.section}`
+      : i.punch ? `Aufnahme vorbereiten: nur Takt ${i.bar ?? 1} bis ${(i.bar ?? 1) + (i.bars ?? 0)}`
+        : `Aufnahme vorbereiten ab Takt ${i.bar ?? 1}${i.loop && i.bars ? `, Loop ${i.bars} Takte` : ''}`,
+  ],
   run: (i) => {
     const p = getProject();
     if (useRecording.getState().capturing) throw new Error('Gerade läuft eine Aufnahme.');
-    const count = i.count_in ?? 1;
+    const punched = !!i.punch || i.section !== null;
+    const count = i.count_in ?? (punched ? 0 : 1);
     if (count < 0 || count > 4) throw new Error('count_in liegt zwischen 0 und 4');
     if (i.bars !== null && (i.bars < 1 || i.bars > 64)) throw new Error('bars liegt zwischen 1 und 64');
     if (i.loop && !i.bars) throw new Error('Für loop bitte bars angeben');
+    if (i.loop && punched) throw new Error('loop und punch/section schließen sich aus');
+    if (i.preroll !== null && (i.preroll < 0 || i.preroll > 4)) throw new Error('preroll liegt zwischen 0 und 4');
     let track = i.track !== null ? findMixerTrack(p, i.track) : p.mixer.tracks.find((t) => t.armed) ?? findVocalTrack(p);
     if (!track || track.id === MASTER_ID) throw new Error('Keine Spur zum Aufnehmen. Erst setup_vocals aufrufen oder track angeben.');
+    const bar = ticksPerBar(p.timeSig);
+    let punch: [number, number] | null = null;
+    if (i.section !== null) {
+      const parts = sectionBars(p.lyrics);
+      const want = i.section.trim().toLowerCase();
+      const s = parts.find((x) => x.name.toLowerCase() === want) ?? parts.find((x) => x.name.toLowerCase().includes(want));
+      if (!s) throw new Error(parts.length ? `Teil "${i.section}" gibt es nicht. Vorhanden: ${parts.map((x) => `${x.name} (Takt ${x.from} bis ${x.to})`).join(', ')}` : 'Der Songtext hat keine Teile mit Taktangaben. bar und bars mit punch true angeben.');
+      punch = [(s.from - 1) * bar, (s.to - 1) * bar];
+    } else if (i.punch) {
+      if (i.bar === null || !i.bars) throw new Error('Für punch bitte bar und bars angeben');
+      if (i.bar < 1) throw new Error('bar beginnt bei 1');
+      punch = [Math.round((i.bar - 1) * bar), Math.round((i.bar - 1 + i.bars) * bar)];
+    }
     if (!track.armed) {
       // Arming is the recording target itself; one undo step like a click on the arm button.
       useStudio.getState().batch('arm', () => {
@@ -198,18 +224,21 @@ const prepareRecordingTool = defineTool<PrepareIn>({
       });
       track = getProject().mixer.tracks.find((t) => t.id === track!.id)!;
     }
-    const bar = ticksPerBar(p.timeSig);
+    if (i.preroll !== null) setPreroll(i.preroll);
+    else if (punch) setPreroll(1);
     const pos = useTransport.getState().position;
-    const startTick = i.bar !== null
-      ? Math.max(0, Math.round((i.bar - 1) * bar))
-      : useTransport.getState().mode === 'song' && Number.isFinite(pos) ? Math.floor(pos / bar) * bar : 0;
+    const startTick = punch ? punchStartTick(punch)
+      : i.bar !== null ? Math.max(0, Math.round((i.bar - 1) * bar))
+        : useTransport.getState().mode === 'song' && Number.isFinite(pos) ? Math.floor(pos / bar) * bar : 0;
     const loop: [number, number] | null = i.loop && i.bars ? [startTick, startTick + i.bars * bar] : null;
-    prepareRecording({ startTick, loop, countIn: count });
+    prepareRecording({ startTick, loop, countIn: count, punch });
     const input = useRecording.getState();
     return [
-      `Bereit: Aufnahme auf ${mixerLabel(p, track.id)} ab ${formatPos(startTick, p.timeSig)}, Vorzähler ${count} ${count === 1 ? 'Takt' : 'Takte'}${loop ? `, Loop ${i.bars} Takte (jeder Durchgang ein Take)` : ''}.`,
+      punch
+        ? `Bereit: Aufnahme auf ${mixerLabel(p, track.id)} nur ${barRange(punch[0], punch[1], bar)}${i.section ? ` (${i.section})` : ''}, Wiedergabe ab ${formatPos(startTick, p.timeSig)}, Vorzähler ${count} ${count === 1 ? 'Takt' : 'Takte'}. Ältere Takes im Bereich werden stumm.`
+        : `Bereit: Aufnahme auf ${mixerLabel(p, track.id)} ab ${formatPos(startTick, p.timeSig)}, Vorzähler ${count} ${count === 1 ? 'Takt' : 'Takte'}${loop ? `, Loop ${i.bars} Takte (jeder Durchgang ein Take)` : ''}.`,
       input.inputEnabled ? 'Mikrofon ist offen.' : 'Mikrofon ist noch zu, es öffnet sich mit dem Knopf.',
-      'Der Nutzer startet mit dem Knopf "Aufnahme starten" im Chat (oder Aufnahme in der Transportleiste). Nicht selbst play aufrufen; nach der Aufnahme analyze_vocal.',
+      'Der Nutzer startet mit dem Knopf "Aufnahme starten" im Chat (oder Aufnahme in der Transportleiste). Nicht selbst play aufrufen; nach der Aufnahme analyze_vocal. Aufnahme-Clips verschiebst, kürzt, verschiebst auf andere Spuren, schaltest stumm oder löschst du mit arrange (edit, remove).',
     ].join('\n');
   },
 });

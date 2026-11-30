@@ -179,7 +179,7 @@ export const filterFx: FxDefinition = {
           case 'q':
           case 'gain':
             for (const b of banks) {
-              const s = stageSetup(b.type, v.q, v.gain);
+              const s = stageSetup(time !== undefined ? scheduledType : b.type, v.q, v.gain);
               setAP(ctx, b.f1.Q, s.q1, time, opts); setAP(ctx, b.f2.Q, s.q2, time, opts); setAP(ctx, b.f1.gain, s.g1, time, opts);
             }
             return;

@@ -110,7 +110,7 @@ function edges(y, fadeIn, release) {
 }
 
 export function render({ preset = 'euphoric', midi = 31, velocity = 0.9, seed = 1, duration, bpm = 150, oversample = OS } = {}) {
-  const p = PRESETS[preset];
+  const p = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? PRESETS[preset] : null;
   if (!p) throw new Error(`unknown preset ${preset}`);
   const vel = Math.max(0.05, Math.min(1, velocity));
   const m = Math.max(meta.range[0] - 12, Math.min(meta.range[1] + 12, midi));

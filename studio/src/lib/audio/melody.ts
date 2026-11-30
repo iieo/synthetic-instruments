@@ -215,14 +215,15 @@ export async function previewMelody(lineId: string, melody: MelodyNote[]): Promi
   const project = getProject();
   const ch = melodyChannel();
   const { ctx, renders, mixer } = getEngine();
-  await ctx.resume();
-  const spb = secondsPerTick(project.bpm) * ticksPerBeat(project.timeSig);
   const token = {};
   const pending = { token };
   current = { lineId, startTime: 0, stop: () => { pending.token = {}; } };
   useMelodyPreview.setState({ lineId, startTime: 0 });
+  const spb = secondsPerTick(project.bpm) * ticksPerBeat(project.timeSig);
   let bufs: AudioBuffer[];
   try {
+    await ctx.resume();
+    if (pending.token !== token) return;
     bufs = await Promise.all(melody.map((n) => renders.render({
       instrumentId: ch?.instrumentId ?? MELODY_INSTRUMENT, options: ch?.options, seed: ch?.seed,
       midi: n.midi, velocity: 0.75, duration: n.beats * spb,

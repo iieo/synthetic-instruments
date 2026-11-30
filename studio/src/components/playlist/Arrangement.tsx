@@ -740,6 +740,12 @@ function isSoloed(track: PlaylistTrack, tracks: PlaylistTrack[]) {
   return tracks.length > 1 && !track.mute && tracks.every((t) => t.id === track.id || t.mute);
 }
 
+// Track mute and solo only act on the song: in pattern mode the click would seem to do nothing.
+function toSongMode() {
+  const t = getEngine().transport;
+  if (t.state.mode !== 'song') t.setMode('song');
+}
+
 function TrackHeader({ track, tracks, height, selected }: { track: PlaylistTrack; tracks: PlaylistTrack[]; height: number; selected: boolean }) {
   const st = useStudio.getState();
   const nameRef = useRef<HTMLInputElement>(null);
@@ -755,6 +761,7 @@ function TrackHeader({ track, tracks, height, selected }: { track: PlaylistTrack
     st.removePlaylistTrack(track.id);
   };
   const toggleSolo = () => {
+    toSongMode();
     st.batch('toggleSolo', () => {
       for (const t of tracks) {
         const mute = solo ? false : t.id !== track.id;
@@ -786,7 +793,7 @@ function TrackHeader({ track, tracks, height, selected }: { track: PlaylistTrack
             aria-label={track.mute ? 'Spur einschalten' : 'Spur stummschalten'}
             title={track.mute ? 'Stumm. Klick schaltet ein' : 'Stumm schalten'}
             className={cn('w-5', compact && 'h-5', 'data-pressed:border-transparent data-pressed:bg-destructive data-pressed:text-white')}
-            onPressedChange={(p) => st.updatePlaylistTrack(track.id, { mute: p })}
+            onPressedChange={(p) => { toSongMode(); st.updatePlaylistTrack(track.id, { mute: p }); }}
           >
             <VolumeX />
           </ChannelToggle>

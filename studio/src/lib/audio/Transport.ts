@@ -109,7 +109,11 @@ export class Transport {
     if (this.timer) this.range = this.currentRange(getProject());
   }
   /** Recording itself is implemented by the mixer/recording team; this only holds the armed state. */
-  setRecording(on: boolean) { useTransport.setState({ recording: on }); }
+  setRecording(on: boolean) {
+    useTransport.setState({ recording: on });
+    // Armed while the song plays: it runs on past its end like a recording started from Stop.
+    if (this.timer) this.range = this.currentRange(getProject());
+  }
   setCountIn(bars: number) { useTransport.setState({ countIn: Math.max(0, Math.round(bars)) }); }
 
   /** Called when playback really starts (after prerender) and when it stops (recording). */
@@ -132,6 +136,7 @@ export class Transport {
 
   /** Timeline tick audible at context time `time`. */
   tickAt(time = this.ctx.currentTime): number {
+    if (time < this.anchorTime) return this.anchorTick;
     const cont = this.anchorTick + (time - this.anchorTime) / this.spt;
     for (const s of this.segments) if (cont >= s.cont && cont < s.end) return s.local + (cont - s.cont);
     return this.wrap(cont);
@@ -146,6 +151,8 @@ export class Transport {
     useTransport.setState({ preparing: true });
 
     const project = getProject();
+    // Takes land in the song: recording always plays song mode.
+    if (this.state.recording && this.state.mode === 'pattern') useTransport.setState({ mode: 'song' });
     // An empty pattern only plays silence; with clips in the playlist the song is what's meant.
     if (this.state.mode === 'pattern' && fromTick === undefined && project.playlist.clips.length) {
       const pid = resolveCurrentPatternId();
@@ -195,13 +202,14 @@ export class Transport {
     let lastBpm = latest.bpm;
     this.unsub = useStudio.subscribe((s) => {
       if (s.project.bpm !== lastBpm) {
-        // Tempo change: re-anchor at "now" so the playhead doesn't jump.
+        // Tempo change: re-anchor at "now" so the playhead doesn't jump (only once playback has started).
         const now = this.ctx.currentTime;
-        const cont = this.anchorTick + (now - this.anchorTime) / this.spt;
         lastBpm = s.project.bpm;
+        if (now >= this.anchorTime) {
+          this.anchorTick = this.anchorTick + (now - this.anchorTime) / this.spt;
+          this.anchorTime = now;
+        }
         this.spt = secondsPerTick(lastBpm);
-        this.anchorTick = cont;
-        this.anchorTime = now;
       }
       this.range = this.currentRange(s.project);
     });
@@ -241,7 +249,7 @@ export class Transport {
     this.pool.stopAll(now);
     const wasPlaying = this.state.playing;
     if (wasPlaying) for (const fn of this.playStateListeners) fn({ type: 'stop', time: now });
-    useTransport.setState({ playing: false, preparing: false, render: null, position: wasPlaying && this.state.mode === 'song' ? this.state.position : 0 });
+    useTransport.setState({ playing: false, preparing: false, render: null, position: wasPlaying && this.state.mode === 'song' ? Math.max(0, this.state.position) : 0 });
   }
 
   togglePlay() {
@@ -332,16 +340,19 @@ export class Transport {
   /** Loop jump at `cursor`: audio clips still running there (past the loop end) are cut with a short fade. */
   private jumpTo(tick: number) {
     const t = this.timeOf(this.cursor);
+    const end = Math.max(this.ctx.currentTime, t);
+    const start = Math.max(this.ctx.currentTime, end - AUDIO_CUT);
     for (const v of this.voices) {
-      if (v.end <= t + 1e-3) continue;
+      if (v.end <= end + 1e-3) continue;
       const g = v.gain.gain;
-      g.setValueAtTime(g.value, Math.max(this.ctx.currentTime, t - AUDIO_CUT));
-      g.linearRampToValueAtTime(0, t);
+      g.cancelScheduledValues(start);
+      g.setValueAtTime(g.value, start);
+      g.linearRampToValueAtTime(0, end);
       if (!this.stoppedVoices.has(v.source)) {
         this.stoppedVoices.add(v.source);
-        try { v.source.stop(t + 0.002); } catch { /* not started yet */ }
+        try { v.source.stop(end + 0.002); } catch { /* not started yet */ }
       }
-      v.end = t;
+      v.end = end;
     }
     this.next = tick;
     this.fresh = true;
@@ -374,7 +385,11 @@ export class Transport {
     }
     if (metronome) {
       const beat = ticksPerBeat(project.timeSig), bar = ticksPerBar(project.timeSig);
-      for (let t = Math.ceil(from / beat) * beat; t < to; t += beat) this.click(this.timeOf(base + t), t % bar === 0);
+      for (let t = Math.ceil(from / beat) * beat; t < to; t += beat) {
+        const clickTime = this.timeOf(base + t);
+        if (clickTime < this.ctx.currentTime - 0.01) continue;
+        this.click(clickTime, t % bar === 0);
+      }
     }
   }
 

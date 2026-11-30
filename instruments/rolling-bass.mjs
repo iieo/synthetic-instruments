@@ -29,8 +29,8 @@ export const meta = { name: 'Rolling Bass', presets: Object.keys(PRESETS), range
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
-export function render({ preset = 'offbeat', midi = 40, velocity = 0.8, duration = 0.15, seed = 1 }) {
-  const p = PRESETS[preset];
+export function render({ preset = 'offbeat', midi = 40, velocity = 0.8, duration = 0.15, seed = 1 } = {}) {
+  const p = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? PRESETS[preset] : null;
   if (!p) throw new Error(`unknown preset ${preset}`);
   const v = clamp(velocity, 0.05, 1), gate = Math.max(0.02, duration);
   const r = rng((seedInt(seed) * 2246822519 + midi * 3266489917) >>> 0 || 1);

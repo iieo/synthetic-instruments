@@ -277,8 +277,9 @@ const expandChordsTool = defineTool<ChordsIn>({
     const total = writeChannelNotes(p, pat, ch, notes, i.mode);
     const moves = voicings.slice(1).map((v, k) => voiceMovement(voicings[k], v));
     const avg = moves.length ? round(moves.reduce((s, x) => s + x, 0) / moves.length, 1) : 0;
+    const barSteps = ticksPerBar(p.timeSig) / TICKS_PER_STEP;
     const steps = Math.ceil(endOf(notes) / TICKS_PER_STEP);
-    if (steps > pat.stepCount) useStudio.getState().setPatternStepCount(pat.id, Math.min(stepCountFor(p, MAX_NOTE_BARS), Math.ceil(steps / 16) * 16));
+    if (steps > pat.stepCount) useStudio.getState().setPatternStepCount(pat.id, Math.min(stepCountFor(p, MAX_NOTE_BARS), Math.ceil(steps / barSteps) * barSteps));
     return [
       `${notes.length} Noten für ${chords.length} Akkorde in ${pat.id} "${pat.name}" auf ${ch.name} (${keyLabel(key)}), jetzt ${total} Noten, Ende ${formatPos(endOf(notes), p.timeSig)}.`,
       `Voicings: ${chords.map((c, k) => `${c.name} [${voicings[k].map(noteName).join(' ')}]`).join(', ')}`,
@@ -320,8 +321,9 @@ function writeChordSampleHits(
   const other = ch.instrumentId === 'strat-chords-major' ? 'strat-chords-minor' : 'strat-chords-major';
   if (!notes.length) throw new Error(`${ch.name} spielt nur ${spec.quality === 'minor' ? 'Moll' : 'Dur'}-Akkorde, in der Folge passt keiner. Nimm einen ${other}-Channel.`);
   const total = writeChannelNotes(p, pat, ch, notes, o.mode);
+  const barSteps = ticksPerBar(p.timeSig) / TICKS_PER_STEP;
   const end = Math.ceil(endOf(notes) / TICKS_PER_STEP);
-  if (end > pat.stepCount) useStudio.getState().setPatternStepCount(pat.id, Math.min(stepCountFor(p, MAX_NOTE_BARS), Math.ceil(end / 16) * 16));
+  if (end > pat.stepCount) useStudio.getState().setPatternStepCount(pat.id, Math.min(stepCountFor(p, MAX_NOTE_BARS), Math.ceil(end / barSteps) * barSteps));
   const strokes = { strum: 'Velocity 0.8 kräftiger Abschlag, 0.45 leiser Abschlag, 0.2 Aufschlag', strat: 'Velocity 0.45 schneller Anschlag, 0.18 gemächlich, 0.8 kurzer abgestoppter Schlag (gate bis 0.5)', power: 'Velocity 0.8 offen, 0.3 Palm Mute (gate bis 0.5 oder leise Steps)' }[spec.kind];
   const used = [...new Set(notes.map((n) => noteName(n.midi)))].join(' ');
   return [
@@ -613,8 +615,9 @@ const humanizeTool = defineTool<HumanIn>({
           parts.push(`${d.steps.filter((s) => s.on).length} Steps`);
         }
         if (d.notes.length) {
-          let notes = humanizeNotes(notesOf(cur, ch), { seed, velocityRange: i.velocity_range, timingTicks, protectTiming: protect, endTick: patternLengthTicks(cur, p.timeSig), barTicks });
+          let notes = notesOf(cur, ch);
           if (i.swing !== null && !protect) notes = swingNotes(notes, i.swing);
+          notes = humanizeNotes(notes, { seed, velocityRange: i.velocity_range, timingTicks, protectTiming: protect, endTick: patternLengthTicks(cur, p.timeSig), barTicks });
           writeChannelNotes(p, cur, ch, notes, 'replace');
           parts.push(`${notes.length} Noten`);
         }
@@ -710,17 +713,19 @@ const transformMotifTool = defineTool<MotifIn>({
     });
     const varied = transformMotif(src, ops, key ? { tonic: key.tonic, scaleId: key.scale } : undefined);
     const srcStart = Math.min(...src.map((n) => n.start));
+    const baseBar = i.from_bar !== null ? t0 : Math.floor(srcStart / bar) * bar;
     const srcEnd = Number.isFinite(t1) ? t1 : Math.ceil(endOf(src) / bar) * bar;
-    const offset = i.place === 'replace' ? srcStart : i.place === 'after' ? srcEnd + (srcStart - t0) : (() => {
+    const offset = i.place === 'replace' ? srcStart : i.place === 'after' ? srcEnd + (srcStart - baseBar) : (() => {
       if (!i.at_bar || i.at_bar < 1) throw new Error('place at_bar braucht at_bar ab 1');
-      return (i.at_bar - 1) * bar + (srcStart - t0);
+      return (i.at_bar - 1) * bar + (srcStart - baseBar);
     })();
     const placed = varied.map((n) => ({ ...n, start: n.start + offset }));
     const kept = i.place === 'replace' ? all.filter((n) => !(n.start >= t0 && n.start < t1)) : all;
     const total = writeChannelNotes(p, pat, ch, [...kept, ...placed], 'replace');
     const end = endOf(placed);
+    const barSteps = bar / TICKS_PER_STEP;
     const steps = Math.ceil(end / TICKS_PER_STEP);
-    if (steps > pat.stepCount) useStudio.getState().setPatternStepCount(pat.id, Math.ceil(steps / 16) * 16);
+    if (steps > pat.stepCount) useStudio.getState().setPatternStepCount(pat.id, Math.ceil(steps / barSteps) * barSteps);
     return `${placed.length} variierte Noten (${i.ops.map((o) => o.op).join(', ')}) ab ${formatPos(Math.min(...placed.map((n) => n.start)), p.timeSig)} in "${pat.name}" auf ${ch.name}, jetzt ${total} Noten.`;
   },
   summary: (i) => `Motiv variiert (${i.ops.map((o) => o.op).join(', ')}) in ${channelName(i.channel)}`,

@@ -491,8 +491,7 @@ const ChannelRow = memo(function ChannelRow(props: RowProps) {
     if (value) void getEngine().previewChannel(ch.id, steps?.[i]?.midi, steps?.[i]?.velocity ?? 0.8).catch(() => {});
   };
   const enter = (i: number) => {
-    if (!paint || paint.idx.has(i)) return;
-    setPaint({ ...paint, idx: new Set(paint.idx).add(i) });
+    setPaint((prev) => (!prev || prev.idx.has(i) ? prev : { ...prev, idx: new Set(prev.idx).add(i) }));
   };
 
   const painting = paint && !(paint.menu && paint.idx.size === 1);

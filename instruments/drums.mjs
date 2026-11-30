@@ -260,7 +260,7 @@ const VOICES = {
 };
 
 function raw(voice, velocity, seed) {
-  const fn = VOICES[voice];
+  const fn = typeof voice === 'string' && Object.hasOwn(VOICES, voice) ? VOICES[voice] : null;
   if (!fn) throw new Error(`unknown voice ${voice}`);
   const r = rng(((seed * 2654435761) ^ (voice.length * 40503) ^ voice.charCodeAt(0)) >>> 0);
   for (let i = 0; i < 4; i++) r();

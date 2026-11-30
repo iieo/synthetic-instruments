@@ -196,7 +196,7 @@ export function render({ preset = 'hard', oversample, ...rest } = {}) {
   const { velocity, seed, pitch, decay, drive, bpm } = opts(rest);
   if (oversample != null) oversample = Math.round(clamp(oversample, 1, 16, OS));
   if (preset === 'rumble') return renderRumble({ bpm, beats: 1, velocity, seed, decay, drive, roots: [pitch ? 12 * Math.log2(pitch / 440) + 69 : 33] });
-  const p = PRESETS[preset];
+  const p = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? PRESETS[preset] : null;
   if (!p) throw new Error(`unknown preset ${preset}`);
   return kickVoice(p, { velocity, seed, pitch, decay, drive, oversample });
 }

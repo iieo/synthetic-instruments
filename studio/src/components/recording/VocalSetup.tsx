@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import KeyPicker from './KeyPicker';
-import RecordNowButton from './RecordNowButton';
 
 /** One click vocal track with a style choice, plus how to sing into it. Part of the recording panel. */
 export default function VocalSetup() {
@@ -59,7 +58,6 @@ export default function VocalSetup() {
         <li>Pegel beim lautesten Singen im grünen bis gelben Bereich halten, nie rot.</li>
         <li>Nach dem Vorzähler einsingen. Jeder Durchgang wird ein eigener Take, der neueste spielt.</li>
       </ul>
-      {hasVocal && <div className="-mx-2"><RecordNowButton /></div>}
     </div>
   );
 }

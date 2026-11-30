@@ -1,14 +1,17 @@
+import { toast } from 'sonner';
 import { create } from 'zustand';
+import { useWindows } from '../../components/shell/windows';
 import { newId } from '../model/defaults';
-import { secondsPerTick, ticksPerBeat } from '../model/time';
+import { secondsPerTick, ticksPerBar, ticksPerBeat } from '../model/time';
 import { MASTER_ID, TICKS_PER_STEP, type Id, type Project } from '../model/types';
 import { isTauri, openFile } from '../platform';
 import { useStudio } from '../store';
+import { useSession } from '../store/session';
 import { assetStore } from './assets';
 import { getEngine } from './engine';
 import { useTransport, type PlayStateEvent } from './Transport';
 import { audioBufferChannels, bytesToBase64, encodeWav } from './wav';
-import { recordingPlaylistTrack, takePasses } from './vocals';
+import { barRange, captureWindow, ensureRecordingTarget, takePasses, takeSpan } from './vocals';
 import { loadWorkletModule, workletUrl } from './worklets';
 
 export interface InputDevice {
@@ -38,6 +41,10 @@ export interface RecordingState {
   nextTake: number;
   /** Last recorded take (for analysis and the UI). */
   lastTake: PlacedTake | null;
+  /** Punch range in song ticks: only this part becomes the clip. Null = record from the play start to Stop. */
+  punch: [number, number] | null;
+  /** Bars played before the punch range when the take is started with "Aufnahme starten". */
+  preroll: number;
 }
 
 export const useRecording = create<RecordingState>()(() => ({
@@ -53,6 +60,8 @@ export const useRecording = create<RecordingState>()(() => ({
   error: null,
   nextTake: 1,
   lastTake: null,
+  punch: null,
+  preroll: 1,
 }));
 
 const set = (patch: Partial<RecordingState>) => useRecording.setState(patch);
@@ -120,7 +129,7 @@ export async function setInputDevice(id: string | null): Promise<void> {
 export async function enableInput(): Promise<void> {
   const st = useRecording.getState();
   if (st.inputEnabled || st.opening) return;
-  if (!navigator.mediaDevices?.getUserMedia) { set({ error: describeError(null) }); return; }
+  if (!navigator.mediaDevices?.getUserMedia) { inputFailed(describeError(null)); return; }
   set({ opening: true, error: null });
   const seq = ++openSeq;
   const { ctx } = getEngine();
@@ -190,11 +199,19 @@ export async function enableInput(): Promise<void> {
     attachListeners();
     routeMonitor();
     void listInputDevices();
+    // Record was armed and Play pressed before the microphone was open: start recording now.
+    if (useTransport.getState().recording && getEngine().transport.state.playing && !take) startCaptureNow();
   } catch (e) {
     openedStream?.getTracks().forEach((t) => t.stop());
     closeInput();
-    set({ opening: false, error: describeError(e) });
+    inputFailed(describeError(e));
   }
+}
+
+/** Shown in the panel; also as toast while Record is armed, so it is not lost when the panel is closed. */
+function inputFailed(msg: string) {
+  set({ opening: false, error: msg });
+  if (useTransport.getState().recording) toast.error('Aufnahme nicht möglich', { id: 'recording', description: msg, duration: 12000 });
 }
 
 export function disableInput(): void {
@@ -204,7 +221,8 @@ export function disableInput(): void {
 
 function closeInput() {
   openSeq++;
-  if (useRecording.getState().capturing) finishCapture(null);
+  // Keeps what arrived so far (the recorder's last unflushed block is lost with the node).
+  if (take) stopTake(take, getEngine().ctx.currentTime);
   for (const { resolve } of activeTakes.values()) resolve();
   activeTakes.clear();
   if (levelTimer) clearInterval(levelTimer);
@@ -251,9 +269,12 @@ function startLevelMeter() {
   }, 100);
 }
 
+function listenToTransport() {
+  if (!unsubTransport) unsubTransport = getEngine().transport.onPlayState(onPlayState);
+}
+
 function attachListeners() {
-  const { transport } = getEngine();
-  if (!unsubTransport) unsubTransport = transport.onPlayState(onPlayState);
+  listenToTransport();
   unsubStudio?.();
   let tracks = useStudio.getState().project.mixer.tracks;
   // Re-route the monitor when the armed track changes or its strip is rebuilt.
@@ -272,26 +293,36 @@ interface Take {
   /** Context time where the clip begins (tick `tick`). */
   time: number;
   tick: number;
+  /** Context time of the punch out; null = until Stop. */
+  until: number | null;
   spt: number;
   latency: number;
   mixerTrack: Id;
   /** Loop region of the transport at the start: a take that runs past its end is split into passes. */
   range: [number, number];
-  /** Resolves with the result once the worklet flushed. */
+  /** Context time the take was stopped (Stop, disarm or punch out). */
+  stoppedAt: number | null;
+  /** Resolves once the worklet flushed. */
   done: Promise<void>;
   finished?: boolean;
 }
 
 let take: Take | null = null;
+/** The last transport start, so a take can begin while the song already plays (Record pressed late). */
+let lastStart: Extract<PlayStateEvent, { type: 'start' }> | null = null;
+
+const MAX_LATENCY = 0.5;
+const sane = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > 0 && x < MAX_LATENCY ? x : 0);
 
 /**
  * Input + output latency: what the user hears at context time t left the graph at t, reached the
  * speaker outputLatency later, and the voice singing along reaches the recorder input latency later.
+ * WebKit reports some of these as 0, undefined or nonsense; such values count as 0.
  */
 function roundTripLatency(): number {
   const { ctx } = getEngine();
   const trackLatency = (stream?.getAudioTracks()[0]?.getSettings() as MediaTrackSettings & { latency?: number })?.latency;
-  return (ctx.baseLatency || 0) + (ctx.outputLatency || 0) + (Number.isFinite(trackLatency) ? trackLatency! : 0);
+  return sane(ctx.baseLatency) + sane(ctx.outputLatency) + sane(trackLatency);
 }
 
 /**
@@ -300,76 +331,146 @@ function roundTripLatency(): number {
  * round trip through speaker and microphone follows.
  */
 export function recordingOffset(): number {
-  return roundTripLatency() + getEngine().mixer.latency;
+  return roundTripLatency() + sane(getEngine().mixer.latency);
 }
 
 /** Delay of live monitoring in ms (input, armed track's effects, output), for the UI hint. */
 export function monitorLatencyMs(): number {
-  const { mixer } = getEngine();
-  return Math.round((roundTripLatency() + mixer.latency) * 1000);
+  return Math.round(recordingOffset() * 1000);
 }
 
 function onPlayState(e: PlayStateEvent) {
   if (e.type === 'start') {
+    lastStart = e;
     if (!useTransport.getState().recording) return;
-    if (!recorder) {
-      set({ error: 'Aufnahme: Das Mikrofon ist noch nicht offen. Öffne den Eingang unter Aufnahme im Mixer oder über „Gesangsspur einrichten“.' });
-      return;
-    }
-    startCapture(e.countInTime, e.time, e.tick, e.secondsPerTick);
-  } else if (take) {
-    recorder?.port.postMessage({ cmd: 'stop', at: e.time });
-    const t = take;
-    void t.done.then(() => finishCapture(t));
+    // Not open yet (Record armed and Play pressed right away): enableInput starts the take once it is.
+    if (!recorder) { if (!useRecording.getState().opening) void enableInput(); return; }
+    beginTake({ time: e.time, tick: e.tick, spt: e.secondsPerTick, captureFrom: e.countInTime });
+  } else {
+    lastStart = null;
+    if (take) stopTake(take, e.time);
   }
 }
 
-function startCapture(captureFrom: number, time: number, tick: number, spt: number) {
-  if (!recorder) return;
+/** Starts a take while the song already plays: at the current position, or at the play start during the count-in. */
+function startCaptureNow() {
+  const { ctx, transport } = getEngine();
+  if (!transport.state.playing) return;
+  const s = lastStart;
+  const now = ctx.currentTime + 0.02;
+  if (s && now <= s.time) beginTake({ time: s.time, tick: s.tick, spt: s.secondsPerTick, captureFrom: now });
+  else beginTake({ time: now, tick: transport.tickAt(now), spt: s?.secondsPerTick ?? secondsPerTick(useStudio.getState().project.bpm), captureFrom: now });
+}
+
+function beginTake(start: { time: number; tick: number; spt: number; captureFrom: number }) {
+  if (!recorder || take) return;
+  const range = getEngine().transport.playRange;
+  const { punch } = useRecording.getState();
+  const w = captureWindow(start, punch, range);
+  if (!w) {
+    const bar = ticksPerBar(useStudio.getState().project.timeSig);
+    notify('error', 'Nichts aufgenommen', `Die Wiedergabe lief schon hinter dem Aufnahmebereich (${barRange(punch![0], punch![1], bar)}). Starte vor dem Bereich oder schalte „Nur Bereich“ aus.`);
+    return;
+  }
   const takeId = ++takeSeq;
   let resolve!: () => void;
   const t: Take = {
-    chunks: [], firstFrame: -1, time, tick, spt, latency: recordingOffset(),
-    mixerTrack: armedTrackId(), range: getEngine().transport.playRange, done: new Promise((r) => { resolve = r; }),
+    chunks: [], firstFrame: -1, time: w.time, tick: w.tick, until: w.until, spt: start.spt, latency: recordingOffset(),
+    mixerTrack: armedTrackId(), range, stoppedAt: null, done: new Promise((r) => { resolve = r; }),
   };
   activeTakes.set(takeId, { take: t, resolve });
   take = t;
-  recorder.port.postMessage({ cmd: 'start', at: captureFrom, takeId });
+  recorder.port.postMessage({ cmd: 'start', at: w.captureFrom, takeId });
+  // Punch out: the recorder stops by itself once the voice for the range end has arrived.
+  if (w.until !== null) {
+    recorder.port.postMessage({ cmd: 'stop', at: w.until + t.latency });
+    void t.done.then(() => { if (take === t) { take = null; set({ capturing: false }); } finishCapture(t); });
+  }
   set({ capturing: true, error: null });
 }
 
-function finishCapture(t: Take | null) {
-  if (take === t || t === null) {
-    take = null;
-    set({ capturing: false });
-  }
-  if (!t || t.finished || t.firstFrame < 0 || !t.chunks.length) return;
+/** Ends a take at context time `at` and places it once the recorder flushed. */
+function stopTake(t: Take, at: number) {
+  if (take === t) take = null;
+  set({ capturing: false });
+  if (t.stoppedAt !== null || t.finished) return;
+  t.stoppedAt = at;
+  // A punch take may already be complete; then this only fixes the stop time for the message.
+  if (t.until === null || at < t.until + t.latency) recorder?.port.postMessage({ cmd: 'stop', at });
+  // If the recorder never answers (no audio processing, e.g. a suspended context), keep what arrived.
+  const watchdog = setTimeout(() => {
+    for (const [id, e] of activeTakes) if (e.take === t) { activeTakes.delete(id); e.resolve(); }
+  }, 1500);
+  void t.done.then(() => { clearTimeout(watchdog); finishCapture(t); });
+}
+
+function notify(kind: 'success' | 'error', title: string, description: string) {
+  if (kind === 'error') set({ error: `${title}: ${description}` });
+  toast[kind](title, { id: 'recording', description, duration: kind === 'error' ? 12000 : 6000 });
+}
+
+function finishCapture(t: Take) {
+  if (t.finished) return;
   t.finished = true;
   const { ctx } = getEngine();
   const sr = ctx.sampleRate;
-  // Sample captured at context time c belongs to song time c - latency: skip what lies before the clip start.
-  const skip = Math.max(0, Math.round((t.time + t.latency) * sr) - t.firstFrame);
-  const nch = t.chunks[0].length;
   const total = t.chunks.reduce((n, c) => n + c[0].length, 0);
-  const frames = total - skip;
-  if (frames < sr * 0.05) return;
+  const stoppedEarly = t.stoppedAt !== null && t.stoppedAt < t.time + t.latency + 0.05;
+  if (t.firstFrame < 0 || !total) {
+    notify('error', 'Nichts aufgenommen', stoppedEarly
+      ? 'Gestoppt, bevor die Aufnahme begann (im Vorzähler oder Vorlauf).'
+      : 'Vom Eingang kam kein Ton an. Prüfe unter Aufnahme im Mixer, ob der Eingang offen ist und der Pegel ausschlägt.');
+    return;
+  }
+  const { skip, frames } = takeSpan(t.firstFrame, total, t.time, t.latency, sr, t.until);
+  if (frames < sr * 0.05) {
+    notify('error', 'Nichts aufgenommen', stoppedEarly
+      ? 'Gestoppt, bevor die Aufnahme begann (im Vorzähler oder Vorlauf).'
+      : 'Die Aufnahme war kürzer als 50 ms.');
+    return;
+  }
+  const nch = t.chunks[0].length;
   const buffer = new AudioBuffer({ length: frames, numberOfChannels: nch, sampleRate: sr });
   for (let c = 0; c < nch; c++) {
     const out = buffer.getChannelData(c);
     let pos = -skip;
     for (const chunk of t.chunks) {
       const src = chunk[c] ?? chunk[0];
-      if (pos + src.length > 0) {
-        const from = Math.max(0, -pos);
-        out.set(src.subarray(from), pos + from);
-      }
+      const from = Math.max(0, -pos);
+      const to = Math.min(src.length, frames - pos);
+      if (to > from) out.set(src.subarray(from, to), pos + from);
       pos += src.length;
     }
   }
   const n = useRecording.getState().nextTake;
   set({ nextTake: n + 1 });
-  const placed = placeTake(buffer, `Aufnahme ${n}`, t.tick, t.mixerTrack, t.spt, t.range);
-  useRecording.setState({ lastTake: placed });
+  const name = `Aufnahme ${n}`;
+  let placed: PlacedTake;
+  try {
+    placed = placeTake(buffer, name, t.tick, t.mixerTrack, t.spt, t.range);
+  } catch (e) {
+    notify('error', `${name} ließ sich nicht ablegen`, e instanceof Error ? e.message : String(e));
+    return;
+  }
+  useRecording.setState({ lastTake: placed, error: null });
+  announce(name, placed, frames / sr);
+}
+
+function announce(name: string, placed: PlacedTake, seconds: number) {
+  const p = useStudio.getState().project;
+  const track = p.playlist.tracks.find((x) => x.id === placed.trackId)?.name ?? 'Aufnahme';
+  const bar = ticksPerBar(p.timeSig);
+  const secs = (Math.round(seconds * 10) / 10).toLocaleString('de-DE');
+  const extra = [
+    placed.movedTakes ? `${placed.movedTakes === 1 ? 'Ein älterer Take liegt' : `${placed.movedTakes} ältere Takes liegen`} jetzt stumm auf „${track} Takes“.` : '',
+    placed.clipIds.length > 1 ? `${placed.clipIds.length - 1} frühere Loop-Durchgänge liegen stumm darunter.` : '',
+  ].filter(Boolean).join(' ');
+  toast.success(`${name} liegt auf Spur „${track}“, ${barRange(placed.start, placed.start + placed.length, bar)}`, {
+    id: 'recording', description: `${secs} s.${extra ? ` ${extra}` : ''} Ziehen verschiebt den Clip.`, duration: 6000,
+  });
+  const audible = placed.clipIds[placed.clipIds.length - 1];
+  useSession.getState().setClipSelection([audible]);
+  if (typeof window !== 'undefined') useWindows.getState().open('playlist');
 }
 
 // ---------- assets and clips ----------
@@ -409,13 +510,18 @@ function storeAsset(buffer: AudioBuffer, name: string): Id {
   return assetId;
 }
 
-export interface PlacedTake { assetId: Id; clipIds: Id[]; trackId: Id; start: number; length: number; mixerTrack: Id }
+export interface PlacedTake {
+  assetId: Id; clipIds: Id[]; trackId: Id; start: number; length: number; mixerTrack: Id;
+  /** Older clips in the same range that moved to the "<name> Takes" track. */
+  movedTakes: number;
+}
 
 /**
- * Places a recorded take as ONE undo step. Goes to the recording target track (set up with the vocal
- * track, or named like the armed mixer track); clips already there in the same range move to a
- * "<name> Takes" track and are muted, so the newest take plays. With loop recording every pass
- * becomes a clip of the same audio; only the last one stays audible.
+ * Places a recorded take as ONE undo step. Goes to the recording target track (ensureRecordingTarget:
+ * set up with the vocal track, named like the armed mixer track, or a new "Aufnahme" track instead of
+ * the master); clips already there in the same range move to a "<name> Takes" track and are muted, so
+ * the newest take plays. With loop recording every pass becomes a clip of the same audio; only the
+ * last one stays audible.
  */
 function placeTake(buffer: AudioBuffer, name: string, startTick: number, mixerTrack: Id, spt: number, range: [number, number]): PlacedTake {
   const st = useStudio.getState();
@@ -425,28 +531,27 @@ function placeTake(buffer: AudioBuffer, name: string, startTick: number, mixerTr
     const start = Math.max(0, Math.round(startTick));
     const total = Math.max(1, Math.round(buffer.duration / spt));
     const passes = takePasses(start, total, range, ticksPerBeat(s().project.timeSig));
-    const target = recordingPlaylistTrack(s().project, mixerTrack);
+    const dest = ensureRecordingTarget(mixerTrack);
+    const target = dest.playlistTrack;
     const clipIds: Id[] = [];
-    let lastTrack = '';
+    let movedTakes = 0;
     passes.forEach((ps, i) => {
       const end = ps.start + ps.length;
       const last = i === passes.length - 1;
-      let trackId: Id;
-      if (target && last) {
+      if (last) {
         for (const c of s().project.playlist.clips) {
           if (c.trackId !== target || c.start >= end || c.start + c.length <= ps.start) continue;
           s().updateClips([{ id: c.id, trackId: takesTrack(target, c.start, c.start + c.length), mute: true }]);
+          movedTakes++;
         }
-        trackId = target;
-      } else if (target) trackId = takesTrack(target, ps.start, end);
-      else trackId = freePlaylistTrack(ps.start, end);
+      }
+      const trackId = last ? target : takesTrack(target, ps.start, end);
       clipIds.push(s().placeClip({
-        kind: 'audio', trackId, start: ps.start, length: ps.length, offset: ps.offset, assetId, gain: 1, mixerTrack, ...(last ? {} : { mute: true }),
+        kind: 'audio', trackId, start: ps.start, length: ps.length, offset: ps.offset, assetId, gain: 1, mixerTrack: dest.mixerTrack, ...(last ? {} : { mute: true }),
       }));
-      lastTrack = trackId;
     });
     const lastPass = passes[passes.length - 1];
-    return { assetId, clipIds, trackId: lastTrack, start: lastPass.start, length: lastPass.length, mixerTrack };
+    return { assetId, clipIds, trackId: target, start: lastPass.start, length: lastPass.length, mixerTrack: dest.mixerTrack, movedTakes };
   });
 }
 
@@ -476,7 +581,7 @@ export async function importAudioFile(mixerTrack: Id = MASTER_ID): Promise<{ ass
   const { ctx } = getEngine();
   let buffer: AudioBuffer;
   try {
-    buffer = await ctx.decodeAudioData(file.bytes.buffer.slice(0) as ArrayBuffer);
+    buffer = await ctx.decodeAudioData(file.bytes.buffer.slice(file.bytes.byteOffset, file.bytes.byteOffset + file.bytes.byteLength) as ArrayBuffer);
   } catch {
     throw new Error(`${file.name} lässt sich nicht lesen. Unterstützt sind WAV, MP3, OGG, FLAC und M4A.`);
   }
@@ -494,19 +599,37 @@ export const setCountIn = (bars: number) => getEngine().transport.setCountIn(bar
 // ---------- start, stop, prepare ----------
 
 export interface RecordingPlan {
-  /** Song tick where takes start. */
+  /** Song tick where playback starts (with a punch range: its start minus the preroll). */
   startTick: number;
   /** Loop region for loop recording, else null. */
   loop: [number, number] | null;
   countIn: number;
+  /** Only this range of song ticks becomes the clip (punch in and out); null = everything from the start. */
+  punch?: [number, number] | null;
 }
 
 /** Prepared by the AI or the vocal setup; "Aufnahme starten" records from here again (next take). */
 export const useRecordingPlan = create<{ plan: RecordingPlan | null }>()(() => ({ plan: null }));
 
+/** Song tick playback starts from for a punch range: `preroll` bars before it. */
+export function punchStartTick(punch: [number, number], preroll = useRecording.getState().preroll): number {
+  return Math.max(0, punch[0] - Math.max(0, preroll) * ticksPerBar(useStudio.getState().project.timeSig));
+}
+
+/** Sets or clears the punch range; every take while it is set keeps only this range. */
+export function setPunch(range: [number, number] | null): void {
+  if (range && !(range[1] > range[0] && range[0] >= 0)) throw new Error('Der Bereich muss hinter seinem Anfang enden.');
+  if (useRecording.getState().capturing) throw new Error('Gerade läuft eine Aufnahme. Erst stoppen.');
+  set({ punch: range ? [Math.round(range[0]), Math.round(range[1])] : null });
+  const plan = useRecordingPlan.getState().plan;
+  if (plan) useRecordingPlan.setState({ plan: { ...plan, punch: range, loop: range ? null : plan.loop, startTick: range ? punchStartTick(range) : plan.startTick } });
+}
+
+export const setPreroll = (bars: number) => set({ preroll: Math.max(0, Math.min(4, Math.round(bars))) });
+
 /**
- * Sets song mode, position, count-in and the loop for the next take, without opening the microphone
- * or starting anything (that stays a click of the user).
+ * Sets song mode, position, count-in, loop and punch range for the next take, without opening the
+ * microphone or starting anything (that stays a click of the user).
  */
 export function prepareRecording(plan: RecordingPlan): void {
   const { transport } = getEngine();
@@ -514,14 +637,16 @@ export function prepareRecording(plan: RecordingPlan): void {
   if (transport.state.playing || transport.state.preparing) transport.stop();
   transport.setMode('song');
   transport.setCountIn(plan.countIn);
-  transport.setLoop(plan.loop);
+  transport.setLoop(plan.punch ? null : plan.loop);
   transport.seek(plan.startTick);
+  set({ punch: plan.punch ?? null });
   useRecordingPlan.setState({ plan });
 }
 
 /**
  * Starts a take on the armed track: opens the microphone if needed (call from a click), arms the
- * transport and plays in song mode from the prepared start or the current position.
+ * transport and plays in song mode from the prepared start, the preroll before the punch range, or
+ * the current position.
  */
 export async function startRecording(): Promise<boolean> {
   const { transport } = getEngine();
@@ -530,12 +655,12 @@ export async function startRecording(): Promise<boolean> {
   if (transport.state.playing || transport.state.preparing) transport.stop();
   if (transport.state.mode !== 'song') transport.setMode('song');
   const plan = useRecordingPlan.getState().plan;
-  if (plan) {
-    transport.setCountIn(plan.countIn);
-    transport.setLoop(plan.loop);
-  }
+  const { punch } = useRecording.getState();
+  if (plan) transport.setCountIn(plan.countIn);
+  if (punch) transport.setLoop(null);
+  else if (plan) transport.setLoop(plan.loop);
   transport.setRecording(true);
-  await transport.play(plan ? plan.startTick : undefined);
+  await transport.play(punch ? punchStartTick(punch) : plan ? plan.startTick : undefined);
   return true;
 }
 
@@ -546,8 +671,22 @@ export function stopRecording(): void {
 }
 
 // Arming Record in the transport is a click of the user: open the microphone with it, so Play records.
+// Recording happens in song mode; armed while the song plays, the take starts at once (punch in), and
+// disarming ends it (punch out) while playback goes on.
 if (typeof window !== 'undefined') {
   useTransport.subscribe((s, prev) => {
-    if (s.recording && !prev.recording && !useRecording.getState().inputEnabled) void enableInput();
+    if (s.recording === prev.recording) return;
+    const { transport } = getEngine();
+    // Before the microphone is open, so a Play right after arming is seen (the take starts once it is).
+    listenToTransport();
+    if (s.recording) {
+      const open = useRecording.getState().inputEnabled;
+      if (!open) void enableInput();
+      // Switching restarts a playing song, and the restart records.
+      if (s.mode !== 'song') queueMicrotask(() => transport.setMode('song'));
+      else if (open && s.playing && !take) startCaptureNow();
+    } else if (take) {
+      stopTake(take, getEngine().ctx.currentTime);
+    }
   });
 }
