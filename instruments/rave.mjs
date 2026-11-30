@@ -14,6 +14,7 @@ function bendFn(bend) {
   if (typeof bend === 'number') return () => bend;
   if (typeof bend === 'function') return bend;
   const pts = [...bend].sort((a, b) => a[0] - b[0]);
+  if (!pts.length) return () => 0;
   return (t) => {
     if (t <= pts[0][0]) return pts[0][1];
     for (let i = 1; i < pts.length; i++) {
@@ -193,7 +194,7 @@ function pad({ notes, v, duration, r, bend, glide }) {
 
 const PRESETS = { stab, whoop, screech, pad };
 
-export function render({ preset = 'stab', midi = 57, chord, velocity = 0.8, duration = 0.25, seed = 1, bend, glide }) {
+export function render({ preset = 'stab', midi = 57, chord, velocity = 0.8, duration = 0.25, seed = 1, bend, glide } = {}) {
   const fn = PRESETS[preset];
   if (!fn) throw new Error(`unknown preset ${preset}`);
   const notes = chord && chord.length ? [...chord] : [midi];

@@ -27,7 +27,7 @@ import AddChannel from './AddChannel';
 import ChannelMenu, { removeChannelWithUndo } from './ChannelMenu';
 import ChannelOptions from './ChannelOptions';
 import { openInPianoRoll } from './nav';
-import { CHANNEL_DRAG_TYPE, HEAD_W, ROW_PAD, STEP_GAP, STEP_W } from './layout';
+import { CHANNEL_DRAG_TYPE, HEAD_W, ROW_PAD, STEP_GAP, STEP_PITCH, STEP_W } from './layout';
 import PatternBar from './PatternBar';
 import { pitchInfo, shiftStepMidi } from './pitch';
 import StepMenu, { type StepMenuAt } from './StepMenu';
@@ -150,7 +150,6 @@ export default function ChannelRack() {
     } else if (matches(e, 'cr:delete')) {
       e.preventDefault();
       const id = selected;
-      const neighbour = (channels[i + 1] ?? channels[i - 1])?.id;
       void confirmAction({
         title: `„${channels[i].name}“ löschen?`,
         description: `Der Channel verschwindet mit seinen Steps und Noten aus allen Patterns. ${kbd('undo')} holt ihn zurück.`,
@@ -158,8 +157,13 @@ export default function ChannelRack() {
         destructive: true,
       }).then((ok) => {
         if (ok) {
-          removeChannelWithUndo(id);
-          if (neighbour) useSession.getState().selectChannel(neighbour);
+          const cur = useStudio.getState().project.channels;
+          const idx = cur.findIndex((c) => c.id === id);
+          if (idx >= 0) {
+            const nextNeighbour = (cur[idx + 1] ?? cur[idx - 1])?.id;
+            removeChannelWithUndo(id);
+            if (nextNeighbour) useSession.getState().selectChannel(nextNeighbour);
+          }
         }
         root.current?.focus();
       });
@@ -308,6 +312,7 @@ function usePlayHighlight(root: React.RefObject<HTMLDivElement | null>, stepCoun
   useEffect(() => {
     const transport = getEngine().transport;
     let current = -1;
+    let headX = -1;
     const apply = (idx: number) => {
       if (idx === current || !root.current) return;
       for (const row of root.current.querySelectorAll<HTMLElement>('[data-steps]')) {
@@ -316,11 +321,22 @@ function usePlayHighlight(root: React.RefObject<HTMLDivElement | null>, stepCoun
       }
       current = idx;
     };
+    // Rows that show notes instead of step buttons get a line (NotePreview).
+    const applyHead = (x: number) => {
+      if (x === headX || !root.current) return;
+      for (const head of root.current.querySelectorAll<HTMLElement>('[data-note-head]')) {
+        head.style.display = x < 0 ? 'none' : '';
+        head.style.transform = `translateX(${x}px)`;
+      }
+      headX = x;
+    };
     const offPos = transport.onPosition((tick) => {
-      apply(useTransport.getState().mode === 'pattern' ? Math.floor(tick / TICKS_PER_STEP) % stepCount : -1);
+      const pattern = useTransport.getState().mode === 'pattern';
+      apply(pattern ? Math.floor(tick / TICKS_PER_STEP) % stepCount : -1);
+      applyHead(pattern ? Math.round((tick / TICKS_PER_STEP) * STEP_PITCH) : -1);
     });
-    const offState = useTransport.subscribe((s) => { if (!s.playing) apply(-1); });
-    return () => { offPos(); offState(); apply(-1); };
+    const offState = useTransport.subscribe((s) => { if (!s.playing) { apply(-1); applyHead(-1); } });
+    return () => { offPos(); offState(); apply(-1); applyHead(-1); };
   }, [root, stepCount]);
 }
 
@@ -456,11 +472,17 @@ const ChannelRow = memo(function ChannelRow(props: RowProps) {
       }
       setPaint(null);
     };
+    const cancel = () => setPaint(null);
     window.addEventListener('mouseup', up);
-    return () => window.removeEventListener('mouseup', up);
+    window.addEventListener('blur', cancel);
+    return () => {
+      window.removeEventListener('mouseup', up);
+      window.removeEventListener('blur', cancel);
+    };
   }, [paint, steps, stepCount, patternId, ch.id]);
 
   const down = (i: number, e: React.MouseEvent) => {
+    if (e.button !== 0 && e.button !== 2) return;
     e.preventDefault();
     useSession.getState().selectChannel(ch.id);
     const right = e.button === 2;

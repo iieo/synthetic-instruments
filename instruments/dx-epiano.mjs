@@ -61,6 +61,7 @@ const PRESETS = {
 };
 
 function clamp(x, lo, hi) {
+  if (!Number.isFinite(x)) return lo;
   return x < lo ? lo : x > hi ? hi : x;
 }
 
@@ -83,12 +84,13 @@ export function render({
   seed = 1,
   preset = 'tine',
 } = {}) {
-  const p = PRESETS[preset] || PRESETS.tine;
+  const presetName = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? preset : 'tine';
+  const p = PRESETS[presetName];
   const m = clamp(midi, meta.range[0], meta.range[1]);
   const vel = clamp(velocity, 0.02, 1.0);
   const dur = clamp(duration, 0.05, 20.0);
 
-  const rand = rng((seed * 1103515245) ^ (m * 12345) ^ (preset.charCodeAt(0) * 997));
+  const rand = rng((seed * 1103515245) ^ (m * 12345) ^ (presetName.charCodeAt(0) * 997));
   const f0 = midiToHz(m);
 
   // Nonlinear velocity curve + strong velocity-to-FM-index scaling

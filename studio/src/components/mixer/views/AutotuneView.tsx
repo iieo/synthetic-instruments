@@ -51,7 +51,9 @@ export default function AutotuneView({ def, slot, trackId }: { def: FxDefinition
     const g = cv?.getContext('2d');
     if (!cv || !g) return;
     const w = cv.clientWidth, dpr = window.devicePixelRatio || 1;
-    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = H * dpr; }
+    if (w <= 0) return;
+    const pw = Math.round(w * dpr), ph = Math.round(H * dpr);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const lo = Math.round(h.center) - SPAN / 2;
     const row = H / SPAN;

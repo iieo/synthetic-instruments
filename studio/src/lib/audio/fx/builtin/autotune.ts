@@ -89,7 +89,6 @@ export const autotuneFx: FxDefinition = {
       dispose() {
         node.port.postMessage({ t: 'dispose' });
         node.port.onmessage = null;
-        node.port.close();
         node.disconnect();
       },
     };

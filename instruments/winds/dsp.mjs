@@ -12,11 +12,18 @@ export class DelayLine {
     this.buf[this.w] = x;
     this.w = (this.w + 1) & this.mask;
   }
-  // Value written `d` samples ago (d >= 1, fractional), third-order Lagrange interpolation.
+  // Value written `d` samples ago (d >= 1, fractional), third-order Lagrange interpolation (linear for 1 <= d < 2).
   read(d) {
+    const b = this.buf, m = this.mask;
+    if (d < 2) {
+      const clamped = Math.max(1, d);
+      const f = clamped - 1;
+      const x1 = b[(this.w - 1) & m], x2 = b[(this.w - 2) & m];
+      return x1 + f * (x2 - x1);
+    }
     const di = Math.floor(d) - 1;
     const f = d - di;
-    const b = this.buf, m = this.mask, base = this.w - 1 - di;
+    const base = this.w - 1 - di;
     const x0 = b[(base + 1) & m], x1 = b[base & m], x2 = b[(base - 1) & m], x3 = b[(base - 2) & m];
     const fm1 = f - 1, fm2 = f - 2, fm3 = f - 3;
     return -x0 * fm1 * fm2 * fm3 / 6 + x1 * f * fm2 * fm3 / 2 - x2 * f * fm1 * fm3 / 2 + x3 * f * fm1 * fm2 / 6;

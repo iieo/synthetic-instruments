@@ -74,8 +74,7 @@ export const useStudio = create<StudioState>()((set, get) => {
       } catch (e) {
         // A project loaded inside fn is never rolled back to the old one.
         if (get().loadSeq === loadSeq) {
-          if (nested) set({ project: start });
-          else set({ project: start, past, future, lastLabel, lastAt });
+          set({ project: start, past, future, lastLabel, lastAt });
         }
         throw e;
       } finally {

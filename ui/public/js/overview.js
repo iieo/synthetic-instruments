@@ -4,9 +4,11 @@ import { markdown, inline } from './markdown.js';
 const audio = new Audio();
 audio.preload = 'none';
 let playingBtn = null;
+let playSeq = 0;
 const docCache = new Map();
 
 function stopDemo() {
+  playSeq++;
   audio.pause();
   if (playingBtn) { playingBtn.textContent = 'Demo anhören'; playingBtn.setAttribute('aria-pressed', 'false'); }
   playingBtn = null;
@@ -18,12 +20,18 @@ function demoButton(inst) {
   btn.addEventListener('click', () => {
     if (playingBtn === btn) return stopDemo();
     stopDemo();
+    const seq = ++playSeq;
     audio.src = `/demos/${encodeURIComponent(inst.demo)}?t=${Date.now()}`;
     audio.play().then(() => {
+      if (seq !== playSeq) { audio.pause(); return; }
       playingBtn = btn;
       btn.textContent = 'Stopp';
       btn.setAttribute('aria-pressed', 'true');
-    }).catch((e) => { btn.textContent = 'Demo lässt sich nicht abspielen'; console.error(e); });
+    }).catch((e) => {
+      if (seq !== playSeq) return;
+      btn.textContent = 'Demo lässt sich nicht abspielen';
+      console.error(e);
+    });
   });
   return btn;
 }

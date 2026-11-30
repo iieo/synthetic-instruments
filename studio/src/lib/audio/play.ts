@@ -19,8 +19,9 @@ export function startNote(graph: MixerGraph, buffer: AudioBuffer, ev: NoteEvent,
   source.connect(gain);
   if (ev.pan) gain.connect(new StereoPannerNode(ctx, { pan: Math.max(-1, Math.min(1, ev.pan)) })).connect(input);
   else gain.connect(input);
-  source.start(Math.max(time, ctx.currentTime));
-  return { source, gain, end: time + buffer.duration };
+  const at = Math.max(time, ctx.currentTime);
+  source.start(at);
+  return { source, gain, end: at + buffer.duration };
 }
 
 /** Starts an audio clip at `time`. `secondsPerTick` converts clip offset/length. */
@@ -33,7 +34,7 @@ export function startAudio(graph: MixerGraph, ev: AudioEvent, time: number, seco
   const late = Math.max(0, ctx.currentTime - time);
   const offset = ev.offsetTicks * secondsPerTick + skipSeconds + late;
   const dur = ev.lengthTicks * secondsPerTick - skipSeconds - late;
-  if (dur <= 0 || offset >= buffer.duration) return null;
+  if (dur <= 0 || offset < 0 || offset >= buffer.duration) return null;
   const source = new AudioBufferSourceNode(ctx, { buffer });
   const gain = new GainNode(ctx, { gain: ev.gain });
   source.connect(gain).connect(input);

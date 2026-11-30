@@ -48,9 +48,10 @@ export default function Picker() {
       confirmLabel: 'Löschen',
       destructive: true,
     }))) return;
-    if (!useStudio.getState().project.patterns.some((p) => p.id === id)) return;
-    const next = st.project.patterns.find((p) => p.id !== id)!.id;
-    st.removePattern(id);
+    const fresh = useStudio.getState();
+    if (fresh.project.patterns.length <= 1 || !fresh.project.patterns.some((p) => p.id === id)) return;
+    const next = fresh.project.patterns.find((p) => p.id !== id)!.id;
+    fresh.removePattern(id);
     if (id === currentId) choosePattern(next);
   };
   const assetList = Object.values(assets);

@@ -118,7 +118,12 @@ struct Fetches(Mutex<HashMap<u32, JoinHandle<()>>>);
 
 fn http_client() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-    CLIENT.get_or_init(reqwest::Client::new)
+    CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .expect("HTTP-Client konnte nicht erstellt werden")
+    })
 }
 
 async fn run_fetch(
@@ -168,6 +173,9 @@ fn anthropic_fetch(
     }
     // Die Sperre gilt bis nach dem Eintragen, damit ein schnell fertiger Aufruf sich nicht vorher austrägt.
     let mut running = fetches.0.lock().map_err(|e| e.to_string())?;
+    if let Some(prev) = running.remove(&id) {
+        prev.abort();
+    }
     let handle = tauri::async_runtime::spawn(async move {
         if let Err(message) = run_fetch(url, method, headers, body, &on_event).await {
             let _ = on_event.send(FetchEvent::Error { message });

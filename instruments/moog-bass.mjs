@@ -61,6 +61,7 @@ const PRESETS = {
 };
 
 function clamp(x, lo, hi) {
+  if (!Number.isFinite(x)) return lo;
   return x < lo ? lo : x > hi ? hi : x;
 }
 
@@ -95,12 +96,13 @@ export function render({
   seed = 1,
   preset = 'fat',
 } = {}) {
-  const p = PRESETS[preset] || PRESETS.fat;
+  const presetName = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? preset : 'fat';
+  const p = PRESETS[presetName];
   const m = clamp(midi, meta.range[0], meta.range[1]);
   const vel = clamp(velocity, 0.02, 1.0);
   const dur = clamp(duration, 0.04, 20.0);
 
-  const rand = rng((seed * 73856093) ^ (m * 19349663) ^ (preset.charCodeAt(0) * 83492791));
+  const rand = rng((seed * 73856093) ^ (m * 19349663) ^ (presetName.charCodeAt(0) * 83492791));
   const f0 = midiToHz(m);
 
   // Nonlinear velocity dynamics (~10-12 dB between 0.35 and 0.85) + brightness coupling

@@ -43,8 +43,11 @@ export const playlistSlice = (commit: Commit, get: GetFn<StudioState>): Playlist
     if (t) Object.assign(t, patch);
   }),
   removePlaylistTrack: (id) => commit(`removePlaylistTrack:${id}`, (p) => {
+    if (p.playlist.tracks.length <= 1) return;
     p.playlist.tracks = p.playlist.tracks.filter((t) => t.id !== id);
     p.playlist.clips = p.playlist.clips.filter((c) => c.trackId !== id);
+    const liveAuto = new Set(p.playlist.clips.filter((c) => c.kind === 'automation').map((c) => c.automationId));
+    p.automations = p.automations.filter((a) => liveAuto.has(a.id));
   }),
   placeClip: (clip) => {
     const id = newId('clip');
@@ -88,7 +91,7 @@ export const playlistSlice = (commit: Commit, get: GetFn<StudioState>): Playlist
     const src = get().project.playlist.clips.filter((c) => ids.includes(c.id));
     if (!src.length) return [];
     const shift = offset ?? Math.max(...src.map((c) => c.start + c.length)) - Math.min(...src.map((c) => c.start));
-    const copies = src.map((c) => ({ ...structuredClone(c), id: newId('clip'), start: c.start + shift }));
+    const copies = src.map((c) => ({ ...structuredClone(c), id: newId('clip'), start: Math.max(0, Math.round(c.start + shift)) }));
     commit(`duplicateClips:${copies[0].id}`, (p) => { p.playlist.clips.push(...copies); });
     return copies.map((c) => c.id);
   },

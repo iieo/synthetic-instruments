@@ -192,8 +192,16 @@ class TrackStrip implements FxHost {
 
   rebuildChain(immediate = false) {
     clearTimeout(this.rebuildTimer);
+    this.rebuildTimer = undefined;
     const live = !immediate && !isOffline(this.ctx) && (this.ctx as AudioContext).state === 'running';
-    if (!live) { this.connectChain(); return; }
+    if (!live) {
+      this.connectChain();
+      const g = this.chainOut.gain;
+      const now = this.ctx.currentTime;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(1, now);
+      return;
+    }
     const g = this.chainOut.gain;
     const now = this.ctx.currentTime;
     g.cancelScheduledValues(now);
@@ -376,7 +384,10 @@ export class MixerGraph {
     for (const t of list) {
       const strip = this.tracks.get(t.id)!;
       const prev = strip.track;
-      if (prev === t) continue;
+      const expectedOut = t.id === MASTER_ID ? null : (this.tracks.get(t.output) ?? this.tracks.get(MASTER_ID))!;
+      const routingStale = strip.outputStrip !== expectedOut
+        || [...strip.sends.entries()].some(([tid, sn]) => this.tracks.get(tid) !== sn.target);
+      if (prev === t && !routingStale) continue;
       strip.track = t;
       changed.add(strip);
 
@@ -385,7 +396,7 @@ export class MixerGraph {
       setValue(ctx, strip.fader.gain, t.volume);
       setValue(ctx, strip.panner.pan, Math.max(-1, Math.min(1, t.pan)));
 
-      const outStrip = t.id === MASTER_ID ? null : (this.tracks.get(t.output) ?? this.tracks.get(MASTER_ID))!;
+      const outStrip = expectedOut;
       const target = outStrip?.input ?? this.destination;
       if (strip.outputTarget !== target) {
         if (strip.outputTarget) strip.outDelay.disconnect(strip.outputTarget);
@@ -394,7 +405,7 @@ export class MixerGraph {
         strip.outputStrip = outStrip;
       }
 
-      if (!prev || prev.sends !== t.sends) {
+      if (!prev || prev.sends !== t.sends || routingStale) {
         // Post-fader sends. Every send also feeds the target's sidechain bus; level 0 is sidechain only.
         const want = new Map(t.id === MASTER_ID ? [] : t.sends.filter((s) => this.tracks.has(s.targetId)).map((s) => [s.targetId, s.amount]));
         for (const [tid, sn] of strip.sends) {
@@ -511,25 +522,28 @@ export class MixerGraph {
    * track/channel or the next automation value.
    */
   setParam(path: ParamPath, value: number, time?: number, opts?: FxParamOptions): boolean {
+    if (!Number.isFinite(value)) return false;
     const [scope, id, a, b, c] = path.split('/');
     const ramp = !!opts?.ramp;
     if (scope === 'mixer') {
       const strip = this.tracks.get(id);
       if (!strip) return false;
-      if (a === 'volume') setValue(this.ctx, strip.fader.gain, value, time, ramp);
-      else if (a === 'pan') setValue(this.ctx, strip.panner.pan, value, time, ramp);
+      if (a === 'volume') setValue(this.ctx, strip.fader.gain, Math.max(0, value), time, ramp);
+      else if (a === 'pan') setValue(this.ctx, strip.panner.pan, Math.max(-1, Math.min(1, value)), time, ramp);
       else if (a === 'fx') {
         const slot = strip.fx.find((s) => s.slot.id === b);
         if (!slot?.inst || !c) return false;
-        slot.inst.setParam(c, value, time, opts);
+        const spec = getFx(slot.slot.type)?.params.find((p) => p.id === c);
+        const clamped = spec ? Math.max(spec.min, Math.min(spec.max, value)) : value;
+        slot.inst.setParam(c, clamped, time, opts);
       } else return false;
       return true;
     }
     if (scope === 'channel') {
       const strip = this.channels.get(id);
       if (!strip) return false;
-      if (a === 'volume') setValue(this.ctx, strip.volume.gain, value, time, ramp);
-      else if (a === 'pan') setValue(this.ctx, strip.panner.pan, value, time, ramp);
+      if (a === 'volume') setValue(this.ctx, strip.volume.gain, Math.max(0, value), time, ramp);
+      else if (a === 'pan') setValue(this.ctx, strip.panner.pan, Math.max(-1, Math.min(1, value)), time, ramp);
       else return false;
       return true;
     }

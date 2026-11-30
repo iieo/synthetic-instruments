@@ -14,7 +14,9 @@ const t60ToRadius = (t60) => Math.exp(-6.907755 / (t60 * SR));
 // out, since a real felt-like contact is not a perfect half sine).
 const contactSpectrum = (f, tau) => 1 / (1 + (f * tau / 0.6) ** 2);
 
-export function render({ midi, velocity = 0.8, duration = 1, seed = 1 }) {
+export function render({ midi = 60, velocity = 0.8, duration = 1, seed = 1 } = {}) {
+  midi = clamp(midi, meta.range[0], meta.range[1]);
+  duration = Math.max(0.01, duration);
   const r = rng(((seed * 7919) ^ (midi * 104729)) >>> 0);
   const jit = (s) => 1 + s * (2 * r() - 1);
   const v = clamp(velocity, 0.02, 1);

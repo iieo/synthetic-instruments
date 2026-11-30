@@ -46,28 +46,39 @@ export async function exportWav(project: Project, opts: ExportOptions = {}): Pro
   const renders = getRenderService();
 
   const events = collectEvents(project, mode, pattern.id, 0, endTick).sort((a, b) => a.tick - b.tick);
-  const notes = events.filter((e): e is NoteEvent => e.kind === 'note');
-  const reqs = notes.map((e) => noteRequest(channelOf(project, e.channelId)!, e, project.bpm, spt));
+  const allNotes = events.filter((e): e is NoteEvent => e.kind === 'note');
+  const notePairs = allNotes.flatMap((e) => {
+    const ch = channelOf(project, e.channelId);
+    return ch ? [{ ev: e, ch, req: noteRequest(ch, e, project.bpm, spt) }] : [];
+  });
+  let missing = allNotes.length - notePairs.length;
+  const reqs = notePairs.map((p) => p.req);
   // Buffers are kept here rather than looked up in the render cache, whose LRU may already have
   // evicted early notes of a long song.
   const buffers = new Map<string, AudioBuffer>();
   const prog = await renders.prerender(reqs, (p) => opts.onProgress?.({ ...p, phase: 'render' }), undefined, buffers);
 
   const songSeconds = endTick * spt;
-  const length = Math.ceil((songSeconds + Math.max(0, opts.tail ?? MAX_TAIL)) * SAMPLE_RATE);
+  const probeCtx = new OfflineAudioContext({ numberOfChannels: 2, length: 1, sampleRate: SAMPLE_RATE });
+  await ensureWorklets(probeCtx);
+  const probeGraph = new MixerGraph(probeCtx);
+  probeGraph.sync(project);
+  const latency = probeGraph.latency;
+  probeGraph.dispose();
+
+  const length = Math.max(1, Math.ceil((songSeconds + latency + Math.max(0, opts.tail ?? MAX_TAIL)) * SAMPLE_RATE));
   const ctx = new OfflineAudioContext({ numberOfChannels: 2, length, sampleRate: SAMPLE_RATE });
   await Promise.all([assetStore.ensure(ctx, project.audioAssets), ensureWorklets(ctx)]);
   const graph = new MixerGraph(ctx);
   graph.sync(project);
 
   const pool = new VoicePool(graph);
-  let missing = 0;
-  notes.forEach((ev, i) => {
-    const key = renders.keyOf(reqs[i]);
+  for (const { ev, ch, req } of notePairs) {
+    const key = renders.keyOf(req);
     const buf = key ? buffers.get(key) : undefined;
-    if (!buf || !pool.play(buf, ev, channelOf(project, ev.channelId)!, ev.tick * spt, spt)) missing++;
-  });
-  if (missing) console.warn(`Export: ${missing} von ${notes.length} Noten fehlen in der Datei`);
+    if (!buf || !pool.play(buf, ev, ch, ev.tick * spt, spt)) missing++;
+  }
+  if (missing) console.warn(`Export: ${missing} von ${allNotes.length} Noten fehlen in der Datei`);
   for (const ev of events) if (ev.kind === 'audio') startAudio(graph, ev, ev.tick * spt, spt);
   if (mode === 'song') {
     scheduleAutomation(project, 0, endTick, true, (target, value, tick, ramp) =>
@@ -76,8 +87,10 @@ export async function exportWav(project: Project, opts: ExportOptions = {}): Pro
 
   opts.onProgress?.({ done: prog.done, total: prog.total, failed: prog.failed, phase: 'mix' });
   const out = await ctx.startRendering();
+  const renderedLatency = Math.round(graph.latency * SAMPLE_RATE);
   graph.dispose();
-  const channels = trimTail(audioBufferChannels(out), Math.ceil(songSeconds * SAMPLE_RATE), opts.tail === undefined);
+  const rawChannels = audioBufferChannels(out).map((c) => (renderedLatency > 0 && renderedLatency < c.length ? c.subarray(renderedLatency) : c));
+  const channels = trimTail(rawChannels, Math.ceil(songSeconds * SAMPLE_RATE), opts.tail === undefined);
   return { wav: encodeWav(channels, SAMPLE_RATE, opts.bitDepth ?? 24), seconds: channels[0].length / SAMPLE_RATE, failed: missing };
 }
 

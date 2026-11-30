@@ -49,6 +49,7 @@ const PRESETS = {
 };
 
 function clamp(x, lo, hi) {
+  if (!Number.isFinite(x)) return lo;
   return x < lo ? lo : x > hi ? hi : x;
 }
 
@@ -71,12 +72,13 @@ export function render({
   seed = 1,
   preset = 'cloud',
 } = {}) {
-  const p = PRESETS[preset] || PRESETS.cloud;
+  const presetName = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? preset : 'cloud';
+  const p = PRESETS[presetName];
   const m = clamp(midi, meta.range[0], meta.range[1]);
   const vel = clamp(velocity, 0.02, 1.0);
   const dur = clamp(duration, 0.05, 20.0);
 
-  const rand = rng((seed * 2654435761) ^ (m * 40503) ^ (preset.charCodeAt(0) * 1597334677));
+  const rand = rng((seed * 2654435761) ^ (m * 40503) ^ (presetName.charCodeAt(0) * 1597334677));
   const f0 = midiToHz(m);
 
   const velAmp = 0.05 + 0.95 * Math.pow(vel, 1.55);

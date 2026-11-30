@@ -56,8 +56,10 @@ export const ampFx: FxDefinition = {
   presets: [
     { name: 'Fender clean', params: { model: 1, gain: 4, bass: -1, mid: 0, treble: 3, presence: 1, cab: 2 } },
     { name: 'Fender crunch', params: { model: 1, gain: 17, bass: -2, mid: 3, treble: 3, presence: 2, cab: 2 } },
-    { name: 'Strokes Rhythmus', params: { model: 1, gain: 15, bass: -4, mid: 4, treble: 4, presence: 3, cab: 1 } },
-    { name: 'Strokes Lead', params: { model: 1, gain: 20, bass: -3, mid: 5, treble: 3, presence: 2, cab: 1 } },
+    // Measured on clean recorded guitars: more treble and presence piled the clipped harmonics up at
+    // 2 to 5 kHz (about 20 % of the energy at 2 to 4 kHz on a lead line) and sounded metallic and fizzy.
+    { name: 'Strokes Rhythmus', params: { model: 1, gain: 13, bass: -3, mid: 3, treble: 2, presence: 0, cab: 1 } },
+    { name: 'Strokes Lead', params: { model: 1, gain: 15, bass: -2, mid: 3, treble: 0, presence: -2, cab: 1 } },
     { name: 'Britisch chime', params: { model: 2, gain: 6, bass: -2, mid: 1, treble: 3, presence: 2, cab: 3 } },
     { name: 'Britisch crunch', params: { model: 2, gain: 15, bass: -1, mid: 2, treble: 2, presence: 1, cab: 3 } },
     { name: 'Britisch High Gain', params: { model: 3, gain: 26, bass: 1, mid: 1, treble: 1, presence: 2, cab: 4, output: 6 } },

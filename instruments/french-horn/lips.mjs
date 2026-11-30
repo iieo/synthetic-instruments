@@ -81,7 +81,7 @@ export function lipVoice({ P, f, partial, v0, v1, duration, seed, vibrato, tongu
   let corrV = -1, scale = 1;
   for (let i = 0; i < total; i++) {
     const t = i / RS;
-    const vNow = clampV(v0 + (v1 - v0) * smooth(t / duration));
+    const vNow = clampV(v0 + (v1 - v0) * (duration > 0 ? smooth(t / duration) : 1));
     if ((i & 63) === 0 && vNow !== corrV) { corrV = vNow; scale = 2 ** (-corr(vNow) / 1200); }
     const sounding = i < noteEnd;
     const target = sounding ? pressure(vNow) * (1 + tg * P.over * Math.exp(-t / 0.035)) : 0;

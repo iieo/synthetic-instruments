@@ -129,11 +129,11 @@ export function modalBank(modes, drives, nMax, { berger = null, block = 32, floo
         h += 0.5 * Mm[k] * (v * v + w0[k] * w0[k] * q * q);
       }
       if (h > hAllowed && h > 0) {
-        const a = Math.sqrt(hAllowed / h);
+        const a = Math.sqrt(Math.max(0, hAllowed) / h);
         for (let j = 0; j < K; j++) { zr[j] *= a; zi[j] *= a; }
         stPrev *= a;
       } else hAllowed = Math.min(hAllowed, 1.25 * h);
-      hAllowed *= decay;
+      hAllowed = Math.max(0, hAllowed) * decay;
     }
     if (end >= lastDrive) {
       let E = 0;

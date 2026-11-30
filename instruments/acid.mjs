@@ -22,6 +22,7 @@ const DEFAULTS = {
 function automation(v, stepSec) {
   if (typeof v === 'function') return v;
   if (Array.isArray(v)) {
+    if (!v.length) return () => 0;
     const last = v.length - 1;
     return (t) => {
       const x = clamp(t / stepSec, 0, last), i = Math.min(Math.floor(x), Math.max(0, last - 1));
@@ -162,12 +163,14 @@ export function renderSequence({ steps, bpm = 140, tail = 0.4, ...opts }) {
   return renderCore(events, at(steps.length) + Math.round(tail * SR), opts, stepSec);
 }
 
-export function render({ midi, velocity = 0.8, duration = 0.5, seed = 1, ...opts }) {
-  const off = Math.max(1, Math.round(duration * SR));
+export function render({ midi = 45, velocity = 0.8, duration = 0.5, seed = 1, ...opts } = {}) {
+  const m = clamp(midi, meta.range[0], meta.range[1]);
+  const dur = Math.max(0.01, duration);
+  const off = Math.max(1, Math.round(dur * SR));
   const v = clamp(velocity, 0.05, 1);
   const events = [
-    { n: 0, type: 'trig', midi, accent: velocity >= 0.85, vel: v, gain: 1.25 * (0.03 + 0.97 * v ** 1.7) },
+    { n: 0, type: 'trig', midi: m, accent: velocity >= 0.85, vel: v, gain: 1.25 * (0.03 + 0.97 * v ** 1.7) },
     { n: off, type: 'off' },
   ];
-  return renderCore(events, off + Math.round(0.25 * SR), { seed, ...opts }, Math.max(duration, 1e-3));
+  return renderCore(events, off + Math.round(0.25 * SR), { seed, ...opts }, Math.max(dur, 1e-3));
 }

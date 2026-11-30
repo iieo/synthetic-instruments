@@ -52,11 +52,17 @@ export const mixerSlice = (commit: Commit, get: GetFn<StudioState>): MixerSlice 
     }
     for (const c of p.channels) if (c.mixerTrack === id) c.mixerTrack = MASTER_ID;
     for (const c of p.playlist.clips) if (c.kind === 'audio' && c.mixerTrack === id) c.mixerTrack = MASTER_ID;
+    const prefix = `mixer/${id}/`;
+    const deadAuto = new Set(p.automations.filter((a) => a.target.startsWith(prefix)).map((a) => a.id));
+    if (deadAuto.size) {
+      p.automations = p.automations.filter((a) => !deadAuto.has(a.id));
+      p.playlist.clips = p.playlist.clips.filter((c) => !(c.kind === 'automation' && deadAuto.has(c.automationId)));
+    }
   }),
   updateMixerTrack: (id, patch) => commit(`updateMixerTrack:${id}:${Object.keys(patch).sort().join(',')}`, (p) => {
     const t = p.mixer.tracks.find((x) => x.id === id);
     if (!t) return;
-    if (patch.output !== undefined && (id === MASTER_ID || reaches(p.mixer.tracks, patch.output, id))) {
+    if (patch.output !== undefined && (id === MASTER_ID || !p.mixer.tracks.some((x) => x.id === patch.output) || reaches(p.mixer.tracks, patch.output, id))) {
       const { output: _ignored, ...rest } = patch;
       Object.assign(t, rest);
       return;
@@ -107,6 +113,12 @@ export const mixerSlice = (commit: Commit, get: GetFn<StudioState>): MixerSlice 
   removeFx: (trackId, slotId) => commit(`removeFx:${slotId}`, (p) => {
     const t = p.mixer.tracks.find((x) => x.id === trackId);
     if (t) t.fx = t.fx.filter((f) => f.id !== slotId);
+    const prefix = `mixer/${trackId}/fx/${slotId}/`;
+    const deadAuto = new Set(p.automations.filter((a) => a.target.startsWith(prefix)).map((a) => a.id));
+    if (deadAuto.size) {
+      p.automations = p.automations.filter((a) => !deadAuto.has(a.id));
+      p.playlist.clips = p.playlist.clips.filter((c) => !(c.kind === 'automation' && deadAuto.has(c.automationId)));
+    }
   }),
   moveFx: (trackId, slotId, toIndex) => commit(`moveFx:${slotId}`, (p) => {
     const t = p.mixer.tracks.find((x) => x.id === trackId);

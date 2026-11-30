@@ -87,7 +87,7 @@ function subscriptionRejected(e: unknown): boolean {
  * block left out of the echoed turn (see the server-side fallback docs). Without a fallback block the
  * content is passed back unchanged.
  */
-function historyContent(content: BetaContentBlock[]): BetaContentBlock[] {
+export function historyContent(content: BetaContentBlock[]): BetaContentBlock[] {
   const last = content.map((b) => b.type).lastIndexOf('fallback');
   if (last < 0) return content;
   const drop = new Set(['thinking', 'redacted_thinking', 'tool_use', 'server_tool_use']);
@@ -154,12 +154,16 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 
 /** Live view of the streamed blocks, flushed to the store once per frame. */
 function liveBlocks(key: string, entry: string) {
-  let blocks: ChatBlock[] = [];
+  let blocks = new Map<number, ChatBlock>();
   let frame = 0;
-  const flush = () => { frame = 0; const b = blocks; patchEntry(key, entry, (e) => (e.role === 'assistant' ? { ...e, blocks: b } : e)); };
+  const flush = () => {
+    frame = 0;
+    const b = [...blocks.entries()].sort((x, y) => x[0] - y[0]).map(([, v]) => v);
+    patchEntry(key, entry, (e) => (e.role === 'assistant' ? { ...e, blocks: b } : e));
+  };
   const schedule = () => { if (!frame) frame = requestAnimationFrame(flush); };
   return {
-    reset() { blocks = []; schedule(); },
+    reset() { blocks = new Map(); schedule(); },
     onEvent(ev: BetaRawMessageStreamEvent) {
       if (ev.type === 'content_block_start') {
         const b = ev.content_block;
@@ -167,29 +171,30 @@ function liveBlocks(key: string, entry: string) {
           : b.type === 'thinking' ? { kind: 'thinking', text: b.thinking, done: false }
           : b.type === 'tool_use' ? { kind: 'tool', id: b.id, name: b.name, input: null, mutating: !!getTool(b.name)?.mutating }
           : null;
-        if (next) { blocks = [...blocks]; blocks[ev.index] = next; schedule(); }
+        if (next) { blocks.set(ev.index, next); schedule(); }
       } else if (ev.type === 'content_block_delta') {
-        const cur = blocks[ev.index];
+        const cur = blocks.get(ev.index);
         if (!cur) return;
-        if (ev.delta.type === 'text_delta' && cur.kind === 'text') blocks = blocks.with(ev.index, { ...cur, text: cur.text + ev.delta.text });
-        else if (ev.delta.type === 'thinking_delta' && cur.kind === 'thinking') blocks = blocks.with(ev.index, { ...cur, text: cur.text + ev.delta.thinking });
+        if (ev.delta.type === 'text_delta' && cur.kind === 'text') blocks.set(ev.index, { ...cur, text: cur.text + ev.delta.text });
+        else if (ev.delta.type === 'thinking_delta' && cur.kind === 'thinking') blocks.set(ev.index, { ...cur, text: cur.text + ev.delta.thinking });
         else return;
         schedule();
       } else if (ev.type === 'content_block_stop') {
-        const cur = blocks[ev.index];
-        if (cur?.kind === 'thinking') { blocks = blocks.with(ev.index, { ...cur, done: true }); schedule(); }
+        const cur = blocks.get(ev.index);
+        if (cur?.kind === 'thinking') { blocks.set(ev.index, { ...cur, done: true }); schedule(); }
       }
     },
     /** Final state from the complete message (tool inputs are only known here). */
     finish(msg: BetaMessage) {
       if (frame) cancelAnimationFrame(frame);
-      blocks = msg.content.flatMap((b): ChatBlock[] => {
+      const finalBlocks = msg.content.flatMap((b): ChatBlock[] => {
         if (b.type === 'text') return [{ kind: 'text', text: b.text }];
         if (b.type === 'thinking') return [{ kind: 'thinking', text: b.thinking, done: true }];
         if (b.type === 'tool_use') return [{ kind: 'tool', id: b.id, name: b.name, input: b.input, mutating: !!getTool(b.name)?.mutating }];
         if (b.type === 'fallback') return [{ kind: 'text', text: `_(Weiter mit ${b.to.model})_` }];
         return [];
       });
+      blocks = new Map(finalBlocks.map((b, i) => [i, b]));
       flush();
     },
     cancel() { if (frame) cancelAnimationFrame(frame); flush(); },
@@ -284,6 +289,7 @@ export interface SendOptions {
  * new request when it is idle. While another conversation runs, it waits until that one ends.
  */
 export function deliverToMain(key: string, text: string): void {
+  if (useStudio.getState().project.id !== key) return;
   const running = useChat.getState().running;
   if (running === key) {
     useChat.setState((s) => ({ hints: [...s.hints, { key, entryId: '', content: text }] }));
@@ -295,15 +301,25 @@ export function deliverToMain(key: string, text: string): void {
 
 const pendingReports: { key: string; text: string }[] = [];
 
+useStudio.subscribe((s, prev) => {
+  if (s.loadSeq !== prev.loadSeq) {
+    const active = s.project.id;
+    for (let i = pendingReports.length - 1; i >= 0; i--) {
+      if (pendingReports[i].key !== active) pendingReports.splice(i, 1);
+    }
+  }
+});
+
 /** Reports that arrived too late for a run (or during another conversation's run) start the next one. */
 function flushReports(leftover: { key: string; text: string }[]) {
-  const all = [...leftover, ...pendingReports.splice(0)];
+  const active = useStudio.getState().project.id;
+  const all = [...leftover, ...pendingReports.splice(0)].filter((r) => r.key === active);
   if (!all.length) return;
-  const byKey = new Map<string, string[]>();
-  for (const r of all) byKey.set(r.key, [...(byKey.get(r.key) ?? []), r.text]);
-  const [first, ...rest] = [...byKey];
-  for (const [k, texts] of rest) for (const t of texts) pendingReports.push({ key: k, text: t });
-  setTimeout(() => { void sendMessage(first[0], first[1].join('\n\n'), { internal: true }); }, 0);
+  const text = all.map((r) => r.text).join('\n\n');
+  setTimeout(() => {
+    if (useStudio.getState().project.id !== active) return;
+    void sendMessage(active, text, { internal: true });
+  }, 0);
 }
 
 /** Queues a hint for the running request; it reaches Claude with the next tool results or right after the current answer. */
@@ -342,6 +358,7 @@ function dropHints(key: string): void {
 
 /** Sends a user message and runs the tool loop until Claude answers without tools. While one runs, a message becomes a hint. */
 export async function sendMessage(key: string, text: string, opts?: SendOptions): Promise<void> {
+  if (useStudio.getState().project.id !== key) return;
   // Claimed before the first await, so a double click can't start a second loop.
   const running = useChat.getState().running;
   if (running) {
@@ -360,7 +377,7 @@ export async function sendMessage(key: string, text: string, opts?: SendOptions)
 
   try {
     const cred = await getCredential().catch(() => null);
-    if (abort.signal.aborted) return;
+    if (abort.signal.aborted || useStudio.getState().loadSeq !== startSeq) return;
     if (!cred) {
       notice(key, 'Du bist nicht angemeldet. Trag einen API-Key oder ein Setup-Token deines Claude-Abos ein.', 'error', 'settings');
       return;
@@ -499,7 +516,10 @@ export async function sendMessage(key: string, text: string, opts?: SendOptions)
         })),
     }));
     // Subagent reports that came in after the last round get their own run instead of being lost.
-    const reports = useChat.getState().hints.filter((h) => h.key === key && !h.entryId).map((h) => ({ key, text: h.content }));
+    const sameProject = useStudio.getState().loadSeq === startSeq && useStudio.getState().project.id === key;
+    const reports = sameProject
+      ? useChat.getState().hints.filter((h) => h.key === key && !h.entryId).map((h) => ({ key, text: h.content }))
+      : [];
     useChat.setState((s) => ({ hints: s.hints.filter((h) => !(h.key === key && !h.entryId)) }));
     dropHints(key);
     useChat.setState({ running: null, abort: null });

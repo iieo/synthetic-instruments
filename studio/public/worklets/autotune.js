@@ -139,8 +139,8 @@ class AutotuneProcessor extends AudioWorkletProcessor {
   }
 
   updateActive() {
-    const base = SCALES[Math.round(this.scale)] || SCALES[0];
-    const k = Math.round(this.key);
+    const base = SCALES[Math.max(0, Math.min(SCALES.length - 1, Math.round(this.scale)))] || SCALES[0];
+    const k = ((Math.round(this.key) % 12) + 12) % 12;
     this.active.fill(0);
     for (const s of base) this.active[(s + k) % 12] = 1;
     let any = false;
@@ -154,13 +154,13 @@ class AutotuneProcessor extends AudioWorkletProcessor {
   }
 
   apply(id, v) {
-    if (id === 'key') this.key = v;
-    else if (id === 'scale') this.scale = v;
+    if (id === 'key') this.key = ((Math.round(v) % 12) + 12) % 12;
+    else if (id === 'scale') this.scale = Math.max(0, Math.min(SCALES.length - 1, Math.round(v)));
     else if (id.length <= 3 && id[0] === 'n') { const i = +id.slice(1); if (i >= 0 && i < 12) this.notes[i] = v; }
-    else if (id === 'formant') this.formant = v;
-    else if (id === 'minFreq') this.minFreq = v;
-    else if (id === 'maxFreq') this.maxFreq = v;
-    else if (id === 'ref') this.ref = v;
+    else if (id === 'formant') this.formant = Math.max(0, Math.min(100, v));
+    else if (id === 'minFreq') this.minFreq = Math.max(20, Math.min(2000, v));
+    else if (id === 'maxFreq') this.maxFreq = Math.max(50, Math.min(4000, v));
+    else if (id === 'ref') this.ref = Math.max(100, Math.min(1000, v));
     else if (id === 'h1' || id === 'h2' || id === 'h3') {
       const i = id.charCodeAt(1) - 49;
       this.h[i] = Math.round(v);

@@ -348,6 +348,8 @@ export default function PianoRoll() {
     const s = S.current;
     s.drag = null;
     s.needCenter = true;
+    setNoteMenu(null);
+    setAiMenu(null);
     if (padMode !== s.padView) {
       s.padView = padMode;
       setRowHeight(s, padMode ? 22 : 14, 0);
@@ -432,11 +434,14 @@ export default function PianoRoll() {
     void engine.preview(req).catch(() => {});
   };
 
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (flashTimer.current) clearTimeout(flashTimer.current); }, []);
   const flashRow = (r: number) => {
     const s = S.current;
     s.flashRow = r;
     requestDraw();
-    setTimeout(() => { if (s.flashRow === r) { s.flashRow = -1; requestDraw(); } }, 180);
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => { flashTimer.current = null; if (s.flashRow === r) { s.flashRow = -1; requestDraw(); } }, 180);
   };
 
   // ---------- editing helpers ----------
@@ -555,6 +560,7 @@ export default function PianoRoll() {
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const s = S.current;
+    if (s.drag) return;
     rightClick.current = null;
     containerRef.current?.focus({ preventScroll: true });
     if (!s.cid || !s.pid) return;
@@ -848,7 +854,13 @@ export default function PianoRoll() {
     requestDraw();
   };
 
-  const onPointerCancel = () => { S.current.drag = null; rightClick.current = null; requestDraw(); };
+  const onPointerCancel = () => {
+    const d = S.current.drag;
+    S.current.drag = null;
+    rightClick.current = null;
+    if (d?.kind === 'rect') setSelection([...d.base]);
+    requestDraw();
+  };
 
   const openGridMenu = (rc: RightClick) => {
     const s = S.current;
@@ -1183,6 +1195,7 @@ export default function PianoRoll() {
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerCancel}
+          onLostPointerCapture={onPointerCancel}
           onContextMenu={(e) => e.preventDefault()}
         />
         <canvas ref={overlayRef} className="pointer-events-none absolute inset-0 h-full w-full" />

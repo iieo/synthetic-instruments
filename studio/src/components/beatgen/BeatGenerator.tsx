@@ -214,6 +214,14 @@ export default function BeatGenerator() {
     );
   };
 
+  // Clean up an active preview if the dialog is closed/unmounted.
+  useEffect(() => () => {
+    if (preview.current) {
+      getEngine().transport.stop();
+      undoPreview();
+    }
+  }, []);
+
   // Re-rolling while the preview plays swaps the beat in place, like a loop starter.
   useEffect(() => {
     if (!previewing || !plan) return;

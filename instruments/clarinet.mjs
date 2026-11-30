@@ -33,7 +33,9 @@ function tuningOffsetCents(midi, mode, v) {
   return 2.8 + 3.5 * v + (midi - 50) * (0.06 + 0.3 * v);
 }
 
-export function render({ midi, velocity = 0.8, duration = 1, seed = 1, vibrato = 0, articulation = 'tongue' }) {
+export function render({ midi = 60, velocity = 0.8, duration = 1, seed = 1, vibrato = 0, articulation = 'tongue' } = {}) {
+  midi = Math.max(meta.range[0], Math.min(meta.range[1], midi));
+  duration = Math.max(0.01, duration);
   const f = midiToHz(midi);
   const v = Math.max(0.05, Math.min(1, velocity));
   const mode = midi >= CLARION ? 3 : 1;

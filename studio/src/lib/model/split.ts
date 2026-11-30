@@ -39,13 +39,13 @@ export const splitPatternName = (patternName: string, channelName: string) => `$
  * identical one exists), at the same position, length, offset and mute. Single-channel clips just move.
  * Mutates `p` (a plain project or an immer draft); playback stays the same.
  */
-export function splitClipsByChannel(p: Project, clipIds?: Id[]): SplitReport {
+export function splitClipsByChannel(p: Project, clipIds?: Id[], onlyChannels?: Set<Id>): SplitReport {
   const report: SplitReport = { clips: [], sources: 0, newPatterns: 0, newTracks: 0 };
   const wanted = clipIds ? new Set(clipIds) : null;
   const sources = p.playlist.clips.filter((c): c is PatternClip => c.kind === 'pattern' && (!wanted || wanted.has(c.id)));
   const work = sources.flatMap((clip) => {
     const pat = p.patterns.find((x) => x.id === clip.patternId);
-    const channels = pat ? p.channels.filter((ch) => hasContent(pat.data[ch.id])) : [];
+    const channels = pat ? p.channels.filter((ch) => hasContent(pat.data[ch.id]) && (!onlyChannels || onlyChannels.has(ch.id))) : [];
     return pat && channels.length ? [{ clip, pat, channels }] : [];
   });
   if (!work.length) return report;
@@ -196,7 +196,8 @@ export function syncSplitCopies(prev: Project, next: Project): Project {
       const win = byId.get(from)!.data[ch];
       if (from !== srcId) {
         const winSteps = byId.get(from)!.stepCount;
-        if (winSteps > src.stepCount) {
+        const oldWinSteps = before.get(from)?.stepCount;
+        if (oldWinSteps !== undefined && winSteps !== oldWinSteps && winSteps > src.stepCount) {
           src.stepCount = winSteps;
           for (const k of Object.keys(src.data)) while (src.data[k].steps.length < winSteps) src.data[k].steps.push(emptyStep());
         }
@@ -205,7 +206,8 @@ export function syncSplitCopies(prev: Project, next: Project): Project {
       }
       for (const c of d.patterns) {
         if (c.splitOf?.pattern !== srcId || c.splitOf.channel !== ch || c.id === from) continue;
-        if (win) c.data[ch] = cloneData(win, c.stepCount);
+        const targetSteps = Math.max(src.stepCount, c.stepCount);
+        if (win) c.data[ch] = cloneData(win, targetSteps);
         else delete c.data[ch];
       }
     }
@@ -245,8 +247,8 @@ function addCopyClips(p: Project, srcId: Id, channels: Id[]) {
   }));
   const knownPatterns = new Set(p.patterns.map((x) => x.id));
   p.playlist.clips.push(...temp);
-  const report = splitClipsByChannel(p, temp.map((c) => c.id));
   const keep = new Set(channels);
+  const report = splitClipsByChannel(p, temp.map((c) => c.id), keep);
   const drop = new Set(report.clips.filter((c) => !keep.has(c.channelId)).map((c) => c.clipId));
   p.playlist.clips = p.playlist.clips.filter((c) => !drop.has(c.id));
   const used = new Set(p.playlist.clips.flatMap((c) => (c.kind === 'pattern' ? [c.patternId] : [])));

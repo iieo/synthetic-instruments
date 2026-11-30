@@ -217,7 +217,8 @@ function restoreSelection() {
   restore = null;
   r.unsub();
   if (r.setPattern !== null && useSession.getState().currentPatternId === r.setPattern) useSession.getState().setCurrentPattern(r.pattern);
-  if (useTransport.getState().mode === r.setMode && r.mode !== r.setMode) getEngine().transport.setMode(r.mode);
+  // Song mode stays after the AI played the song: otherwise Space loops one pattern and the playlist shows no playhead.
+  if (r.setMode === 'pattern' && useTransport.getState().mode === r.setMode && r.mode !== r.setMode) getEngine().transport.setMode(r.mode);
 }
 
 function restoreWhenStopped(prev: { pattern: Id | null; mode: 'pattern' | 'song' }, setPattern: Id | null, setMode: 'pattern' | 'song') {

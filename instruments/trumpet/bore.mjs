@@ -43,7 +43,8 @@ export class NonlinearSlice {
     const now = this.n++;
     while (this.tau[(this.rd + 1) & m] <= now && ((this.rd + 1) & m) !== this.head) this.rd = (this.rd + 1) & m;
     const t0 = this.tau[this.rd], t1 = this.tau[(this.rd + 1) & m];
-    if (t1 <= t0 || now < t0) return this.val[this.rd];
+    if (now < t0) return 0;
+    if (t1 <= t0) return this.val[this.rd];
     const f = (now - t0) / (t1 - t0);
     return this.val[this.rd] + f * (this.val[(this.rd + 1) & m] - this.val[this.rd]);
   }

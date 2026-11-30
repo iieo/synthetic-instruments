@@ -10,7 +10,7 @@ import { chance, deriveSeed, mulberry32, pick, pickWeighted, randInt, rngFor } f
 import type { Rng } from './rng';
 import {
   SCALE_STEPS, SCALES, diatonicChord, fitRange, harmonyScale, isMinorish, keyToPc, nearestOctave, pc,
-  romanDegree, scaleNotesIn, useFlats, voiceChord,
+  romanChord, scaleNotesIn, useFlats, voiceChord,
 } from './theory';
 import type { Chord } from './theory';
 import type {
@@ -129,7 +129,7 @@ const spanAt = (spans: Span[], tick: number) => spans.find((s) => tick >= s.star
 function chooseProgression(rng: Rng, profile: GenreProfile, keyPc: number, scale: ScaleId, size: number, flats: boolean): Chord[] {
   const fam = isMinorish(scale) ? 'minor' : 'major';
   const lists = profile.progressions[fam].length ? profile.progressions[fam] : profile.progressions[fam === 'minor' ? 'major' : 'minor'];
-  const progs = lists.map((p) => p.map((r) => diatonicChord(keyPc, scale, romanDegree(r), size, flats)));
+  const progs = lists.map((p) => p.map((r) => romanChord(keyPc, scale, r, size, flats)));
   const clean = progs.filter((p) => p.every((c) => c.quality === 'maj' || c.quality === 'min'));
   if (clean.length) return pick(rng, clean);
   // Exotic scale (e.g. lydian, harmonic minor): replace dim/aug chords with the tonic.

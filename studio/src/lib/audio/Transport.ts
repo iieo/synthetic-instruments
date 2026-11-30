@@ -76,6 +76,8 @@ export class Transport {
   private segments: { cont: number; end: number; local: number }[] = [];
   private range: [number, number] = [0, 1];
   private voices = new Set<Voice>();
+  private stoppedVoices = new WeakSet<AudioBufferSourceNode>();
+  private clicks = new Set<OscillatorNode>();
   private positionListeners = new Set<PositionListener>();
   private noteListeners = new Set<NoteListener>();
   private playStateListeners = new Set<PlayStateListener>();
@@ -171,24 +173,26 @@ export class Transport {
     this.prepareAbort = null;
     this.halt();
     useTransport.setState({ preparing: false, render: null });
-    this.range = this.currentRange(getProject());
+    const latest = getProject();
+    const latestSpt = secondsPerTick(latest.bpm);
+    this.range = this.currentRange(latest);
 
-    this.spt = spt;
+    this.spt = latestSpt;
     const countInTime = this.ctx.currentTime + START_DELAY;
     const countInBars = this.state.recording ? this.state.countIn : 0;
-    const barTicks = ticksPerBar(project.timeSig), beatTicks = ticksPerBeat(project.timeSig);
-    for (let t = 0; t < countInBars * barTicks; t += beatTicks) this.click(countInTime + t * spt, t % barTicks === 0);
-    this.anchorTime = countInTime + countInBars * barTicks * spt;
+    const barTicks = ticksPerBar(latest.timeSig), beatTicks = ticksPerBeat(latest.timeSig);
+    for (let t = 0; t < countInBars * barTicks; t += beatTicks) this.click(countInTime + t * latestSpt, t % barTicks === 0);
+    this.anchorTime = countInTime + countInBars * barTicks * latestSpt;
     this.anchorTick = Math.max(this.range[0], Math.min(this.range[1] - 1, start));
     this.cursor = this.anchorTick;
     this.next = this.anchorTick;
     this.fresh = true;
     this.segments = [];
     useTransport.setState({ playing: true, position: this.anchorTick });
-    this.graph.setClock({ bpm: project.bpm, time: this.anchorTime, beat: this.anchorTick / PPQ });
-    for (const fn of this.playStateListeners) fn({ type: 'start', time: this.anchorTime, tick: this.anchorTick, secondsPerTick: spt, countInTime });
+    this.graph.setClock({ bpm: latest.bpm, time: this.anchorTime, beat: this.anchorTick / PPQ });
+    for (const fn of this.playStateListeners) fn({ type: 'start', time: this.anchorTime, tick: this.anchorTick, secondsPerTick: latestSpt, countInTime });
 
-    let lastBpm = project.bpm;
+    let lastBpm = latest.bpm;
     this.unsub = useStudio.subscribe((s) => {
       if (s.project.bpm !== lastBpm) {
         // Tempo change: re-anchor at "now" so the playhead doesn't jump.
@@ -223,9 +227,16 @@ export class Transport {
       g.cancelScheduledValues(now);
       g.setValueAtTime(level, now);
       g.setTargetAtTime(0, now, 0.01);
-      try { v.source.stop(now + 0.08); } catch { /* not started yet */ }
+      if (!this.stoppedVoices.has(v.source)) {
+        this.stoppedVoices.add(v.source);
+        try { v.source.stop(now + 0.08); } catch { /* not started yet */ }
+      }
     }
     this.voices.clear();
+    for (const osc of this.clicks) {
+      try { osc.disconnect(); } catch { /* ignore */ }
+    }
+    this.clicks.clear();
     this.segments = [];
     this.pool.stopAll(now);
     const wasPlaying = this.state.playing;
@@ -250,6 +261,7 @@ export class Transport {
     this.stop();
     this.positionListeners.clear();
     this.noteListeners.clear();
+    this.playStateListeners.clear();
   }
 
   // ---------- internals ----------
@@ -325,7 +337,10 @@ export class Transport {
       const g = v.gain.gain;
       g.setValueAtTime(g.value, Math.max(this.ctx.currentTime, t - AUDIO_CUT));
       g.linearRampToValueAtTime(0, t);
-      try { v.source.stop(t + 0.002); } catch { /* not started yet */ }
+      if (!this.stoppedVoices.has(v.source)) {
+        this.stoppedVoices.add(v.source);
+        try { v.source.stop(t + 0.002); } catch { /* not started yet */ }
+      }
       v.end = t;
     }
     this.next = tick;
@@ -372,6 +387,8 @@ export class Transport {
     g.gain.linearRampToValueAtTime(accent ? 0.3 : 0.18, time + 0.002);
     g.gain.exponentialRampToValueAtTime(0.0001, time + 0.05);
     osc.connect(g).connect(this.ctx.destination);
+    this.clicks.add(osc);
+    osc.onended = () => { this.clicks.delete(osc); g.disconnect(); };
     osc.start(time);
     osc.stop(time + 0.06);
   }

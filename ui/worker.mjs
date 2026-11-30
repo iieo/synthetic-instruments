@@ -26,6 +26,7 @@ function toChannels(out) {
   else if (out && isNum(out.left) && isNum(out.right)) chans = [out.left, out.right];
   else throw new Error('render() hat kein Audio zurückgegeben');
   const len = Math.min(...chans.map((c) => c.length));
+  if (len === 0) throw new Error('render() hat leeres Audio zurückgegeben');
   return chans.map((c) => {
     const f = new Float32Array(len);
     for (let i = 0; i < len; i++) {

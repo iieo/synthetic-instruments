@@ -109,12 +109,13 @@ export function fadeOut(chs, seconds) {
 // Gate envelope: raised-cosine attack, exponential decay to sustain, raised-cosine release from
 // whatever level it has at the gate, so it starts and ends at exactly zero.
 export function adsr({ a, d, s, r, gate }) {
-  const held = (t) => (t < a ? 0.5 - 0.5 * Math.cos(Math.PI * t / a) : s + (1 - s) * Math.exp(-(t - a) / d));
-  const g = Math.max(gate, 1e-4), atGate = held(Math.min(g, a + 50 * d));
+  const aSafe = Math.max(a, 1e-6), dSafe = Math.max(d, 1e-6), rSafe = Math.max(r, 1e-6);
+  const held = (t) => (t < aSafe ? 0.5 - 0.5 * Math.cos(Math.PI * t / aSafe) : s + (1 - s) * Math.exp(-(t - aSafe) / dSafe));
+  const g = Math.max(gate, 1e-4), atGate = held(Math.min(g, aSafe + 50 * dSafe));
   return (t) => {
     if (t < g) return held(t);
     const u = t - g;
-    return u >= r ? 0 : atGate * (0.5 + 0.5 * Math.cos(Math.PI * u / r));
+    return u >= rSafe ? 0 : atGate * (0.5 + 0.5 * Math.cos(Math.PI * u / rSafe));
   };
 }
 

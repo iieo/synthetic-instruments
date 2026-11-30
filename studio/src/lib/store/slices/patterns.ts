@@ -65,8 +65,13 @@ const toStep = (v: boolean | Partial<Step>, old: Step = emptyStep()): Step =>
   typeof v === 'boolean' ? { ...old, on: v } : { ...old, ...v, velocity: Math.max(0, Math.min(1, v.velocity ?? old.velocity)) };
 
 const toNote = (n: NoteInput): Note => ({
-  pan: 0, velocity: 0.8, ...n, id: newId('n'),
-  start: Math.max(0, Math.round(n.start)), length: Math.max(1, Math.round(n.length)), midi: Math.max(0, Math.min(127, Math.round(n.midi))),
+  ...n,
+  id: newId('n'),
+  start: Math.max(0, Math.round(n.start)),
+  length: Math.max(1, Math.round(n.length)),
+  midi: Math.max(0, Math.min(127, Math.round(n.midi))),
+  velocity: Math.max(0, Math.min(1, n.velocity ?? 0.8)),
+  pan: Math.max(-1, Math.min(1, n.pan ?? 0)),
 });
 
 export const patternsSlice = (commit: Commit, get: GetFn<StudioState>): PatternsSlice => ({
@@ -79,6 +84,7 @@ export const patternsSlice = (commit: Commit, get: GetFn<StudioState>): Patterns
   removePattern: (id) => commit(`removePattern:${id}`, (p) => {
     if (p.patterns.length <= 1) return;
     p.patterns = p.patterns.filter((x) => x.id !== id);
+    for (const x of p.patterns) if (x.splitOf?.pattern === id) delete x.splitOf;
     p.playlist.clips = p.playlist.clips.filter((c) => !(c.kind === 'pattern' && c.patternId === id));
   }),
   renamePattern: (id, name) => commit(`renamePattern:${id}`, (p) => {

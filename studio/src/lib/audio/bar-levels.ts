@@ -92,7 +92,7 @@ export const createBarLevels = ({
   const targets = new Float32Array(half);
   const current = new Float32Array(barCount);
   const levels = new Float32Array(barCount).fill(minLevel);
-  let lastMs = 0;
+  let lastMs: number | null = null;
   let settled = false;
 
   const extraLevel = (index: number, seconds: number, quiet: boolean) => {
@@ -111,7 +111,7 @@ export const createBarLevels = ({
   };
 
   const step = (nowMs: number, input: ArrayLike<number> | null) => {
-    const elapsed = lastMs === 0 ? FRAME_MS : nowMs - lastMs;
+    const elapsed = lastMs === null ? FRAME_MS : Math.max(0, nowMs - lastMs);
     lastMs = nowMs;
     const release = reducedMotion
       ? 0

@@ -207,12 +207,13 @@ export default function LyricsPanel() {
 }
 
 function TeleprompterView({ lyrics, size, preRoll }: { lyrics: SongLyrics; size: TextSize; preRoll: boolean }) {
-  const position = useTransport((s) => s.position);
   const playing = useTransport((s) => s.playing);
   const transportMode = useTransport((s) => s.mode);
   const timeSig = useStudio((s) => s.project.timeSig);
   const barTicks = ticksPerBar(timeSig);
-  const currentBar = position / barTicks + 1;
+  // In quarter bars, so the whole line list re-renders a few times per bar instead of every frame;
+  // only the active line's playhead follows every frame (LiveMelodyLane, LiveProgress).
+  const currentBar = useTransport((s) => Math.floor((s.position / barTicks) * 4) / 4) + 1;
 
   const flat = useMemo(() => resolveLineTimings(lyrics), [lyrics]);
   const flatById = useMemo(() => new Map(flat.map((f) => [f.line.id, f])), [flat]);
@@ -325,7 +326,6 @@ function TeleprompterView({ lyrics, size, preRoll }: { lyrics: SongLyrics; size:
                   const info = flatById.get(ln.id);
                   const isActive = activeId === ln.id;
                   const isPast = info ? currentBar >= info.endBar : false;
-                  const progress = isActive && info ? Math.max(0, Math.min(1, (currentBar - info.startBar) / Math.max(0.25, info.endBar - info.startBar))) : 0;
                   const syl = countSyllables(ln.text, lyrics.language);
 
                   return (
@@ -373,18 +373,21 @@ function TeleprompterView({ lyrics, size, preRoll }: { lyrics: SongLyrics; size:
                         {ln.text || <span className="italic text-muted-foreground">(Instrumental / Pause)</span>}
                       </div>
                       {ln.melody?.length && info ? (
-                        <MelodyLane
-                          lineId={ln.id}
-                          melody={ln.melody}
-                          totalBeats={(info.endBar - info.startBar) * timeSig.num}
-                          beatsPerBar={timeSig.num}
-                          songBeat={isActive ? (currentBar - info.startBar) * timeSig.num : null}
-                        />
-                      ) : isActive && (
-                        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-primary/20">
-                          <div className="h-full bg-primary transition-[width] duration-75" style={{ width: `${Math.round(progress * 100)}%` }} />
-                        </div>
-                      )}
+                        isActive ? (
+                          <LiveMelodyLane
+                            lineId={ln.id} melody={ln.melody} startBar={info.startBar} endBar={info.endBar}
+                            beatsPerBar={timeSig.num} barTicks={barTicks}
+                          />
+                        ) : (
+                          <MelodyLane
+                            lineId={ln.id}
+                            melody={ln.melody}
+                            totalBeats={(info.endBar - info.startBar) * timeSig.num}
+                            beatsPerBar={timeSig.num}
+                            songBeat={null}
+                          />
+                        )
+                      ) : isActive && info && <LiveProgress startBar={info.startBar} endBar={info.endBar} barTicks={barTicks} />}
                     </div>
                   );
                 })}
@@ -686,6 +689,22 @@ function usePreviewBeat(lineId: string): number | null {
     return () => cancelAnimationFrame(raf);
   }, [active, preview.startTime, bpm, den]);
   return active ? beat : null;
+}
+
+function LiveMelodyLane({ startBar, endBar, beatsPerBar, barTicks, ...rest }: {
+  lineId: string; melody: MelodyNote[]; startBar: number; endBar: number; beatsPerBar: number; barTicks: number;
+}) {
+  const beat = useTransport((s) => (s.position / barTicks + 1 - startBar) * beatsPerBar);
+  return <MelodyLane {...rest} totalBeats={(endBar - startBar) * beatsPerBar} beatsPerBar={beatsPerBar} songBeat={beat} />;
+}
+
+function LiveProgress({ startBar, endBar, barTicks }: { startBar: number; endBar: number; barTicks: number }) {
+  const progress = useTransport((s) => Math.max(0, Math.min(1, (s.position / barTicks + 1 - startBar) / Math.max(0.25, endBar - startBar))));
+  return (
+    <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-primary/20">
+      <div className="h-full bg-primary transition-[width] duration-75" style={{ width: `${Math.round(progress * 100)}%` }} />
+    </div>
+  );
 }
 
 /**

@@ -64,7 +64,11 @@ let source: MediaStreamAudioSourceNode | null = null;
 let analyser: AnalyserNode | null = null;
 let monitorGain: GainNode | null = null;
 let monitorTarget: AudioNode | null = null;
+let silentSink: GainNode | null = null;
 let recorder: AudioWorkletNode | null = null;
+let openSeq = 0;
+let takeSeq = 0;
+const activeTakes = new Map<number, { take: Take; resolve: () => void }>();
 let levelTimer: ReturnType<typeof setInterval> | null = null;
 let unsubStudio: (() => void) | null = null;
 let unsubTransport: (() => void) | null = null;
@@ -118,9 +122,12 @@ export async function enableInput(): Promise<void> {
   if (st.inputEnabled || st.opening) return;
   if (!navigator.mediaDevices?.getUserMedia) { set({ error: describeError(null) }); return; }
   set({ opening: true, error: null });
+  const seq = ++openSeq;
   const { ctx } = getEngine();
+  let openedStream: MediaStream | null = null;
   try {
     await ctx.resume();
+    if (seq !== openSeq) { set({ opening: false }); return; }
     const s = await navigator.mediaDevices.getUserMedia({
       audio: {
         deviceId: st.deviceId ? { exact: st.deviceId } : undefined,
@@ -131,8 +138,12 @@ export async function enableInput(): Promise<void> {
         sampleRate: { ideal: ctx.sampleRate },
       },
     });
+    openedStream = s;
+    if (seq !== openSeq) { s.getTracks().forEach((t) => t.stop()); set({ opening: false }); return; }
     await loadWorkletModule(ctx, workletUrl('recorder'));
+    if (seq !== openSeq) { s.getTracks().forEach((t) => t.stop()); set({ opening: false }); return; }
     stream = s;
+    openedStream = null;
     const track = s.getAudioTracks()[0];
     const channels = Math.min(2, Math.max(1, track?.getSettings().channelCount ?? 1));
     source = new MediaStreamAudioSourceNode(ctx, { mediaStream: s });
@@ -142,9 +153,24 @@ export async function enableInput(): Promise<void> {
       numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
       channelCount: channels, channelCountMode: 'explicit', channelInterpretation: 'discrete',
     });
+    recorder.port.onmessage = (m: MessageEvent) => {
+      const d = m.data as
+        | { type: 'chunk'; takeId?: number; frame: number; data: Float32Array[] }
+        | { type: 'end'; takeId?: number };
+      const entry = d.takeId !== undefined ? activeTakes.get(d.takeId) : undefined;
+      if (!entry) return;
+      if (d.type === 'chunk') {
+        if (entry.take.firstFrame < 0) entry.take.firstFrame = d.frame;
+        entry.take.chunks.push(d.data);
+      } else {
+        activeTakes.delete(d.takeId!);
+        entry.resolve();
+      }
+    };
     source.connect(recorder);
     // Silent output keeps the node pulled by the graph.
-    recorder.connect(new GainNode(ctx, { gain: 0 })).connect(ctx.destination);
+    silentSink = new GainNode(ctx, { gain: 0 });
+    recorder.connect(silentSink).connect(ctx.destination);
     monitorGain = new GainNode(ctx, { gain: 0 });
     source.connect(monitorGain);
     track?.addEventListener('ended', () => {
@@ -165,6 +191,7 @@ export async function enableInput(): Promise<void> {
     routeMonitor();
     void listInputDevices();
   } catch (e) {
+    openedStream?.getTracks().forEach((t) => t.stop());
     closeInput();
     set({ opening: false, error: describeError(e) });
   }
@@ -176,15 +203,21 @@ export function disableInput(): void {
 }
 
 function closeInput() {
+  openSeq++;
   if (useRecording.getState().capturing) finishCapture(null);
+  for (const { resolve } of activeTakes.values()) resolve();
+  activeTakes.clear();
   if (levelTimer) clearInterval(levelTimer);
   levelTimer = null;
-  recorder?.port.postMessage({ cmd: 'dispose' });
-  for (const n of [source, analyser, monitorGain, recorder]) n?.disconnect();
+  if (recorder) {
+    recorder.port.onmessage = null;
+    recorder.port.postMessage({ cmd: 'dispose' });
+  }
+  for (const n of [source, analyser, monitorGain, silentSink, recorder]) n?.disconnect();
   stream?.getTracks().forEach((t) => t.stop());
-  stream = null; source = null; analyser = null; monitorGain = null; monitorTarget = null; recorder = null;
+  stream = null; source = null; analyser = null; monitorGain = null; monitorTarget = null; silentSink = null; recorder = null;
   unsubStudio?.(); unsubStudio = null;
-  set({ inputEnabled: false, level: 0 });
+  set({ inputEnabled: false, opening: false, level: 0 });
 }
 
 export function setMonitoring(on: boolean): void {
@@ -293,26 +326,23 @@ function onPlayState(e: PlayStateEvent) {
 
 function startCapture(captureFrom: number, time: number, tick: number, spt: number) {
   if (!recorder) return;
+  const takeId = ++takeSeq;
   let resolve!: () => void;
   const t: Take = {
     chunks: [], firstFrame: -1, time, tick, spt, latency: recordingOffset(),
     mixerTrack: armedTrackId(), range: getEngine().transport.playRange, done: new Promise((r) => { resolve = r; }),
   };
-  recorder.port.onmessage = (m: MessageEvent) => {
-    const d = m.data as { type: 'chunk'; frame: number; data: Float32Array[] } | { type: 'end' };
-    if (d.type === 'chunk') {
-      if (t.firstFrame < 0) t.firstFrame = d.frame;
-      t.chunks.push(d.data);
-    } else resolve();
-  };
+  activeTakes.set(takeId, { take: t, resolve });
   take = t;
-  recorder.port.postMessage({ cmd: 'start', at: captureFrom });
+  recorder.port.postMessage({ cmd: 'start', at: captureFrom, takeId });
   set({ capturing: true, error: null });
 }
 
 function finishCapture(t: Take | null) {
-  if (take === t || t === null) take = null;
-  set({ capturing: false });
+  if (take === t || t === null) {
+    take = null;
+    set({ capturing: false });
+  }
   if (!t || t.finished || t.firstFrame < 0 || !t.chunks.length) return;
   t.finished = true;
   const { ctx } = getEngine();

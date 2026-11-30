@@ -11,7 +11,9 @@ function tuningOffsetCents(midi, mode, v) {
   return -14.1 - 0.4 * v - Math.max(0, midi - 65) * (0.55 + 0.3 * v);
 }
 
-export function render({ midi, velocity = 0.8, duration = 1, seed = 1, vibrato = true, articulation = 'tongue' }) {
+export function render({ midi = 72, velocity = 0.8, duration = 1, seed = 1, vibrato = true, articulation = 'tongue' } = {}) {
+  midi = Math.max(meta.range[0], Math.min(meta.range[1], midi));
+  duration = Math.max(0.01, duration);
   const f = midiToHz(midi);
   const v = Math.max(0.05, Math.min(1, velocity));
   // Fingered tube length: first octave on the fundamental, second octave overblown on the

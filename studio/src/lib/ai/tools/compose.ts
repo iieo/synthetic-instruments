@@ -1,7 +1,7 @@
 import { MELODY_NAME } from '../../audio/melody';
 import { getInstrument, getManifest, isPadInstrument, rangeFor } from '../../engine/manifest';
 import { patternLengthTicks, ticksPerBar, ticksPerBeat } from '../../model/time';
-import { TICKS_PER_STEP, type Channel, type Pattern, type Project, type Step } from '../../model/types';
+import { MAX_PATTERN_STEPS, TICKS_PER_STEP, type Channel, type Pattern, type Project, type Step } from '../../model/types';
 import { flattenSong, formatSongAnalysis, measureSong, type ChannelInfo } from '../../music/analyze';
 import { bassRootFloor, defaultBassRegister, expandChords, foldIntoRange, identifyChord, makeBassline, parsePitchClass, parseProgression, pcName, voiceMovement, type BassChord, type BassRegister, type BassStyle, type ChordSpec } from '../../music/harmony';
 import { transformMotif, type MotifOp } from '../../music/motif';
@@ -40,10 +40,10 @@ const KEY_MODES: Record<string, string> = {
 /** "A", "Am", "A minor", "F# dorian" -> tonic and scale; falls back to the project key, then the song brief. */
 function resolveKey(text: string | null, p: Project): { tonic: number; scale: string } | null {
   if (text) {
-    const m = /^\s*([A-Ha-h][#b]?)(m(?![a-z]))?\s*([A-Za-z-]+)?\s*$/.exec(text);
+    const m = /^\s*([A-Ha-h][#b]?)(m(?![a-z]))?\s*([A-Za-z -]+)?\s*$/.exec(text);
     const tonic = m ? parsePitchClass(m[1]) : null;
     if (tonic === null) throw new Error(`Tonart "${text}" nicht lesbar, z. B. A minor, F# dorian, Eb`);
-    const word = m![3]?.toLowerCase().replace(/\s+/g, '');
+    const word = m![3]?.trim().toLowerCase().replace(/\s+/g, '');
     const scale = word ? KEY_MODES[word] : m![2] ? 'minor' : (p.key?.scale ?? p.songBrief?.mode ?? 'major');
     if (!scale) throw new Error(`Modus "${m![3]}" unbekannt: major, minor, dorian, phrygian, lydian, mixolydian, harmonicMinor`);
     return { tonic, scale };
@@ -215,7 +215,7 @@ type ChordsIn = {
 
 const expandChordsTool = defineTool<ChordsIn>({
   name: 'expand_chords',
-  description: `Schreibt eine Akkordfolge als Noten mit Stimmführung (jeder Akkord wird so umgekehrt, dass die Stimmen sich möglichst wenig bewegen). progression: Akkordsymbole ("Am7 Fmaj7 C G/B") oder Stufen ("i VI III VII", "ii7 V7 Imaj7", auch bVII, V/V). Stufen brauchen eine Tonart (key, sonst die des Projekts oder Song-Briefs). rhythm: ${CHORD_RHYTHMS.join(', ')} oder ein Step-Raster je Sechzehntel ("X..x..x.", - hält, . Pause). voicing: close, open (Drop 2), spread (Bass plus offene Lage), quartal (Quartvoicing, modern/schwebend), rootless (ohne Grundton für Jazz/Neo-Soul über eigenem Bass), power (1-5-8 für Rock/Metal), triad (nur Grundton, Terz, Quinte eng ohne Optionstöne und ohne verdoppelten Grundton; mit octave 5 die hohen engen Gitarren-Dreiklänge aus Indie und Garage Rock). max_voices begrenzt die Stimmen (2 bis 6, Standard 4). gate kürzt jeden Anschlag auf einen Anteil seiner Länge (0.1 bis 1): pump8 mit gate 0.5 klingt abgehackt und tight. strum versetzt die Akkordtöne wie eine Gitarre: direction down = Abschlag (tiefste Saite zuerst), up = Aufschlag (höchster Ton zuerst), alternate = abwechselnd Ab- und Aufschlag, beginnend mit Abschlag; spread ist der Abstand zwischen zwei Saiten (z. B. "4t" bis "8t" Ticks, ein Step hat 24t); velocity_falloff 0 bis 0.3 macht die letzten Saiten leiser. skank: kurze Chops auf 2 und 4 (Reggae One-Drop), charleston: Jazz-Comping auf 1 und der Und von 2. Ein Akkord dauert bars_per_chord Takte (Standard 1). Akkord-Sample-Instrumente (strum-guitar, strat-chords-major, strat-chords-minor, power-chords-di) spielen pro Note einen ganzen Akkord: dort schreibt expand_chords pro Schlag nur den Grundton und wählt die Schlagart über die Velocity (strum alternate: Ab- und Aufschläge; gate bis 0.5: kurzer Schlag bzw. Palm Mute); strat-chords-major bekommt nur Dur-, strat-chords-minor nur Moll-Akkorde.`,
+  description: `Schreibt eine Akkordfolge als Noten mit Stimmführung (jeder Akkord wird so umgekehrt, dass die Stimmen sich möglichst wenig bewegen). progression: Akkordsymbole ("Am7 Fmaj7 C G/B") oder Stufen ("i VI III VII", "ii7 V7 Imaj7", auch bVII, V/V). Stufen brauchen eine Tonart (key, sonst die des Projekts oder Song-Briefs). rhythm: ${CHORD_RHYTHMS.join(', ')} oder ein Step-Raster je Sechzehntel ("X..x..x.", - hält, . Pause). voicing: close, open (Drop 2), spread (Bass plus offene Lage), quartal (Quartvoicing, modern/schwebend), rootless (ohne Grundton für Jazz/Neo-Soul über eigenem Bass), power (1-5-8 für Rock/Metal), triad (nur Grundton, Terz, Quinte eng ohne Optionstöne und ohne verdoppelten Grundton; mit octave 5 die hohen engen Gitarren-Dreiklänge aus Indie und Garage Rock). max_voices begrenzt die Stimmen (2 bis 6, Standard 4). gate kürzt jeden Anschlag auf einen Anteil seiner Länge (0.1 bis 1): pump8 mit gate 0.5 klingt abgehackt und tight. Gitarren, Ukulele und Klavier nicht unter gate 0.6, kürzere Anschläge klingen wie Klicks. strum versetzt die Akkordtöne wie eine Gitarre: direction down = Abschlag (tiefste Saite zuerst), up = Aufschlag (höchster Ton zuerst), alternate = abwechselnd Ab- und Aufschlag, beginnend mit Abschlag; spread ist der Abstand zwischen zwei Saiten (z. B. "4t" bis "8t" Ticks, ein Step hat 24t); velocity_falloff 0 bis 0.3 macht die letzten Saiten leiser. skank: kurze Chops auf 2 und 4 (Reggae One-Drop), charleston: Jazz-Comping auf 1 und der Und von 2. Ein Akkord dauert bars_per_chord Takte (Standard 1). Akkord-Sample-Instrumente (strum-guitar, strat-chords-major, strat-chords-minor, power-chords-di) spielen pro Note einen ganzen Akkord: dort schreibt expand_chords pro Schlag nur den Grundton und wählt die Schlagart über die Velocity (strum alternate: Ab- und Aufschläge; gate bis 0.5: kurzer Schlag bzw. Palm Mute); strat-chords-major bekommt nur Dur-, strat-chords-minor nur Moll-Akkorde.`,
   mutating: true,
   schema: obj({
     pattern: nullable(str('Pattern-ID oder Name, null für das aktuelle')),
@@ -386,8 +386,9 @@ const makeBasslineTool = defineTool<BassIn>({
     let chords: BassChord[];
     if (i.progression) {
       const bpc = i.bars_per_chord ?? 1;
-      if (!(bpc > 0 && bpc <= 16)) throw new Error('bars_per_chord liegt zwischen 0.25 und 16');
+      if (!(bpc >= 0.25 && bpc <= 16)) throw new Error('bars_per_chord liegt zwischen 0.25 und 16');
       const len = Math.round(bpc * bar);
+      if (len < TICKS_PER_STEP) throw new Error('bars_per_chord ergibt weniger als einen Step');
       chords = parseProgression(i.progression, key?.tonic ?? null, key?.scale ?? 'major').map((chord, k) => ({ chord, start: k * len, length: len }));
     } else if (i.from_chords_channel) {
       const src = findChannel(p, i.from_chords_channel);
@@ -516,8 +517,6 @@ const euclidTool = defineTool<EuclidIn>({
   summary: (i) => `Euklid E(${i.hits},${i.steps}) in ${channelName(i.channel)}`,
 });
 
-const FILL_LENGTHS: Record<string, number> = { '1b': 4, '2b': 8, '1bar': 16 };
-
 type FillIn = { pattern: string | null; length: '1b' | '2b' | '1bar'; style: FillStyle; bar: number | null };
 
 const drumFillTool = defineTool<FillIn>({
@@ -534,13 +533,15 @@ const drumFillTool = defineTool<FillIn>({
   run: (i) => {
     const p = getProject();
     const pat = findPattern(p, i.pattern);
-    const len = FILL_LENGTHS[i.length];
     const barSteps = ticksPerBar(p.timeSig) / TICKS_PER_STEP;
+    const beatSteps = ticksPerBeat(p.timeSig) / TICKS_PER_STEP;
+    const rawLen = i.length === '1bar' ? barSteps : i.length === '2b' ? 2 * beatSteps : beatSteps;
     const bars = Math.max(1, Math.ceil(pat.stepCount / barSteps));
     const bar = i.bar ?? bars;
     if (bar < 1 || bar > bars) throw new Error(`bar liegt zwischen 1 und ${bars}`);
     const end = bar * barSteps;
-    const from = end - len;
+    const from = Math.max(0, end - rawLen);
+    const len = end - from;
     const rows: FillRow[] = p.channels
       .filter((c) => { const inst = getInstrument(c.instrumentId); return (inst && isPadInstrument(inst)) || drumRole(c.pad, c.name) !== null; })
       .map((c) => ({ id: c.id, role: drumRole(c.pad, c.name), steps: padSteps(pat.data[c.id]?.steps ?? [], end) }));
@@ -687,8 +688,10 @@ const transformMotifTool = defineTool<MotifIn>({
     const pat = findPattern(p, i.pattern);
     const ch = findChannel(p, i.channel);
     const bar = ticksPerBar(p.timeSig);
-    const t0 = i.from_bar ? (i.from_bar - 1) * bar : 0;
-    const t1 = i.to_bar ? i.to_bar * bar : Infinity;
+    if (i.from_bar !== null && i.from_bar < 1) throw new Error('from_bar beginnt bei 1');
+    if (i.to_bar !== null && i.to_bar < 1) throw new Error('to_bar beginnt bei 1');
+    const t0 = i.from_bar !== null ? (i.from_bar - 1) * bar : 0;
+    const t1 = i.to_bar !== null ? i.to_bar * bar : Infinity;
     if (t1 <= t0) throw new Error('to_bar liegt vor from_bar');
     const all = notesOf(pat, ch);
     const src = all.filter((n) => n.start >= t0 && n.start < t1);
@@ -753,8 +756,9 @@ const buildUpTool = defineTool<BuildIn>({
     const snare = p.channels.find((c) => drumRole(c.pad, c.name) === 'snare') ?? p.channels.find((c) => drumRole(c.pad, c.name) === 'clap');
     if (!snare) throw new Error('Kein Snare- oder Clap-Channel gefunden. Erst einen anlegen');
     const report: string[] = [];
-    const patId = a.addPattern(`Build-up ${i.drop_bar}`);
     const steps = i.bars * (bar / TICKS_PER_STEP);
+    if (steps > MAX_PATTERN_STEPS) throw new Error(`build_up geht bis ${MAX_PATTERN_STEPS} Steps (${round((MAX_PATTERN_STEPS * TICKS_PER_STEP) / bar, 2)} Takte bei dieser Taktart)`);
+    const patId = a.addPattern(`Build-up ${i.drop_bar}`);
     a.setPatternStepCount(patId, steps);
     const silentFrom = i.silence_beat ? steps - beat / TICKS_PER_STEP : steps;
     const peak = 0.6 + 0.4 * i.intensity;

@@ -164,9 +164,10 @@ export function collectEvents(project: Project, mode: PlayMode, patternId: Id | 
 
 /** Automation lanes active in [from, to) in song mode. */
 export function collectAutomation(project: Project, from: number, to: number): AutomationSpan[] {
+  const muted = new Set(project.playlist.tracks.filter((t) => t.mute).map((t) => t.id));
   const out: AutomationSpan[] = [];
   for (const clip of project.playlist.clips) {
-    if (clip.kind !== 'automation' || clip.mute) continue;
+    if (clip.kind !== 'automation' || clip.mute || muted.has(clip.trackId)) continue;
     const lane = project.automations.find((a) => a.id === clip.automationId);
     if (!lane || clip.start + clip.length <= from || clip.start >= to) continue;
     out.push({ lane, origin: clip.start - clip.offset, start: clip.start, from: Math.max(from, clip.start), to: Math.min(to, clip.start + clip.length) });

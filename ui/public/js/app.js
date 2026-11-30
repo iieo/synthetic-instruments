@@ -16,7 +16,11 @@ let current = null;
 
 function parseHash() {
   const [name, arg] = location.hash.replace(/^#\/?/, '').split('/');
-  return { name: views[name] ? name : 'instrumente', arg: arg ? decodeURIComponent(arg) : null };
+  let decoded = null;
+  if (arg) {
+    try { decoded = decodeURIComponent(arg); } catch { decoded = null; }
+  }
+  return { name: Object.hasOwn(views, name) ? name : 'instrumente', arg: decoded };
 }
 
 function show() {

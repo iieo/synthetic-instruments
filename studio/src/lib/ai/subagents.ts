@@ -3,7 +3,7 @@ import type { BetaMessageParam, BetaToolResultBlockParam, BetaToolUseBlock } fro
 import { create } from 'zustand';
 import { loadManifest } from '../engine/manifest';
 import { useStudio } from '../store';
-import { createClient, deliverToMain, quietStreamRound } from './agent';
+import { createClient, deliverToMain, historyContent, quietStreamRound } from './agent';
 import { buildUiContext, wrapContext } from './context';
 import { getCredential } from './credentials';
 import { buildSystem } from './prompt';
@@ -107,8 +107,10 @@ async function runTask(task: SubTask, signal: AbortSignal): Promise<void> {
   };
   try {
     const cred = await getCredential();
+    if (signal.aborted || useStudio.getState().project.id !== task.key) throw new Anthropic.APIUserAbortError();
     if (!cred) { finish('error', 'Keine Anmeldung.'); return; }
     const manifest = await loadManifest();
+    if (signal.aborted || useStudio.getState().project.id !== task.key) throw new Anthropic.APIUserAbortError();
     const client = createClient(cred);
     const system = buildSystem(manifest, cred.kind);
     let context = '';
@@ -134,13 +136,21 @@ async function runTask(task: SubTask, signal: AbortSignal): Promise<void> {
         tool_choice: { type: 'auto' },
         messages: history,
       }));
-      const content = msg.content.filter((b) => b.type !== 'fallback');
+      const content = historyContent(msg.content).filter((b) => b.type !== 'fallback');
       if (msg.stop_reason === 'max_tokens') {
         if (truncations >= MAX_TRUNCATIONS) { finish('error', truncatedReport(truncations)); return; }
         truncations++;
         patch(task.id, (t) => ({ steps: [...t.steps, 'Antwort abgeschnitten, neuer Versuch in kleineren Schritten'] }));
         history.push(...truncatedTurn(content));
         continue;
+      }
+      if (msg.stop_reason === 'refusal') {
+        finish('error', 'Die Anfrage wurde vom Modell abgelehnt.');
+        return;
+      }
+      if (msg.stop_reason === 'model_context_window_exceeded') {
+        finish('error', 'Das Kontextfenster des Modells wurde überschritten.');
+        return;
       }
       history.push({ role: 'assistant', content });
       const uses = content.filter((b): b is BetaToolUseBlock => b.type === 'tool_use');
@@ -152,8 +162,10 @@ async function runTask(task: SubTask, signal: AbortSignal): Promise<void> {
       }
       const results: BetaToolResultBlockParam[] = [];
       for (const use of uses) results.push(await runToolQuiet(task, use, signal));
+      if (signal.aborted || useStudio.getState().project.id !== task.key) throw new Anthropic.APIUserAbortError();
       history.push({ role: 'user', content: results });
     }
+    if (signal.aborted || useStudio.getState().project.id !== task.key) throw new Anthropic.APIUserAbortError();
     finish('error', `Nach ${MAX_ROUNDS} Runden angehalten. Schritte bisher: ${useTasks.getState().tasks.find((t) => t.id === task.id)?.steps.join('; ') || 'keine'}`);
   } catch (e) {
     if (signal.aborted || e instanceof Anthropic.APIUserAbortError) finish('aborted', 'Abgebrochen.');
@@ -168,7 +180,7 @@ async function runToolQuiet(task: SubTask, use: BetaToolUseBlock, signal: AbortS
   if (!tool) return fail(`Unbekanntes Werkzeug ${use.name}`);
   const problem = validate(tool.schema, use.input);
   if (problem) return fail(`Ungültige Eingabe: ${problem}. Eingabe war ${JSON.stringify(use.input)}`);
-  if (signal.aborted) return fail('Abgebrochen.');
+  if (signal.aborted || useStudio.getState().project.id !== task.key) return fail('Abgebrochen.');
   let label = use.name;
   try { label = tool.describe(use.input as never)[0] ?? use.name; } catch { /* label is cosmetic */ }
   patch(task.id, () => ({ current: label }));

@@ -70,8 +70,10 @@ export function getEngine(): AudioEngine {
     await ctx.resume();
     const ev = { midi: midi ?? ch.rootMidi, pad: ch.pad, velocity, lengthTicks: 48 };
     const buf = await renders.render(noteRequest(ch, ev, project.bpm, secondsPerTick(project.bpm)), 'high');
+    const target = mixer.channelInput(channelId);
+    if (!target) return;
     const src = new AudioBufferSourceNode(ctx, { buffer: buf });
-    src.connect(mixer.channelInput(channelId)!);
+    src.connect(target);
     src.start();
   };
 

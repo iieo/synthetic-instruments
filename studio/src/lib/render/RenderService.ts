@@ -66,7 +66,7 @@ interface Pending {
 const optsKey = (o: Record<string, string>) => Object.keys(o).sort().map((k) => `${k}=${o[k]}`).join('&');
 
 class WorkerPool {
-  private workers: { w: Worker; busy: Pending | null }[] = [];
+  private workers: { w: Worker; busy: Pending | null; jobId: number | null }[] = [];
   private queues: Record<Priority, Pending[]> = { high: [], normal: [] };
   private seq = 0;
   private waiting = new Map<number, Pending>();
@@ -87,11 +87,12 @@ class WorkerPool {
 
   private spawn() {
     const w = new Worker(this.url, { type: 'module', name: 'render' });
-    const slot = { w, busy: null as Pending | null };
+    const slot = { w, busy: null as Pending | null, jobId: null as number | null };
     w.onmessage = ({ data }) => {
       const p = this.waiting.get(data.jobId);
       this.waiting.delete(data.jobId);
       slot.busy = null;
+      slot.jobId = null;
       if (p) data.error ? p.reject(new Error(data.error)) : p.resolve(data);
       this.pump();
     };
@@ -99,7 +100,9 @@ class WorkerPool {
     w.onerror = (ev) => {
       ev.preventDefault();
       const p = slot.busy;
+      if (slot.jobId !== null) this.waiting.delete(slot.jobId);
       slot.busy = null;
+      slot.jobId = null;
       w.terminate();
       this.workers = this.workers.filter((x) => x !== slot);
       if (p) p.reject(new Error(ev.message || 'Render-Worker abgestürzt'));
@@ -119,6 +122,7 @@ class WorkerPool {
       (this.queues.high.length ? this.queues.high : this.queues.normal).shift();
       const jobId = ++this.seq;
       slot.busy = next;
+      slot.jobId = jobId;
       this.waiting.set(jobId, next);
       slot.w.postMessage({ ...next.task, jobId });
     }
@@ -128,6 +132,14 @@ class WorkerPool {
   dispose() {
     for (const { w } of this.workers) w.terminate();
     this.workers = [];
+    const err = new Error('Render-Pool wurde beendet');
+    for (const p of this.waiting.values()) p.reject(err);
+    this.waiting.clear();
+    for (const q of [this.queues.high, this.queues.normal]) {
+      for (const p of q) p.reject(err);
+      q.length = 0;
+    }
+    this.onChange();
   }
 }
 
@@ -191,13 +203,15 @@ export class RenderService {
       if (k && !unique.has(k)) unique.set(k, r);
     }
     const progress: PrerenderProgress = { done: 0, total: unique.size, failed: 0 };
+    if (signal?.aborted) return progress;
     onProgress?.({ ...progress });
-    await Promise.all([...unique].map(([k, r]) =>
-      this.render(r).then(
+    await Promise.all([...unique].map(([k, r]) => {
+      if (signal?.aborted) return Promise.resolve();
+      return this.render(r).then(
         (buf) => { progress.done++; out?.set(k, buf); },
         (e) => { progress.done++; progress.failed++; console.warn('Rendern fehlgeschlagen', r, e); },
-      ).then(() => { if (!signal?.aborted) onProgress?.({ ...progress }); }),
-    ));
+      ).then(() => { if (!signal?.aborted) onProgress?.({ ...progress }); });
+    }));
     return progress;
   }
 

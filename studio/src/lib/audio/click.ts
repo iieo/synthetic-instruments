@@ -88,7 +88,7 @@ const synthesize = (
   const { sampleRate } = context;
   const buffer = context.createBuffer(
     1,
-    Math.ceil((lengthMs / MS_PER_SECOND) * sampleRate),
+    Math.max(1, Math.ceil((lengthMs / MS_PER_SECOND) * sampleRate)),
     sampleRate
   );
   const noiseDecay = noise.decayMs / MS_PER_SECOND;
@@ -96,12 +96,10 @@ const synthesize = (
   const samples = buffer.getChannelData(0);
   for (let index = 0; index < samples.length; index += 1) {
     const time = index / sampleRate;
-    const snap =
-      noise.gain * (Math.random() * 2 - 1) * Math.exp(-time / noiseDecay);
-    const ring =
-      tone.gain *
-      Math.sin(2 * Math.PI * tone.hz * time) *
-      Math.exp(-time / toneDecay);
+    const noiseEnv = noiseDecay > 0 ? Math.exp(-time / noiseDecay) : index === 0 ? 1 : 0;
+    const toneEnv = toneDecay > 0 ? Math.exp(-time / toneDecay) : index === 0 ? 1 : 0;
+    const snap = noise.gain * (Math.random() * 2 - 1) * noiseEnv;
+    const ring = tone.gain * Math.sin(2 * Math.PI * tone.hz * time) * toneEnv;
     samples[index] = snap + ring;
   }
   return buffer;
@@ -149,7 +147,7 @@ const clickSound = (params: ClickSoundParams): ClickSound => {
       gain.disconnect();
     });
     source.start(when);
-    return source;
+    return { source, gain };
   };
 
   const heldBack = (minIntervalMs = 0) => {
@@ -165,13 +163,17 @@ const clickSound = (params: ClickSoundParams): ClickSound => {
   const releaseWhenResumed = async (
     context: AudioContext,
     resumed: Promise<boolean>,
-    source: AudioBufferSourceNode
+    started: { source: AudioBufferSourceNode; gain: GainNode }
   ) => {
-    if (!(await resumed)) {
-      source.stop();
-      source.disconnect();
+    try {
+      if (!(await resumed)) {
+        try { started.source.stop(); } catch { /* already stopped */ }
+        try { started.source.disconnect(); } catch { /* ignore */ }
+        try { started.gain.disconnect(); } catch { /* ignore */ }
+      }
+    } finally {
+      queued.delete(context);
     }
-    queued.delete(context);
   };
 
   const play = (options: ClickPlayOptions = {}) => {

@@ -42,8 +42,10 @@ const panText = (p: number) => (p === 0 ? 'Mitte' : `${Math.round(Math.abs(p) * 
 /** One armed track at a time keeps it obvious where a recording lands. */
 function toggleArm(t: MixerTrack) {
   const a = useStudio.getState();
-  for (const o of a.project.mixer.tracks) if (o.armed && o.id !== t.id) a.updateMixerTrack(o.id, { armed: false });
-  a.updateMixerTrack(t.id, { armed: !t.armed });
+  a.batch('toggleArm', () => {
+    for (const o of a.project.mixer.tracks) if (o.armed && o.id !== t.id) a.updateMixerTrack(o.id, { armed: false });
+    a.updateMixerTrack(t.id, { armed: !t.armed });
+  });
 }
 
 export const Strip = memo(function Strip({ track: t, index, selected, source, outputs, extra, faderHeight = FADER_H }: StripProps) {

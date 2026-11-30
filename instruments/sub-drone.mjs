@@ -55,6 +55,7 @@ const PRESETS = {
 };
 
 function clamp(x, lo, hi) {
+  if (!Number.isFinite(x)) return lo;
   return x < lo ? lo : x > hi ? hi : x;
 }
 
@@ -77,12 +78,13 @@ export function render({
   seed = 1,
   preset = 'abyss',
 } = {}) {
-  const p = PRESETS[preset] || PRESETS.abyss;
+  const presetName = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? preset : 'abyss';
+  const p = PRESETS[presetName];
   const m = clamp(midi, meta.range[0], meta.range[1]);
   const vel = clamp(velocity, 0.02, 1.0);
   const dur = clamp(duration, 0.05, 20.0);
 
-  const rand = rng((seed * 374761393) ^ (m * 668265263) ^ (preset.charCodeAt(0) * 1274126177));
+  const rand = rng((seed * 374761393) ^ (m * 668265263) ^ (presetName.charCodeAt(0) * 1274126177));
   const f0 = midiToHz(m);
 
   const velAmp = 0.05 + 0.95 * Math.pow(vel, 1.55);

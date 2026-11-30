@@ -193,11 +193,14 @@ function parseClip(c: Raw, refs: { tracks: string[]; patterns: Set<string>; lane
     offset: int(c.offset, 0, 0),
     ...(c.mute !== undefined ? { mute: c.mute === true } : {}),
   };
-  if (c.kind === 'pattern' && refs.patterns.has(str(c.patternId, ''))) return common as Clip;
-  if (c.kind === 'automation' && refs.lanes.has(str(c.automationId, ''))) return common as Clip;
-  if (c.kind === 'audio' && refs.assets.has(str(c.assetId, ''))) {
+  const patternId = str(c.patternId, '');
+  if (c.kind === 'pattern' && refs.patterns.has(patternId)) return { ...common, patternId } as Clip;
+  const automationId = str(c.automationId, '');
+  if (c.kind === 'automation' && refs.lanes.has(automationId)) return { ...common, automationId } as Clip;
+  const assetId = str(c.assetId, '');
+  if (c.kind === 'audio' && refs.assets.has(assetId)) {
     const mixerTrack = str(c.mixerTrack, MASTER_ID);
-    return { ...common, gain: num(c.gain, 1, 0, 4), mixerTrack: refs.mixer.has(mixerTrack) ? mixerTrack : MASTER_ID } as Clip;
+    return { ...common, assetId, gain: num(c.gain, 1, 0, 4), mixerTrack: refs.mixer.has(mixerTrack) ? mixerTrack : MASTER_ID } as Clip;
   }
   return null;
 }

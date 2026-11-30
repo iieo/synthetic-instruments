@@ -52,6 +52,7 @@ const noop = () => {
   // Nothing to clean up on the server.
 };
 
+const subscribeNoop = () => noop;
 const getServerContext = () => null;
 
 const getServerStatus = (): AudioContextStatus => "suspended";
@@ -70,9 +71,14 @@ export interface UseAudioContextResult {
 export const useAudioContext = (): UseAudioContextResult => {
   const provided = useProvidedAudioContext();
 
-  const context = useSyncExternalStore(
-    () => noop,
+  const getSnapshot = useCallback(
     () => provided ?? getSharedAudioContext(),
+    [provided]
+  );
+
+  const context = useSyncExternalStore(
+    subscribeNoop,
+    getSnapshot,
     getServerContext
   );
 

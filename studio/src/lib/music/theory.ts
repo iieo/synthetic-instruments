@@ -37,7 +37,15 @@ export const SCALES: ScaleDef[] = [
   { id: 'chromatic', name: 'Chromatisch', steps: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
 ];
 
-export const getScale = (id: string): ScaleDef => SCALES.find((s) => s.id === id) ?? SCALES[0];
+const SCALE_ALIASES: Record<string, string> = {
+  pentatonicMajor: 'majorPentatonic',
+  pentatonicMinor: 'minorPentatonic',
+};
+
+export const getScale = (id: string): ScaleDef => {
+  const canonical = SCALE_ALIASES[id] ?? id;
+  return SCALES.find((s) => s.id === canonical) ?? SCALES[0];
+};
 
 /** Whether `midi` belongs to the scale with root pitch class `root` (0 = C). */
 export function inScale(midi: number, root: number, scaleId: string): boolean {

@@ -88,9 +88,11 @@ export function arpeggiate(notes: NoteLike[], { rate, direction = 'up', octaves 
     const proto = chord[0];
     const len = Math.max(1, Math.round(rate * clamp(gate, 0.05, 1)));
     for (let t = start, i = 0; t < end; t += rate, i++) {
+      const s = Math.round(t);
+      if (s >= end) break;
       const midi = direction === 'random' ? asc[Math.floor(rand() * asc.length)] : seq[i % seq.length];
       const src = chord.find((n) => n.midi === midi) ?? proto;
-      out.push({ ...fresh(src), start: Math.round(t), length: Math.min(len, end - Math.round(t)), midi });
+      out.push({ ...fresh(src), start: s, length: Math.max(1, Math.min(len, end - s)), midi });
     }
   }
   return out;
@@ -115,7 +117,7 @@ export function strum(notes: NoteLike[], { spread, direction = 'up', velocityFal
     sorted.forEach((n, i) => {
       const shift = Math.round(i * spread);
       const end = n.start + n.length;
-      const start = n.start + shift;
+      const start = Math.max(0, n.start + shift);
       const f = sorted.length > 1 ? i / (sorted.length - 1) : 0;
       out.push({
         ...n, start,

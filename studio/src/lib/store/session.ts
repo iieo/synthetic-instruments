@@ -27,6 +27,12 @@ export const useSession = create<SessionState>()((set) => ({
   setClipSelection: (ids) => set({ clipSelection: ids }),
 }));
 
+useStudio.subscribe((s, prev) => {
+  if (s.loadSeq !== prev.loadSeq) {
+    useSession.setState({ currentPatternId: null, selectedChannelId: null, noteSelection: [], clipSelection: [] });
+  }
+});
+
 /** Current pattern id, falling back to the first pattern if the stored one is gone. */
 export function resolveCurrentPatternId(): Id {
   const { patterns } = useStudio.getState().project;

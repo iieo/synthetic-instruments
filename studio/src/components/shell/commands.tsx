@@ -27,6 +27,8 @@ import { useWindows } from './windows';
 
 /** Label of the file action that is running, for the spinner in the header. Errors and results go to toasts. */
 export const useShellStatus = create<{ busy: string | null }>()(() => ({ busy: null }));
+const activeActions: { id: number; label: string }[] = [];
+let nextActionId = 1;
 
 type Report = (fraction: number, text?: string) => void;
 
@@ -36,6 +38,8 @@ type Report = (fraction: number, text?: string) => void;
  * result means the user cancelled, the toast just disappears.
  */
 export async function runAction<T>(label: string, fn: (report: Report) => Promise<T>, done?: (result: T) => string) {
+  const actionId = nextActionId++;
+  activeActions.push({ id: actionId, label });
   useShellStatus.setState({ busy: label });
   const id = toast.loading(`${label} …`);
   const report: Report = (fraction, text) => {
@@ -60,7 +64,9 @@ export async function runAction<T>(label: string, fn: (report: Report) => Promis
       action: { label: 'Erneut versuchen', onClick: () => void runAction(label, fn, done) },
     });
   } finally {
-    useShellStatus.setState({ busy: null });
+    const idx = activeActions.findIndex((a) => a.id === actionId);
+    if (idx >= 0) activeActions.splice(idx, 1);
+    useShellStatus.setState({ busy: activeActions.at(-1)?.label ?? null });
   }
 }
 

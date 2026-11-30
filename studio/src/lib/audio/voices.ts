@@ -3,8 +3,13 @@ import type { Channel } from '../model/types';
 import type { NoteEvent } from './events';
 import type { MixerGraph } from './MixerGraph';
 
-/** Fade at a note's end for instruments that don't render the note length themselves. */
-const RELEASE = 0.06;
+/**
+ * Seconds over which an instrument that doesn't render the note length itself (plucked and struck
+ * samples that ring) falls 60 dB after the note end, exponentially like a damped string. A short
+ * linear cut chopped 16ths and gated chords into clicks.
+ */
+const RING_RELEASE = 0.45;
+const RING_FLOOR = 0.001;
 /** Fade when a cut group or mono channel chokes a voice. */
 const CHOKE = 0.012;
 
@@ -16,8 +21,11 @@ interface PoolVoice {
   fadeAt: number | null;
   /** Length of that fade in seconds. */
   fade: number;
+  /** The fade falls exponentially to RING_FLOOR (note end release) instead of linearly to 0 (choke). */
+  exp: boolean;
   end: number;
   keys: string[];
+  stopped: boolean;
 }
 
 /** Cut keys of a channel: notes with a common key cut each other. */
@@ -30,8 +38,8 @@ function cutKeys(ch: Channel): string[] {
 
 /**
  * Plays rendered note buffers with the rules shared by live playback and export:
- * - Pitched instruments without `usesDuration` (their buffer ignores the note length) fade out at the
- *   note end. Instruments with `usesDuration` render length and release themselves and play out.
+ * - Pitched instruments without `usesDuration` (their buffer ignores the note length) are damped at
+ *   the note end with an exponential release. Instruments with `usesDuration` render length and release themselves and play out.
  *   Pads and step-sequencer notes play out like FL steps.
  * - Cut groups and mono channels choke sounding voices with a short fade.
  * - Slides bend the voice with a playbackRate ramp (pitch changes duration slightly, like a tape).
@@ -84,16 +92,16 @@ export class VoicePool {
     let end = at + buffer.duration / minRate;
     if (cutAtEnd) {
       const noteEnd = at + ev.lengthTicks * secondsPerTick;
-      if (noteEnd < end) {
+      if (noteEnd + RING_RELEASE < end) {
         fadeAt = noteEnd;
         gain.gain.setValueAtTime(1, noteEnd);
-        gain.gain.linearRampToValueAtTime(0, noteEnd + RELEASE);
-        end = noteEnd + RELEASE;
+        gain.gain.exponentialRampToValueAtTime(RING_FLOOR, noteEnd + RING_RELEASE);
+        gain.gain.linearRampToValueAtTime(0, noteEnd + RING_RELEASE + 0.01);
+        end = noteEnd + RING_RELEASE + 0.01;
       }
     }
     source.start(at);
-    if (fadeAt !== null) source.stop(end + 0.005);
-    const voice: PoolVoice = { source, gain, start: at, fadeAt, fade: RELEASE, end, keys };
+    const voice: PoolVoice = { source, gain, start: at, fadeAt, fade: RING_RELEASE, exp: true, end, keys, stopped: false };
     if (keys.length) {
       // A later voice was scheduled first (swing across scheduler windows): it cuts this one.
       let cutAt = Infinity;
@@ -110,7 +118,11 @@ export class VoicePool {
     if (left > 0) v.gain.gain.linearRampToValueAtTime(0, end);
     v.fadeAt = t - CHOKE * (1 - left);
     v.fade = CHOKE;
-    try { v.source.stop(end + 0.002); } catch { /* not started */ }
+    v.exp = false;
+    if (!v.stopped) {
+      v.stopped = true;
+      try { v.source.stop(end + 0.002); } catch { /* not started */ }
+    }
     v.end = Math.min(v.end, end);
   }
 
@@ -120,12 +132,14 @@ export class VoicePool {
    */
   private holdAt(v: PoolVoice, t: number): number {
     const g = v.gain.gain;
-    const level = v.fadeAt === null || t <= v.fadeAt ? 1 : Math.max(0, 1 - (t - v.fadeAt) / v.fade);
+    const k = v.fadeAt === null || t <= v.fadeAt ? 0 : (t - v.fadeAt) / v.fade;
+    const level = k <= 0 ? 1 : v.exp ? (k >= 1 ? 0 : RING_FLOOR ** k) : Math.max(0, 1 - k);
     g.cancelScheduledValues(t);
     // After the cancel the last event left is the fade's start (setValueAtTime(1, fadeAt)), so a ramp
-    // to `level` at `t` redraws the cut-off part of the fade exactly.
-    if (level < 1) g.linearRampToValueAtTime(level, t);
-    else g.setValueAtTime(1, t);
+    // of the same kind to `level` at `t` redraws the cut-off part of the fade exactly.
+    if (level >= 1) g.setValueAtTime(1, t);
+    else if (v.exp && level > 0) g.exponentialRampToValueAtTime(level, t);
+    else g.linearRampToValueAtTime(level, t);
     return level;
   }
 
@@ -134,7 +148,10 @@ export class VoicePool {
     for (const v of this.voices) {
       this.holdAt(v, now);
       v.gain.gain.setTargetAtTime(0, now, 0.01);
-      try { v.source.stop(now + 0.08); } catch { /* not started */ }
+      if (!v.stopped) {
+        v.stopped = true;
+        try { v.source.stop(now + 0.08); } catch { /* not started */ }
+      }
     }
     this.voices = [];
   }

@@ -55,6 +55,7 @@ const PRESETS = {
 };
 
 function clamp(x, lo, hi) {
+  if (!Number.isFinite(x)) return lo;
   return x < lo ? lo : x > hi ? hi : x;
 }
 
@@ -96,12 +97,13 @@ export function render({
   seed = 1,
   preset = 'robot',
 } = {}) {
-  const p = PRESETS[preset] || PRESETS.robot;
+  const presetName = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? preset : 'robot';
+  const p = PRESETS[presetName];
   const m = clamp(midi, meta.range[0], meta.range[1]);
   const vel = clamp(velocity, 0.02, 1.0);
   const dur = clamp(duration, 0.05, 20.0);
 
-  const rand = rng((seed * 2246822519) ^ (m * 3266489917) ^ (preset.charCodeAt(0) * 668265263));
+  const rand = rng((seed * 2246822519) ^ (m * 3266489917) ^ (presetName.charCodeAt(0) * 668265263));
   const f0 = midiToHz(m);
 
   const velAmp = 0.06 + 0.94 * Math.pow(vel, 1.25);

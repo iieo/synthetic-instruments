@@ -144,7 +144,7 @@ const setAutotuneTool = defineTool<AutotuneIn>({
     const key = parseKey(i.key, i.scale, p);
     const nothing = !tune && key === undefined && !i.harmonies && enabled === undefined;
     const existing = autotuneSlot(t);
-    if (nothing && existing) return autotuneReport(t.id, existing.id, false);
+    if (nothing) return existing ? autotuneReport(t.id, existing.id, false) : `Auf ${mixerLabel(p, t.id)} ist kein Autotune.`;
     if (enabled === false && !existing) return `Auf ${mixerLabel(p, t.id)} ist kein Autotune, nichts zu tun.`;
     const r = setAutotune(t.id, { tune, key, harmonies: i.harmonies ?? undefined, enabled });
     return autotuneReport(t.id, r.slotId, r.added);
@@ -172,7 +172,7 @@ type PrepareIn = { bar: number | null; bars: number | null; count_in: number | n
 const prepareRecordingTool = defineTool<PrepareIn>({
   name: 'prepare_recording',
   description: 'Bereitet eine Aufnahme vor, startet sie aber NICHT (das Mikrofon öffnet nur der Nutzer): Song-Modus, Startposition (bar, 1-basiert, null: Takt 1 bzw. aktuelle Position), Vorzähler in Takten (Standard 1), Loop über bars Takte für mehrere Takes. track: Mixer-Spur, die aufgenommen wird (null: die scharfe bzw. Gesangsspur). Im Chat erscheint danach ein Knopf "Aufnahme starten".',
-  mutating: false,
+  mutating: true,
   schema: obj({
     bar: nullable(num('Starttakt, 1-basiert')),
     bars: nullable(int('Länge in Takten für den Loop')),

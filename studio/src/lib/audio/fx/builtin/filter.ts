@@ -108,9 +108,9 @@ export const filterFx: FxDefinition = {
       b.type = type;
       const s = stageSetup(type, v.q, v.gain);
       b.f1.type = s.t1; b.f2.type = s.t2;
+      const at = ctx.currentTime;
       for (const [p, val] of [[b.f1.Q, s.q1], [b.f2.Q, s.q2], [b.f1.gain, s.g1], [b.f2.gain, s.g2]] as const) {
-        p.cancelScheduledValues(0);
-        p.value = val;
+        p.setValueAtTime(val, at);
       }
     };
     const makeBank = (on: boolean): Bank => {
@@ -140,6 +140,7 @@ export const filterFx: FxDefinition = {
     };
     const wp = (name: string) => workletParam(mod, name);
     const sched = createScheduler(ctx);
+    let scheduledType = clamp(Math.round(v.type), 0, TYPES.length - 1);
 
     return {
       input,
@@ -149,11 +150,23 @@ export const filterFx: FxDefinition = {
         switch (id) {
           case 'type': {
             const t = clamp(Math.round(value), 0, TYPES.length - 1);
+            if (t === scheduledType) return;
+            scheduledType = t;
+            const qSnap = v.q, gainSnap = v.gain;
             sched.at(time, () => {
               if (t === banks[active].type) return;
               const next = banks[1 - active];
-              configure(next, t);
               const at = time === undefined ? undefined : Math.max(time, ctx.currentTime);
+              if (time === undefined) {
+                configure(next, t);
+              } else {
+                next.type = t;
+                const s = stageSetup(t, qSnap, gainSnap);
+                next.f1.type = s.t1; next.f2.type = s.t2;
+                for (const [p, val] of [[next.f1.Q, s.q1], [next.f2.Q, s.q2], [next.f1.gain, s.g1], [next.f2.gain, s.g2]] as const) {
+                  p.setValueAtTime(val, at!);
+                }
+              }
               fade(banks[active].out.gain, 0, at);
               fade(next.out.gain, 1, at);
               active = 1 - active;

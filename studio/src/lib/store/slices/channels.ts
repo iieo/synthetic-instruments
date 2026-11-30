@@ -43,6 +43,19 @@ export const channelsSlice = (commit: Commit, get: GetFn<StudioState>): Channels
   removeChannel: (id) => commit(`removeChannel:${id}`, (p) => {
     p.channels = p.channels.filter((c) => c.id !== id);
     for (const pat of p.patterns) delete pat.data[id];
+    const prefix = `channel/${id}/`;
+    const deadAuto = new Set(p.automations.filter((a) => a.target.startsWith(prefix)).map((a) => a.id));
+    if (deadAuto.size) {
+      p.automations = p.automations.filter((a) => !deadAuto.has(a.id));
+      p.playlist.clips = p.playlist.clips.filter((c) => !(c.kind === 'automation' && deadAuto.has(c.automationId)));
+    }
+    const deadPats = new Set(p.patterns.filter((pat) => pat.splitOf?.channel === id).map((pat) => pat.id));
+    if (deadPats.size && p.patterns.length - deadPats.size >= 1) {
+      p.patterns = p.patterns.filter((pat) => !deadPats.has(pat.id));
+      p.playlist.clips = p.playlist.clips.filter((c) => !(c.kind === 'pattern' && deadPats.has(c.patternId)));
+    } else if (deadPats.size) {
+      for (const pat of p.patterns) if (pat.splitOf?.channel === id) delete pat.splitOf;
+    }
   }),
   updateChannel: (id, patch) => commit(`updateChannel:${id}:${Object.keys(patch).sort().join(',')}`, (p) => {
     const c = p.channels.find((x) => x.id === id);

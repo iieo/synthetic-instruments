@@ -89,9 +89,12 @@ export function parseSfz(file, read) {
       if (o.sample == null) return null;
       const r = { opcodes: o };
       for (const k of KEYS) { const v = sfzKey(o[k]); r[k] = v == null ? null : v + shift; }
-      for (const k of NUMS) r[k] = o[k] == null || o[k] === '' ? null : Number(o[k]);
+      for (const k of NUMS) {
+        const n = o[k] == null || o[k] === '' ? NaN : Number(o[k]);
+        r[k] = Number.isFinite(n) ? n : null;
+      }
       const sample = o.sample.replace(/\\/g, '/');
-      r.sample = sample.startsWith('*') ? sample : posix.normalize(posix.join(base, prefix + sample));
+      r.sample = sample.startsWith('*') ? sample : posix.normalize(posix.join(base, prefix, sample));
       r.lokey = r.key ?? r.lokey ?? 0;
       r.hikey = r.key ?? r.hikey ?? 127;
       r.keycenter = r.pitch_keycenter ?? r.key ?? (r.lokey === r.hikey ? r.lokey : null);

@@ -89,6 +89,8 @@ function updateLines(prev: SongLyrics, incoming: SectionIn[]): LyricSection[] {
       if (idx === null || !Number.isInteger(idx) || idx < 1 || idx > sec.lines.length) {
         throw new Error(`update_lines: Teil „${sec.name}“ braucht index 1 bis ${sec.lines.length} je Zeile (war ${idx})`);
       }
+      if (ln.bar !== null && !(ln.bar >= 1)) throw new Error(`update_lines: bar beginnt bei 1 (${sec.name}, Zeile ${idx})`);
+      if (ln.bars !== null && !(ln.bars > 0)) throw new Error(`update_lines: bars muss > 0 sein (${sec.name}, Zeile ${idx})`);
       const old = sec.lines[idx - 1];
       const bar = ln.bar ?? old.bar;
       const bars = ln.bars ?? old.bars;
@@ -108,8 +110,12 @@ function updateLines(prev: SongLyrics, incoming: SectionIn[]): LyricSection[] {
 }
 
 function toSection(s: SectionIn): LyricSection {
+  if (s.start_bar !== null && !(s.start_bar >= 1)) throw new Error(`start_bar beginnt bei 1 (${s.name})`);
+  if (s.bars !== null && !(s.bars > 0)) throw new Error(`bars muss > 0 sein (${s.name})`);
   let cursor = s.start_bar ?? undefined;
   const lines: LyricLine[] = s.lines.map((ln) => {
+    if (ln.bar !== null && !(ln.bar >= 1)) throw new Error(`bar beginnt bei 1 (${s.name})`);
+    if (ln.bars !== null && !(ln.bars > 0)) throw new Error(`bars muss > 0 sein (${s.name})`);
     const melody = toMelody(ln.melody, `${s.name}, „${ln.text.slice(0, 30)}“`);
     const bar = ln.bar ?? cursor;
     const bars = ln.bars ?? (bar !== undefined ? 2 : undefined);

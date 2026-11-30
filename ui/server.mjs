@@ -466,8 +466,9 @@ function runDemo(script) {
       let err = '';
       child.stderr.on('data', (d) => { err = (err + d).slice(-2000); });
       const timer = setTimeout(() => child.kill('SIGKILL'), 10 * 60 * 1000);
-      child.on('error', reject);
-      child.on('exit', (code) => {
+      timer.unref();
+      child.on('error', (e) => { clearTimeout(timer); reject(e); });
+      child.on('close', (code) => {
         clearTimeout(timer);
         code === 0 ? resolveRun() : reject(new Error(err.trim().split('\n').pop() || `Exit-Code ${code}`));
       });
@@ -543,8 +544,7 @@ function sendJson(res, status, body) {
 
 // ---------- routing ----------
 
-async function route(req, res) {
-  const url = new URL(req.url, 'http://localhost');
+async function route(req, res, url) {
   const path = url.pathname;
   const isGet = req.method === 'GET' || req.method === 'HEAD';
 
@@ -579,7 +579,7 @@ async function route(req, res) {
 const LOOPBACK_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/i;
 
 // Blocks DNS rebinding (foreign Host) and requests that other websites fire at this server.
-function checkOrigin(req) {
+function checkOrigin(req, pathname) {
   const host = req.headers.host || '';
   if (!LOOPBACK_HOST.test(host)) throw new HttpError(403, 'Host nicht erlaubt');
   const origin = req.headers.origin;
@@ -587,13 +587,18 @@ function checkOrigin(req) {
     throw new HttpError(403, 'Anfragen von fremden Seiten sind nicht erlaubt');
   }
   const site = req.headers['sec-fetch-site'];
-  if (site && site !== 'same-origin' && site !== 'none' && /^\/(api|demos)\//.test(req.url || '')) {
+  if (site && site !== 'same-origin' && site !== 'none' && /^\/(api|demos)\//.test(pathname)) {
     throw new HttpError(403, 'Anfragen von fremden Seiten sind nicht erlaubt');
   }
 }
 
 const handler = (req, res) => {
-  Promise.resolve().then(() => { checkOrigin(req); return route(req, res); }).catch((e) => {
+  Promise.resolve().then(() => {
+    let url;
+    try { url = new URL(req.url, 'http://localhost'); } catch { throw new HttpError(400, 'ungültige URL'); }
+    checkOrigin(req, url.pathname);
+    return route(req, res, url);
+  }).catch((e) => {
     const status = e.status || 500;
     if (status === 500) console.error(e.message);
     if (res.headersSent) return res.destroy();

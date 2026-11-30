@@ -10,7 +10,7 @@ export function noteToMidi(name, c4 = 60) {
 }
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-export const midiName = (m) => `${NAMES[m % 12].replace('#', 's')}${Math.floor(m / 12) - 1}`;
+export const midiName = (m) => `${NAMES[((m % 12) + 12) % 12].replace('#', 's')}${Math.floor(m / 12) - 1}`;
 
 /**
  * Melodic pick() by file name: every file under `dir` whose remaining path matches `re` with the

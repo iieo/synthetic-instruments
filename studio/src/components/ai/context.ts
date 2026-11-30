@@ -157,7 +157,7 @@ export function useAiContext(): ResolvedContext {
   const windows = useWindows((s) => s.windows);
   const off = useContextPref((s) => s.off);
   const pin = useContextPref((s) => s.pin);
-  const patternId = project.patterns.some((p) => p.id === currentPatternId) ? currentPatternId! : project.patterns[0].id;
+  const patternId = project.patterns.some((p) => p.id === currentPatternId) ? currentPatternId! : (project.patterns[0]?.id ?? '');
   const top = topWindow(windows);
   const pianoRollOpen = !!windows.pianoRoll?.open;
   const playlistOpen = !!windows.playlist?.open;

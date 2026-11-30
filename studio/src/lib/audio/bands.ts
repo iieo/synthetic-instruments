@@ -41,8 +41,13 @@ export const bandsFromSpectrum = (
   }: BandsFromSpectrumOptions = {}
 ): Float32Array => {
   const binCount = spectrumDb.length;
-  const hzPerBin = sampleRate / 2 / binCount;
   const bandCount = Math.min(out.length, edges.length - 1);
+  if (binCount <= 0 || sampleRate <= 0 || bandCount <= 0) {
+    out.fill(0);
+    return out;
+  }
+  const hzPerBin = sampleRate / 2 / binCount;
+  const dbSpan = maxDb - minDb;
 
   for (let band = 0; band < bandCount; band += 1) {
     const low = Math.floor((edges[band] ?? 0) / hzPerBin);
@@ -57,7 +62,7 @@ export const bandsFromSpectrum = (
       power += 10 ** ((spectrumDb[bin] ?? minDb) / POWER_DB_FACTOR);
     }
     const meanDb = POWER_DB_FACTOR * Math.log10(power / (last - first));
-    out[band] = clamp((meanDb - minDb) / (maxDb - minDb), 0, 1);
+    out[band] = dbSpan > 0 ? clamp((meanDb - minDb) / dbSpan, 0, 1) : meanDb >= maxDb ? 1 : 0;
   }
   return out;
 };

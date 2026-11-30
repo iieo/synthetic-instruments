@@ -64,6 +64,7 @@ const PRESETS = {
 };
 
 function clamp(x, lo, hi) {
+  if (!Number.isFinite(x)) return lo;
   return x < lo ? lo : x > hi ? hi : x;
 }
 
@@ -98,12 +99,13 @@ export function render({
   seed = 1,
   preset = 'classic',
 } = {}) {
-  const p = PRESETS[preset] || PRESETS.classic;
+  const presetName = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? preset : 'classic';
+  const p = PRESETS[presetName];
   const m = clamp(midi, meta.range[0], meta.range[1]);
   const vel = clamp(velocity, 0.02, 1.0);
   const dur = clamp(duration, 0.05, 20.0);
 
-  const rand = rng((seed * 1664525) ^ (m * 1013904223) ^ (preset.charCodeAt(0) * 69069));
+  const rand = rng((seed * 1664525) ^ (m * 1013904223) ^ (presetName.charCodeAt(0) * 69069));
   const f0 = midiToHz(m);
 
   const velAmp = 0.05 + 0.95 * Math.pow(vel, 1.55);

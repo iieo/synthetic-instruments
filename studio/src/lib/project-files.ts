@@ -10,7 +10,10 @@ const safeName = (s: string) => s.replace(/[^\p{L}\p{N} _-]+/gu, '').trim() || '
 /** Where the project was last saved or opened from (path only in Tauri) and which state that was. */
 export const useProjectFile = create<{ path: string | null; saved: Project | null }>()(() => ({ path: null, saved: null }));
 
-const markSaved = (path: string | null) => useProjectFile.setState({ path, saved: useStudio.getState().project });
+const markSaved = (path: string | null, savedProject: Project = useStudio.getState().project, expectedLoadSeq?: number) => {
+  if (expectedLoadSeq !== undefined && useStudio.getState().loadSeq !== expectedLoadSeq) return;
+  useProjectFile.setState({ path, saved: savedProject });
+};
 
 /** Unsaved changes: the project differs from the last saved one and there is history to lose. */
 export function hasUnsavedChanges(): boolean {
@@ -25,21 +28,21 @@ useStudio.subscribe((s, prev) => {
 
 /** Saves the project. In Tauri a known path is overwritten without a dialog unless `as` is set. */
 export async function saveProjectFile(as = false): Promise<string | null> {
-  const p = useStudio.getState().project;
+  const { project: p, loadSeq } = useStudio.getState();
   const data = serializeProject(p);
   const known = useProjectFile.getState().path;
   if (isTauri() && known && !as) {
     try {
       const { writeTextFile } = await import('@tauri-apps/plugin-fs');
       await writeTextFile(known, data);
-      markSaved(known);
+      markSaved(known, p, loadSeq);
       return known;
     } catch {
       // Path no longer writable (moved, other session): fall back to the dialog.
     }
   }
   const path = await saveFile(data, `${safeName(p.name)}.${PROJECT_FILE_EXT}`, [{ name: 'Synth-Studio-Projekt', extensions: [PROJECT_FILE_EXT, 'json'] }]);
-  if (path) markSaved(isTauri() ? path : null);
+  if (path) markSaved(isTauri() ? path : null, p, loadSeq);
   return path;
 }
 

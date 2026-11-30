@@ -66,16 +66,23 @@ export async function openFile(as: 'text' | 'bytes', filters: FileFilter[] = [])
     input.type = 'file';
     input.accept = filters.flatMap((f) => f.extensions.map((e) => `.${e}`)).join(',');
     let done = false;
+    let attachTimer: ReturnType<typeof setTimeout> | null = null;
+    let focusTimer: ReturnType<typeof setTimeout> | null = null;
     const finish = (v: OpenedFile | null | Error) => {
       if (done) return;
       done = true;
+      if (attachTimer !== null) { clearTimeout(attachTimer); attachTimer = null; }
+      if (focusTimer !== null) { clearTimeout(focusTimer); focusTimer = null; }
       window.removeEventListener('focus', onFocus);
       if (v instanceof Error) reject(v);
       else resolve(v);
     };
     // Not every browser fires `cancel`. The window gets focus back when the picker closes; `change`
     // follows shortly after if a file was chosen, so only a still empty input counts as cancelled.
-    const onFocus = () => setTimeout(() => { if (!input.files?.length) finish(null); }, 500);
+    const onFocus = () => {
+      if (focusTimer !== null) clearTimeout(focusTimer);
+      focusTimer = setTimeout(() => { focusTimer = null; if (!input.files?.length) finish(null); }, 500);
+    };
     input.onchange = async () => {
       const file = input.files?.[0];
       if (!file) return finish(null);
@@ -88,7 +95,7 @@ export async function openFile(as: 'text' | 'bytes', filters: FileFilter[] = [])
     input.oncancel = () => finish(null);
     input.click();
     // Registered after click(): the picker opening blurs the window first.
-    setTimeout(() => window.addEventListener('focus', onFocus), 0);
+    attachTimer = setTimeout(() => { attachTimer = null; if (!done) window.addEventListener('focus', onFocus); }, 0);
   });
 }
 
@@ -153,8 +160,10 @@ export async function nativeFetch(input: RequestInfo | URL, init?: RequestInit):
   const url = input instanceof Request ? input.url : String(input);
   const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
   const headers = [...new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined))];
-  const body = init?.body == null ? undefined : typeof init.body === 'string' ? init.body : await new Response(init.body).text();
-  const signal = init?.signal ?? null;
+  const body = init?.body != null
+    ? (typeof init.body === 'string' ? init.body : await new Response(init.body).text())
+    : (input instanceof Request && input.body ? await input.clone().text() : undefined);
+  const signal = init?.signal ?? (input instanceof Request ? input.signal : null);
   if (signal?.aborted) throw abortError();
   const id = nextFetchId++;
 
@@ -181,9 +190,15 @@ export async function nativeFetch(input: RequestInfo | URL, init?: RequestInit):
     channel.onmessage = (ev) => {
       if (done) return;
       if (ev.kind === 'head') {
-        head = true;
         const empty = ev.status === 204 || ev.status === 304;
-        resolve(new Response(empty ? null : stream, { status: ev.status, headers: ev.headers }));
+        try {
+          const res = new Response(empty ? null : stream, { status: ev.status, headers: ev.headers });
+          head = true;
+          resolve(res);
+        } catch (err) {
+          cancel();
+          fail(err);
+        }
       } else if (ev.kind === 'chunk') {
         controller?.enqueue(new Uint8Array(ev.data));
       } else if (ev.kind === 'end') {

@@ -109,10 +109,11 @@ export function diodeClipper(x, drive) {
   for (let i = 0; i < up.length; i++) {
     const vin = up[i] * gin, prev = v;
     for (let it = 0; it < 6; it++) {
-      const e = Math.exp(v / nVt), sh = (e - 1 / e) / 2, ch = (e + 1 / e) / 2;
+      const arg = Math.max(-40, Math.min(40, v / nVt));
+      const e = Math.exp(arg), sh = (e - 1 / e) / 2, ch = (e + 1 / e) / 2;
       const F = v - prev - a * (vin - v) + b * sh;
       const dF = 1 + a + (b / nVt) * ch;
-      const dv = F / dF;
+      const dv = Math.max(-2 * nVt, Math.min(2 * nVt, F / dF));
       v -= dv;
       if (Math.abs(dv) < 1e-10) break;
     }

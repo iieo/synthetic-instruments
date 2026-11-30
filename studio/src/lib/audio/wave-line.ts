@@ -145,7 +145,7 @@ export const createWaveLine = ({
     loudness: 0,
     peak: 0,
   };
-  let lastMs = 0;
+  let lastMs: number | null = null;
   let scopePeak = 0;
 
   const fillWave = (frame: VisualFrame | null, nowMs: number) => {
@@ -204,7 +204,7 @@ export const createWaveLine = ({
   };
 
   const step = (nowMs: number, frame: VisualFrame | null, count: number) => {
-    const elapsedMs = lastMs === 0 ? FRAME_MS : nowMs - lastMs;
+    const elapsedMs = lastMs === null ? FRAME_MS : Math.max(0, nowMs - lastMs);
     lastMs = nowMs;
     state.count = clamp(Math.round(count), 2, WAVE_LINE_MAX_POINTS);
     if (!reducedMotion) {

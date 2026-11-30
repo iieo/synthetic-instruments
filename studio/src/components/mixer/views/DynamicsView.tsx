@@ -34,7 +34,8 @@ export default function DynamicsView({ slot, trackId, curve }: { slot: FxSlot; t
     const g = cv?.getContext('2d');
     if (!cv || !g || !curve) return;
     const S = 110, dpr = window.devicePixelRatio || 1;
-    if (cv.width !== S * dpr) { cv.width = S * dpr; cv.height = S * dpr; }
+    const px = Math.round(S * dpr);
+    if (cv.width !== px || cv.height !== px) { cv.width = px; cv.height = px; }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = themeColor('--background');
     g.fillRect(0, 0, S, S);

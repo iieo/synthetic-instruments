@@ -43,6 +43,7 @@ const PRESETS = {
 };
 
 function clamp(x, lo, hi) {
+  if (!Number.isFinite(x)) return lo;
   return x < lo ? lo : x > hi ? hi : x;
 }
 
@@ -60,8 +61,11 @@ function softCeiling(buf, ceiling = 0.86) {
 
 function createWaveguide(freq, damp, disp, decaySec) {
   const period = SR / freq;
-  // Account for 1-pole LP + dispersion allpass phase delay (~0.5 + disp*0.4)
-  const delayF = Math.max(2.0, period - 0.5);
+  // Exact phase delay at f0 for the 1-pole LP and 1st-order dispersion allpass in the loop
+  const w = (2 * Math.PI * freq) / SR;
+  const lpDelay = Math.atan2(damp * Math.sin(w), 1 - damp * Math.cos(w)) / w;
+  const dispDelay = (w - 2 * Math.atan2(disp * Math.sin(w), 1 + disp * Math.cos(w))) / w;
+  const delayF = Math.max(2.0, period - lpDelay - dispDelay);
   const bufLen = Math.ceil(delayF) + 8;
   const buf = new Float64Array(bufLen);
   const intDel = Math.floor(delayF);
@@ -115,12 +119,13 @@ export function render({
   seed = 1,
   preset = 'crystal',
 } = {}) {
-  const p = PRESETS[preset] || PRESETS.crystal;
+  const presetName = typeof preset === 'string' && Object.hasOwn(PRESETS, preset) ? preset : 'crystal';
+  const p = PRESETS[presetName];
   const m = clamp(midi, meta.range[0], meta.range[1]);
   const vel = clamp(velocity, 0.02, 1.0);
   const dur = clamp(duration, 0.05, 20.0);
 
-  const rand = rng((seed * 48271) ^ (m * 16807) ^ (preset.charCodeAt(0) * 65537));
+  const rand = rng((seed * 48271) ^ (m * 16807) ^ (presetName.charCodeAt(0) * 65537));
   const f0 = midiToHz(m);
 
   const velAmp = 0.05 + 0.95 * Math.pow(vel, 1.55);

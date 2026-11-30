@@ -55,6 +55,8 @@ const NotePreview = memo(function NotePreview({ notes, steps, stepCount, color, 
           <rect key={`s${i}`} x={i * STEP_PITCH + 2} y={H - 3} width={STEP_PITCH - STEP_GAP - 4} height={2} className="fill-primary" />
         ))}
       </svg>
+      {/* Playhead, moved by usePlayHighlight in ChannelRack without a React render. */}
+      <div data-note-head aria-hidden className="pointer-events-none absolute inset-y-0 -left-px w-px bg-primary" style={{ display: 'none' }} />
     </button>
   );
 });

@@ -122,6 +122,32 @@ export function romanDegree(r: string): number {
   return i;
 }
 
+/** Builds a chord from a Roman numeral, supporting borrowed accidentals like `bVII` or `bVI`. */
+export function romanChord(keyPc: number, scale: ScaleId, r: string, size = 3, flats = false): Chord {
+  const m = /^([b#])([ivIV]+)$/.exec(r.trim());
+  if (!m) return diatonicChord(keyPc, scale, romanDegree(r), size, flats);
+  const acc = m[1] === 'b' ? -1 : 1;
+  const raw = m[2];
+  const d = romanDegree(raw);
+  const steps = SCALE_STEPS[harmonyScale(scale)];
+  const rootPc = pc(keyPc + steps[d % steps.length] + acc);
+  const upper = raw === raw.toUpperCase();
+  const quality: Chord['quality'] = upper ? 'maj' : 'min';
+  const third = upper ? 4 : 3;
+  const pcs = [rootPc, pc(rootPc + third), pc(rootPc + 7)];
+  if (size >= 4) pcs.push(pc(rootPc + (upper ? 10 : 10)));
+  if (size >= 5) pcs.push(pc(rootPc + 14));
+  const suffix = size <= 3 ? (upper ? '' : 'm') : (upper ? (size >= 5 ? '9' : '7') : (size >= 5 ? 'm9' : 'm7'));
+  return {
+    degree: d,
+    rootPc,
+    pcs,
+    quality,
+    symbol: `${pcName(rootPc, flats || acc < 0)}${suffix}`,
+    roman: `${m[1]}${upper ? ROMAN[d] : ROMAN[d].toLowerCase()}`,
+  };
+}
+
 /** The octave of `p` nearest to `target`. */
 export function nearestOctave(p: number, target: number): number {
   const base = target - pc(target) + pc(p);

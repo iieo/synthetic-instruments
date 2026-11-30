@@ -206,28 +206,28 @@ export function createSequencer(root) {
   let progressEl = null, statusEl = null, playBtn = null;
   let popover = null;
 
-  const stepDur = () => 60 / pattern.bpm / 4;
-  const swingOffset = (step) => (step % 2 === 1 ? (pattern.swing / 100) * stepDur() * 0.5 : 0);
-  const anySolo = () => pattern.rows.some((r) => r.solo);
-  const audible = (row) => !row.mute && (!anySolo() || row.solo);
+  const stepDur = (pat = pattern) => 60 / pat.bpm / 4;
+  const swingOffset = (step, pat = pattern) => (step % 2 === 1 ? (pat.swing / 100) * stepDur(pat) * 0.5 : 0);
+  const anySolo = (pat = pattern) => pat.rows.some((r) => r.solo);
+  const audible = (row, pat = pattern) => !row.mute && (!anySolo(pat) || row.solo);
 
-  function stepUrl(row, s) {
+  function stepUrl(row, s, pat = pattern) {
     const inst = store.byId.get(row.inst);
     if (!inst || !inst.available) return null;
-    const dur = Math.max(0.05, Math.round((row.len * stepDur()) / 0.05) * 0.05);
+    const dur = Math.max(0.05, Math.round((row.len * stepDur(pat)) / 0.05) * 0.05);
     const r = inst.range && noteRange(inst, row.opts);
     const midi = r ? clamp(s.n ?? row.note, r[0], r[1]) : undefined;
-    return soundUrl(inst, { midi, pad: row.pad, velocity: s.v, duration: dur, bpm: pattern.bpm, opts: row.opts });
+    return soundUrl(inst, { midi, pad: row.pad, velocity: s.v, duration: dur, bpm: pat.bpm, opts: row.opts });
   }
 
-  function neededUrls(onlyAudible = true) {
+  function neededUrls(onlyAudible = true, pat = pattern) {
     const urls = [];
-    for (const row of pattern.rows) {
-      if (onlyAudible && !audible(row)) continue;
-      for (let i = 0; i < pattern.length; i++) {
+    for (const row of pat.rows) {
+      if (onlyAudible && !audible(row, pat)) continue;
+      for (let i = 0; i < pat.length; i++) {
         const s = row.steps[i];
         if (!s) continue;
-        const u = stepUrl(row, s);
+        const u = stepUrl(row, s, pat);
         if (u) urls.push(u);
       }
     }
@@ -261,11 +261,11 @@ export function createSequencer(root) {
   }
 
   // Shared by live playback and the offline export.
-  function scheduleStep(c, nodes, step, time, voiceMap, track) {
-    for (const row of pattern.rows) {
+  function scheduleStep(c, nodes, step, time, voiceMap, track, pat = pattern) {
+    for (const row of pat.rows) {
       const s = row.steps[step];
-      if (!s || !audible(row)) continue;
-      const url = stepUrl(row, s);
+      if (!s || !audible(row, pat)) continue;
+      const url = stepUrl(row, s, pat);
       if (!url) continue;
       const buf = peekBuffer(url);
       if (!buf) {
@@ -377,21 +377,22 @@ export function createSequencer(root) {
 
   async function exportWav(btn) {
     const loops = 4;
+    const snap = structuredClone(pattern);
     btn.disabled = true;
     try {
-      const urls = neededUrls();
+      const urls = neededUrls(true, snap);
       if (!urls.length) { setStatus('Das Pattern ist leer.', true); return; }
       setStatus('Klänge werden gerendert …');
       await Promise.all([...new Set(urls)].map((u) => getBuffer(u, true)));
       setStatus('Mische den Loop …');
       const sr = audioCtx().sampleRate;
-      const loopDur = pattern.length * stepDur();
+      const loopDur = snap.length * stepDur(snap);
       let tail = 0;
       for (const u of urls) tail = Math.max(tail, peekBuffer(u)?.duration || 0);
       const off = new OfflineAudioContext(2, Math.ceil((loops * loopDur + Math.min(tail, 6)) * sr), sr);
       const master = buildMaster(off);
       const nodes = new Map();
-      for (const row of pattern.rows) {
+      for (const row of snap.rows) {
         const g = off.createGain();
         g.gain.value = row.vol;
         g.connect(master);
@@ -399,12 +400,12 @@ export function createSequencer(root) {
       }
       const vm = new Map();
       for (let l = 0; l < loops; l++) {
-        for (let s = 0; s < pattern.length; s++) scheduleStep(off, nodes, s, (l * pattern.length + s) * stepDur() + swingOffset(s), vm, false);
+        for (let s = 0; s < snap.length; s++) scheduleStep(off, nodes, s, (l * snap.length + s) * stepDur(snap) + swingOffset(s, snap), vm, false, snap);
       }
       const rendered = await off.startRendering();
       fadeOut(rendered, Math.round(sr * (tail > 6 ? 0.3 : 0.05)));
       const blob = encodeWav(rendered);
-      const a = el('a', { href: URL.createObjectURL(blob), download: `pattern-${pattern.bpm}bpm.wav` });
+      const a = el('a', { href: URL.createObjectURL(blob), download: `pattern-${snap.bpm}bpm.wav` });
       document.body.append(a);
       a.click();
       a.remove();
@@ -461,7 +462,7 @@ export function createSequencer(root) {
   document.addEventListener('keydown', (e) => { if (popover && e.key === 'Escape') closePopover(); });
 
   function stepLabel(row, s) {
-    if (!s || s.n === undefined || s.n === row.note) return '';
+    if (!s || s.n === undefined || s.n === row.note || !store.byId.get(row.inst)?.range) return '';
     return noteName(s.n);
   }
 
@@ -484,6 +485,7 @@ export function createSequencer(root) {
       Object.assign(row, { inst: v, pad: next.pad, note: next.note, opts: next.opts });
       const nextInst = store.byId.get(v);
       if (nextInst && nextInst.range) fitRow(row, nextInst);
+      else if (nextInst && nextInst.pads) for (const s of row.steps) if (s) delete s.n;
       changed({ rebuild: true });
     }, { 'aria-label': 'Instrument der Spur', class: 'grow' }));
     if (!inst || !inst.available) {

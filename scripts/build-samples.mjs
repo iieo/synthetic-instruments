@@ -344,7 +344,8 @@ function openSource(libId) {
 function decode(file, channels) {
   const r = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-f', 'f32le', '-ac', String(channels), '-ar', String(SR), '-'], { maxBuffer: 1 << 30 });
   if (r.status !== 0) throw new Error(`ffmpeg ${file}: ${r.stderr}`);
-  const all = new Float32Array(r.stdout.buffer, r.stdout.byteOffset, r.stdout.byteLength / 4);
+  const ab = r.stdout.buffer.slice(r.stdout.byteOffset, r.stdout.byteOffset + (r.stdout.byteLength & ~3));
+  const all = new Float32Array(ab);
   const n = all.length / channels;
   return Array.from({ length: channels }, (_, c) => Float32Array.from({ length: n }, (_, i) => all[i * channels + c]));
 }
@@ -452,13 +453,15 @@ function makeLoop(chans, onset, maxEnd, period, opts = {}) {
   if (len < 0.3 * SR) return null;
   const N = 2048, xf = Math.min(Math.round((opts.xf ?? 0.12) * SR), len >> 1);
   const target = end - len, span = Math.round(Math.min(0.08 * SR, len / 4));
-  let best = target, bestC = -2;
+  const sLo = Math.max(minStart + xf, target - span), sHi = target + span;
+  if (sLo > sHi) return null;
+  let best = sLo, bestC = -2;
   const corr = (s) => {
     let ab = 0, aa = 0, bb = 0;
     for (let i = 0; i < N; i++) { const a = x[s - N + i], b = x[end - N + i]; ab += a * b; aa += a * a; bb += b * b; }
     return ab / Math.sqrt(aa * bb + 1e-20);
   };
-  for (let s = Math.max(minStart + xf, target - span); s <= target + span; s++) {
+  for (let s = sLo; s <= sHi; s++) {
     const c = corr(s);
     if (c > bestC) { bestC = c; best = s; }
   }

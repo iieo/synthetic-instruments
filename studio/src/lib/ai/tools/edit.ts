@@ -219,8 +219,15 @@ const updateChannel = defineTool<UpdateIn>({
       const pad = checkPad(inst, i.pad ?? (instChanged ? null : ch.pad));
       const base = instChanged ? {} : ch.options;
       const given = toRecord(i.options);
-      checkOptions(inst, pad, given);
-      const options = resolveOptions(inst, pad, { ...base, ...given });
+      const nextPreset = given.preset ?? base.preset;
+      const keptBase: Record<string, string> = {};
+      for (const [k, v] of Object.entries(base)) {
+        const o = inst.options?.find((x) => x.key === k);
+        if (o && optionApplies(o, pad, nextPreset) && optionValues(o, nextPreset).some((x) => x.id === v)) {
+          keptBase[k] = v;
+        }
+      }
+      const options = checkOptions(inst, pad, { ...keptBase, ...given });
       Object.assign(patch, { instrumentId: inst.id, pad, options });
       if (instChanged && inst.pitched) patch.rootMidi = defaultMidi(inst, options);
     }

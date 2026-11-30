@@ -21,7 +21,10 @@ export function decodeWav(bytes: Uint8Array): DecodedWav {
       fmt = { format: v.getUint16(body, true), channels: v.getUint16(body + 2, true), sampleRate: v.getUint32(body + 4, true), bits: v.getUint16(body + 14, true) };
     } else if (id === 'data') {
       if (!fmt) throw new Error('WAV ohne fmt-Block');
-      const { channels: nCh, bits, format } = fmt;
+      const { channels: nCh, bits, format, sampleRate } = fmt;
+      if (nCh <= 0 || sampleRate <= 0 || ![16, 24, 32].includes(bits)) {
+        throw new Error(`Ungültiges WAV-Format (${nCh} Kanäle, ${sampleRate} Hz, ${bits} Bit)`);
+      }
       const bps = bits / 8;
       const frames = Math.floor(Math.min(size, bytes.byteLength - body) / (bps * nCh));
       const out = Array.from({ length: nCh }, () => new Float32Array(frames));

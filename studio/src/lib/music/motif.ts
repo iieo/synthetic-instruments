@@ -73,7 +73,7 @@ export function transformMotif(notes: NoteLike[], ops: MotifOp[], key?: MotifKey
         break;
       }
       case 'displace':
-        cur = cur.map((n) => ({ ...n, start: Math.max(0, n.start + Math.round(o.ticks)) }));
+        cur = cur.map((n) => ({ ...n, start: n.start + Math.round(o.ticks) }));
         break;
     }
   }

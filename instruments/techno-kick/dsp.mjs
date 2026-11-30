@@ -112,7 +112,8 @@ export function svfBandpass(x, freqAt, q, fs = SR) {
   const y = new Float64Array(x.length), k = 1 / q;
   let ic1 = 0, ic2 = 0;
   for (let i = 0; i < x.length; i++) {
-    const g = Math.tan((Math.PI * freqAt(i)) / fs);
+    const f = Math.max(1, Math.min(freqAt(i), fs * 0.45));
+    const g = Math.tan((Math.PI * f) / fs);
     const a1 = 1 / (1 + g * (g + k)), a2 = g * a1, a3 = g * a2;
     const v3 = x[i] - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
     ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2;

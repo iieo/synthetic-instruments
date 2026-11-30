@@ -30,7 +30,7 @@ class BitcrusherProcessor extends AudioWorkletProcessor {
     for (let i = 0; i < n; i++) {
       ph += 1;
       if (ph >= factor) {
-        ph -= factor;
+        ph %= factor;
         for (let c = 0; c < 2; c++) {
           const x = nc ? fin(input[c < nc ? c : 0][i]) : 0;
           let q = Math.round(x * levels) / levels;

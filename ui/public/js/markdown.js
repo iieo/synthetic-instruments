@@ -1,15 +1,18 @@
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export function inline(text) {
-  const codes = [];
-  let s = text.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+  const placeholders = [];
+  const hold = (html) => { placeholders.push(html); return `\u0000${placeholders.length - 1}\u0000`; };
+  let s = text.replace(/\u0000/g, '');
+  s = s.replace(/`([^`]+)`/g, (_, c) => hold(`<code>${esc(c)}</code>`));
   s = esc(s);
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, href) =>
-    /^https?:\/\//.test(href) ? `<a href="${href}" target="_blank" rel="noopener">${t}</a>` : t);
+    /^https?:\/\//.test(href) ? hold(`<a href="${href}" target="_blank" rel="noopener">${t}</a>`) : t);
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   s = s.replace(/(^|[^\w*])\*([^*\s][^*]*?)\*(?!\w)/g, '$1<em>$2</em>');
   s = s.replace(/(^|[^\w])_([^_\s][^_]*?)_(?!\w)/g, '$1<em>$2</em>');
-  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[Number(i)])}</code>`);
+  const expand = (str) => str.replace(/\u0000(\d+)\u0000/g, (_, i) => placeholders[Number(i)] ?? '');
+  return expand(expand(s));
 }
 
 const cells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());

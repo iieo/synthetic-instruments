@@ -170,7 +170,7 @@ const CARDS: Record<string, GenreCard> = {
     humanize: HUM_LOOSE,
   },
   indie: {
-    name: 'Indie / Garage Rock', category: 'pop-rock', description: 'Verzahnte Gitarren, gedämpfte Achtel, staccato Riffs und maschinentighte Drums',
+    name: 'Indie / Garage Rock', category: 'pop-rock', description: 'Verzahnte Gitarren mit knackigen Achteln über maschinentighten Drums',
     beatGenre: 'indie', tempo: [108, 172], timeSigs: [['4/4', 10]], swing: [[50, 8], [52, 1]],
     modes: [['major', 4], ['minor', 2], ['mixolydian', 1.5]],
     major: [
@@ -186,7 +186,7 @@ const CARDS: Record<string, GenreCard> = {
     sketchForms: [['Intro 4, Verse 8, Chorus 8, Hook-Vamp 4', 3], ['Intro 4, Verse 8, Chorus 8, Outro 4', 1.5]],
     signature: [
       'Zwei Gitarren verzahnt, hart links und rechts, nie gedoppelt: die Rhythmusgitarre spielt Teilakkorde (2 bis 3 Töne, hohe enge Lage) in gedämpften Abschlag-Achteln, die Lead-Gitarre ein eigenes Riff',
-      'Lead-Riff staccato und synkopiert, Einzeltöne um G3 bis Bb3, pendelnde Terzen mit Tonwiederholungen, klingt wie ein Sequencer',
+      'Lead-Riff synkopiert und straff auf dem Raster, Einzeltöne um G3 bis Bb3, pendelnde Terzen mit Tonwiederholungen; jede Note klingt bis zur nächsten, sonst wirkt das Riff roboterhaft',
       'Drums maschinentight: quantisiert, fast keine Fills, Crash nur auf Chorus- und Vamp-Anfang',
       'Genau ein überraschender Akkord (verminderter Akkord oder geborgte Dominante, z. B. in der Bridge)',
       'Chorus-Lead hoch und glockig (etwa C5 bis G5), schrittweise Linie als Antwort auf den Gesang',
@@ -198,7 +198,7 @@ const CARDS: Record<string, GenreCard> = {
     instruments: {
       drums: ['drs-drums', 'kit-707', 'unruly-drums', 'gm-drums', 'big-rusty-drums'],
       bass: ['babyblue-bass', 'growlybass'],
-      keys: ['gm-muted-guitar', 'strat-chords-major', 'fp-eguitar-clean', 'gm-overdrive-guitar', 'green-guitar', 'power-chords-di', 'electric-guitar'],
+      keys: ['fp-eguitar-clean', 'strat-chords-major', 'gm-overdrive-guitar', 'green-guitar', 'power-chords-di', 'gm-muted-guitar', 'electric-guitar'],
       lead: ['gm-overdrive-guitar', 'green-guitar', 'fp-eguitar-clean', 'electric-guitar'],
       pad: ['tonewheel-organ', 'string-machine', 'juno-pad'],
     },
@@ -803,12 +803,12 @@ const STYLE: Record<string, Style> = {
     bass: [['Achtel-Grundton im Chorus (eighths), lange Grundtöne in der Strophe (root)', 3], ['Synkopierte Pocket zwischen den Kicks (syncopated, avoid_kick)', 2], ['Umkehrungen mit schrittweiser Basslinie (Slash-Chords, melodic)', 1.5], ['Orgelpunkt im Pre-Chorus, volle Wechsel im Chorus (pedal)', 1.5], ['Tresillo 3-3-2 für tanzbaren Pop (tresillo)', 1]],
   },
   rock: {
-    groove: 'K x.......x.x..... S ....x.......x... H oder Ride in Achteln x.x.x.x.x.x.x.x., Crash auf großen Teilanfängen, Tom-Fill nur vor dem letzten Chorus. Strophe Hi-Hat, Chorus Ride oder halb offene Hat. Akkorde: Chorus voicing power mit pump8 (gate 0.6 bis 0.8, strum down), Strophe wahlweise gedämpfte Achtel (gm-muted-guitar, pump8 mit gate 0.4), ein Riff mit write_notes, offene Akkorde whole mit strum down oder arp-up als eine Option von mehreren.',
+    groove: 'K x.......x.x..... S ....x.......x... H oder Ride in Achteln x.x.x.x.x.x.x.x., Crash auf großen Teilanfängen, Tom-Fill nur vor dem letzten Chorus. Strophe Hi-Hat, Chorus Ride oder halb offene Hat. Akkorde: Chorus voicing power mit pump8 (gate 0.6 bis 0.8, strum down), Strophe wahlweise gedämpfte Achtel (gm-muted-guitar, pump8 mit gate 0.6), ein Riff mit write_notes, offene Akkorde whole mit strum down oder arp-up als eine Option von mehreren.',
     mix: 'Gitarren hart links und rechts (zwei verschiedene Parts oder gedoppelt), Hochpass etwa 100 Hz, Crunch über gm-overdrive-guitar oder amp "Fender crunch" bzw. "Britisch crunch" auf clean aufgenommenen Gitarren und den DI-Akkord-Samples (power-chords-di, strat-chords-major/-minor: eine Note pro Schlag auf dem Grundton, Palm Mute über leise Velocity); der Bass besitzt 60 bis 200 Hz. Snare Körper bei 200 Hz, Crack bei 5 kHz. Kurzer Raumhall (reverb Kleiner Raum) statt langer Flächen. analyze_mix mit target rock. master loud oder bright.',
     bass: [['Achtel-Puls auf dem Grundton mit der Gitarre, Annäherung vor Wechseln (eighths)', 3.5], ['Root-Locked mit der Kick, Oktave im Chorus (root oder octaves)', 2], ['Melodische Gegenlinie in Solo oder Bridge (melodic)', 1.5]],
   },
   indie: {
-    groove: 'Gerade Motorik-Achtel, maschinell: Kick und Snare exakt auf dem Raster, kein Humanize auf den Drums. Strophe: K x...x...x...x... S ....x.......x... H x.x.x.x.x.x.x.x. mit X auf den Vierteln. Chorus: K x...x...x...x.x. S ....x.......x... H 16tel XxXxXxXxXxXxXxXx (Achtel laut, Zwischen-16tel leise). OH auf Step 15 (Und von 4) nur in jedem vierten Takt, der geschlossene Hat-Schlag auf der nächsten 1 würgt sie ab. Garage-Variante (frühe Strokes): K x.......x.x..... S ....x.......x... H Achtel, Kit gedämpft. Fast keine Fills, nie Snare-Rolls, Crash nur auf Chorus- und Vamp-Anfang. Arctic-Monkeys-Variante: lebendiger, Kick synkopiert x..x..x.x......., offene Hats auf den Offbeats im Chorus, ein kurzer Fill am Ende jeder 8-Takt-Phrase. Rhythmusgitarre: expand_chords voicing triad, octave 5 (max_voices 2 oder 3 für Teilakkorde), rhythm "x.x.x.x.x.x.x.x." mit gate 0.4 bis 0.5 und strum down, spread "4t" (gedämpfte Abschlag-Achtel) auf gm-muted-guitar oder electric-guitar preset muted. Keine arp-Rhythmen, kein whole, keine offen geschlagenen Akkorde. Lead-Riff: write_notes Einzeltöne, staccato (1 bis 2 Steps), synkopiert, z. B. x..x.xx..x.x.x.. über zwei Töne im Terzabstand mit Tonwiederholungen; im Chorus hohe, schrittweise Linie.',
+    groove: 'Gerade Motorik-Achtel, maschinell: Kick und Snare exakt auf dem Raster, kein Humanize auf den Drums. Strophe: K x...x...x...x... S ....x.......x... H x.x.x.x.x.x.x.x. mit X auf den Vierteln. Chorus: K x...x...x...x.x. S ....x.......x... H 16tel XxXxXxXxXxXxXxXx (Achtel laut, Zwischen-16tel leise). OH auf Step 15 (Und von 4) nur in jedem vierten Takt, der geschlossene Hat-Schlag auf der nächsten 1 würgt sie ab. Garage-Variante (frühe Strokes): K x.......x.x..... S ....x.......x... H Achtel, Kit gedämpft. Fast keine Fills, nie Snare-Rolls, Crash nur auf Chorus- und Vamp-Anfang. Arctic-Monkeys-Variante: lebendiger, Kick synkopiert x..x..x.x......., offene Hats auf den Offbeats im Chorus, ein kurzer Fill am Ende jeder 8-Takt-Phrase. Rhythmusgitarre: expand_chords voicing triad, octave 5 (max_voices 2 oder 3 für Teilakkorde), rhythm "x.x.x.x.x.x.x.x." mit gate 0.6 bis 0.7 und strum down, spread "4t" (knackige Abschlag-Achtel) auf fp-eguitar-clean oder strat-chords-major durch amp "Strokes Rhythmus"; gm-muted-guitar nur für einzelne gedämpfte Stellen, sonst klingt es abgehackt. Keine arp-Rhythmen, kein whole, keine offen geschlagenen Akkorde. Lead-Riff: write_notes Einzeltöne, staccato (1 bis 2 Steps), synkopiert, z. B. x..x.xx..x.x.x.. über zwei Töne im Terzabstand mit Tonwiederholungen; im Chorus hohe, schrittweise Linie.',
     mix: 'Trocken, hell und mittig. Drums schmal in der Mitte, compressor "Drums trocken und dicht", transient Trocken, kein Raumhall; noise-gate "Drums trocken" nur auf Kick und Snare (eigene Spuren), nie auf dem Drum-Bus, sonst schneidet er Crash und offene Hats ab. Rhythmusgitarre pan -1 mit amp "Strokes Rhythmus", Lead pan +1 mit amp "Strokes Lead" und delay Slapback, nie doppeln, kein großer Chorus-Effekt (höchstens chorus "Gitarre dezent"); Gitarren Hochpass 120 bis 150 Hz (eq "Gitarre mittig hell"). Clean aufgenommene Gitarren (fp-eguitar-clean, green-guitar, gm-muted-guitar) und die DI-Akkord-Samples (strat-chords-major/-minor, power-chords-di; eine Note pro Schlag auf dem Grundton, Dur und Moll als zwei Channels auf einer Spur) erst durch den amp schicken; gm-overdrive-guitar braucht ihn nicht. Bass Hochpass etwa 45 Hz, Präsenz um 1 kHz, wenig Sub. Gesang trocken und vorne, früher Strokes-Klang mit amp "Kleiner Verstärker Gesang", später clean. Höchstens reverb Kleiner Raum mit wenig Wet. Arctic-Monkeys-Variante: amp "Britisch chime" oder "Britisch crunch", etwas mehr Raum (reverb Drum Room auf den Drums, Studio auf Send) und hellere Becken. analyze_mix mit target indie. master bright oder loud, nie warm.',
     bass: [
       ['Treibende Grundton-Achtel an der Kick, Durchgangstöne vor Wechseln (eighths), mittlere Lage um G2 bis C3, mit Plektrum', 4],
@@ -1099,20 +1099,20 @@ const REFERENCES: ReferenceStyle[] = [
       ['Intro 8, Verse 16, Chorus 16, Verse 16, Chorus 16, Bridge 8, Solo 8, Chorus 16, Hook-Vamp 24', 3],
       ['Intro 4, Verse 16, Pre 8, Chorus 16, Verse 16, Pre 8, Chorus 16, Solo 16, Chorus 16, Outro 8', 2],
     ],
-    groove: 'Gerade Motorik-Achtel, maschinell: Kick und Snare exakt auf dem Raster, kein Humanize auf den Drums. Strophe: K x...x...x...x... S ....x.......x... H x.x.x.x.x.x.x.x. mit X auf den Vierteln. Chorus: K x...x...x...x.x. S ....x.......x... H 16tel XxXxXxXxXxXxXxXx (Achtel laut, Zwischen-16tel leise). OH auf Step 15 nur in jedem vierten Takt, der geschlossene Hat-Schlag auf der nächsten 1 würgt sie ab. Garage-Variante (frühe Strokes): K x.......x.x..... S ....x.......x... H Achtel, Kit gedämpft. Fast keine Fills, nie Snare-Rolls, Crash nur auf Chorus- und Vamp-Anfang. Rhythmusgitarre: expand_chords voicing triad, octave 5 (max_voices 2 oder 3), rhythm "x.x.x.x.x.x.x.x." mit gate 0.4 bis 0.5, strum down, spread "4t" auf gm-muted-guitar. Keine arp-Rhythmen, kein whole. Lead-Riff: write_notes Einzeltöne, staccato (1 bis 2 Steps), synkopiert, z. B. x..x.xx..x.x.x.. über zwei Töne im Terzabstand mit Tonwiederholungen; im Chorus hohe, schrittweise Linie.',
+    groove: 'Gerade Motorik-Achtel, maschinell: Kick und Snare exakt auf dem Raster, kein Humanize auf den Drums. Strophe: K x...x...x...x... S ....x.......x... H x.x.x.x.x.x.x.x. mit X auf den Vierteln. Chorus: K x...x...x...x.x. S ....x.......x... H 16tel XxXxXxXxXxXxXxXx (Achtel laut, Zwischen-16tel leise). OH auf Step 15 nur in jedem vierten Takt, der geschlossene Hat-Schlag auf der nächsten 1 würgt sie ab. Garage-Variante (frühe Strokes): K x.......x.x..... S ....x.......x... H Achtel, Kit gedämpft. Fast keine Fills, nie Snare-Rolls, Crash nur auf Chorus- und Vamp-Anfang. Rhythmusgitarre: expand_chords voicing triad, octave 5 (max_voices 2 oder 3), rhythm "x.x.x.x.x.x.x.x." mit gate 0.6 bis 0.7, strum down, spread "4t" auf fp-eguitar-clean durch amp "Strokes Rhythmus" (offen angeschlagene Achtel mit Crunch, kein Palm Mute; gm-muted-guitar nur für einzelne gedämpfte Takte). Keine arp-Rhythmen, kein whole. Lead-Riff: write_notes Einzeltöne, synkopiert, z. B. x..x.xx..x.x.x.. über zwei Töne im Terzabstand mit Tonwiederholungen; jede Note klingt bis zur nächsten (Länge gleich Abstand), Velocity entlang der Phrase variieren; im Chorus hohe, schrittweise Linie.',
     instruments: {
       drums: ['drs-drums', 'gm-drums', 'unruly-drums'],
       bass: ['babyblue-bass', 'fp-electric-bass'],
-      keys: ['gm-muted-guitar', 'strat-chords-major', 'fp-eguitar-clean', 'green-guitar'],
-      lead: ['gm-overdrive-guitar', 'fp-eguitar-clean', 'green-guitar'],
+      keys: ['fp-eguitar-clean', 'strat-chords-major', 'green-guitar', 'gm-muted-guitar'],
+      lead: ['green-guitar', 'fp-eguitar-clean', 'gm-overdrive-guitar'],
     },
     lyrics: {
       topics: [['gelangweilt cool in einer Stadt voller Möglichkeiten', 1], ['eine Beziehung, die man mit Ironie auf Abstand hält', 1], ['Leute, die nur reden und nie etwas tun', 1], ['zu spät zu allem und trotzdem lässig', 1], ['jemand will erwachsen wirken und scheitert charmant', 0.8]],
       settings: [['Bar mit zu lauter Jukebox', 1], ['Hinterhof eines Clubs', 1], ['U-Bahn-Treppe', 1], ['Dachparty in der Innenstadt', 1], ['Plattenladen am Samstag', 0.8]],
       tones: [['cool und distanziert', 1.5], ['lakonisch', 1.2], ['ironisch, mit Augenzwinkern', 1]],
     },
-    parts: 'Strophe: Lead staccato Achtel-Sequencer-Linie G3 bis Bb3 mit Tonwiederholungen und Terzpendeln, Rhythmus gedämpfte Abschlag-Achtel auf hohen Teilakkorden (ab C4), Bass Plektrum-Achtel G2 bis C3, Hats Achtel, Gesang tief. Chorus: Lead hohe glockige Linie (C5 bis F5) statt des Riffs, Rhythmus lauter und offener, Hats 16tel, Gesang Falsett. Bridge: Akkorde halbtaktig, Lead pausiert. Solo: komponierte Melodie wie eine zweite Gesangsstimme. Coda: Chorus-Loop, Lead variiert die Chorus-Linie, Schluss mit einem gemeinsamen Schlag auf der Eins.',
-    fingerprint: 'Gerade Motorik-Achtel, 120 bis 170 BPM (The Adults Are Talking etwa 165 BPM, F-Dur: Strophe F Dm F Dm F Dm C C, Chorus Gm C F Bb, Bridge Gm7 C7 F Bb7 E°, lange Coda auf der Chorus-Folge). Drums wie eine Maschine: Kick auf allen Vierteln, Achtel-Hats, im Chorus 16tel-Hats, offene Hat alle vier Takte, fast keine Fills, trocken und kurz. Bass Grundton-Achtel an der Kick mit Durchgangstönen (F E D), Plektrum, Lage G2 bis C3 (babyblue-bass). Zwei Gitarren hart links und rechts, nie gedoppelt: Rhythmus gedämpfte Abschlag-Achtel auf hohen Teilakkorden, Lead staccato Sequencer-Riff um G3 bis Bb3, im Chorus hohe glockige Linie. Leichter Crunch, wenig Hall, Slapback auf dem Lead. Gesang Strophe tief (D3 bis Bb3), Chorus Falsett (D4 bis A4). Mix trocken, hell, mittig, wenig Tiefbass, laut.',
+    parts: 'Strophe: Lead synkopierte Achtel-Linie G3 bis Bb3 mit Tonwiederholungen und Terzpendeln, jede Note klingt bis zur nächsten, Rhythmus gedämpfte Abschlag-Achtel auf hohen Teilakkorden (ab C4), Bass Plektrum-Achtel G2 bis C3, Hats Achtel, Gesang tief. Chorus: Lead hohe glockige Linie (C5 bis F5) statt des Riffs, Rhythmus lauter und offener, Hats 16tel, Gesang Falsett. Bridge: Akkorde halbtaktig, Lead pausiert. Solo: komponierte Melodie wie eine zweite Gesangsstimme. Coda: Chorus-Loop, Lead variiert die Chorus-Linie, Schluss mit einem gemeinsamen Schlag auf der Eins.',
+    fingerprint: 'Gerade Motorik-Achtel, 120 bis 170 BPM (The Adults Are Talking etwa 165 BPM, F-Dur: Strophe F Dm F Dm F Dm C C, Chorus Gm C F Bb, Bridge Gm7 C7 F Bb7 E°, lange Coda auf der Chorus-Folge). Drums wie eine Maschine: Kick auf allen Vierteln, Achtel-Hats, im Chorus 16tel-Hats, offene Hat alle vier Takte, fast keine Fills, trocken und kurz. Bass Grundton-Achtel an der Kick mit Durchgangstönen (F E D), Plektrum, Lage G2 bis C3 (babyblue-bass). Zwei Gitarren hart links und rechts, nie gedoppelt: Rhythmus knackige Abschlag-Achtel auf hohen Teilakkorden, Lead synkopiertes Riff um G3 bis Bb3, dessen Noten bis zur nächsten klingen, im Chorus hohe glockige Linie. Leichter Crunch, wenig Hall, Slapback auf dem Lead. Gesang Strophe tief (D3 bis Bb3), Chorus Falsett (D4 bis A4). Mix trocken, hell, mittig, wenig Tiefbass, laut.',
   },
   {
     re: /arctic monkeys|alex turner|fluorescent adolescent|brianstorm|mardy bum/, genre: 'indie', label: 'Arctic Monkeys', modes: ['major', 'mixolydian', 'minor'],
@@ -1891,12 +1891,12 @@ export function rollBrief(seed: number, opts: RollOptions = {}): SongBrief {
     const rest = list.filter(([p]) => !not.includes(p));
     return rest.length ? pickW(pr, rest, surprise) : fallback;
   };
-  if (locks.progression) {
-    const parts = locks.progression.split(';').map((x) => x.trim()).filter(Boolean);
+  const lockParts = locks.progression?.split(';').map((x) => x.trim()).filter(Boolean) ?? [];
+  if (lockParts.length) {
     // A single locked progression is the verse; chorus and bridge still get their own, so sections contrast.
-    const chorus = parts[1] ?? pickFrom(refProgs?.chorus ?? pool, [parts[0]], parts[0]);
-    const bridge = parts[2] ?? pickFrom(refProgs?.bridge ?? pool, [parts[0], chorus], chorus);
-    progressions = { verse: parts[0], chorus, bridge };
+    const chorus = lockParts[1] ?? pickFrom(refProgs?.chorus ?? pool, [lockParts[0]], lockParts[0]);
+    const bridge = lockParts[2] ?? pickFrom(refProgs?.bridge ?? pool, [lockParts[0], chorus], chorus);
+    progressions = { verse: lockParts[0], chorus, bridge };
     locked.push('progression');
   } else if (facts?.progressions && (!facts.mode || mode === facts.mode)) {
     progressions = { ...facts.progressions };

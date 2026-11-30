@@ -68,7 +68,7 @@ export const distortionFx: FxDefinition = {
     const dryGain = () => dbToGain(v.output) * (1 - clamp(v.mix, 0, 100) / 100);
     post.gain.value = postGain();
     dry.gain.value = dryGain();
-    let active = 0, mode = Math.round(v.mode);
+    let active = 0, mode = Math.round(v.mode), scheduledMode = mode;
     const sched = createScheduler(ctx);
 
     return {
@@ -81,6 +81,8 @@ export const distortionFx: FxDefinition = {
         else if (id === 'tone') setAP(ctx, tone.frequency, Math.min(value, ctx.sampleRate / 2 - 1), time, opts);
         else if (id === 'mode') {
           const m = clamp(Math.round(value), 0, SHAPES.length - 1);
+          if (m === scheduledMode) return;
+          scheduledMode = m;
           // The idle shaper gets the new curve 30 ms ahead, the crossfade to it starts at `time`.
           sched.at(time, () => {
             if (m === mode) return;

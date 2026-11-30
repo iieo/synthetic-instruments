@@ -46,7 +46,7 @@ export function readSf2(file) {
   const walk = (from, to) => {
     for (let o = from; o + 8 <= to;) {
       const id = tag(o), size = buf.readUInt32LE(o + 4);
-      if (id === 'LIST') walk(o + 12, o + 8 + size);
+      if (id === 'LIST') walk(o + 12, Math.min(to, o + 8 + size));
       else {
         chunks[id] = { start: o + 8, size };
         if (id === 'ifil') version = buf.readUInt16LE(o + 8);
@@ -76,9 +76,10 @@ export function readSf2(file) {
 // terminal generator (instrument resp. sampleID).
 function zonesOf(bags, gens, from, to, terminal) {
   const zones = [];
-  for (let b = from; b < to; b++) {
+  for (let b = from; b < to && b + 1 < bags.length; b++) {
     const g = new Map();
-    for (let k = bags[b]; k < bags[b + 1]; k++) g.set(gens[k].op, gens[k]);
+    const endK = Math.min(bags[b + 1], gens.length);
+    for (let k = bags[b]; k < endK; k++) g.set(gens[k].op, gens[k]);
     zones.push(g);
   }
   let global = null;
@@ -149,8 +150,10 @@ function samplePcm(sf, z, cacheDir) {
     data = new Float32Array(r.stdout.buffer.slice(r.stdout.byteOffset, r.stdout.byteOffset + r.stdout.byteLength));
     base = 0;
   } else {
-    const a = s.start + z.start, b = s.end + z.end;
-    data = new Float32Array(Math.max(0, b - a));
+    const maxSample = Math.floor(sf.smpl.size / 2);
+    const a = Math.max(0, Math.min(maxSample, s.start + z.start));
+    const b = Math.max(a, Math.min(maxSample, s.end + z.end));
+    data = new Float32Array(b - a);
     for (let i = 0; i < data.length; i++) data[i] = sf.buf.readInt16LE(sf.smpl.start + 2 * (a + i)) / 32768;
     base = a;
   }
@@ -163,7 +166,7 @@ function samplePcm(sf, z, cacheDir) {
 // Pitch-shifts by writing the sample with a scaled rate into a float WAV and letting ffmpeg
 // resample it to 44.1 kHz (band-limited, so high shifts do not alias).
 function resample(x, rate, ratio, file, decode) {
-  const fsr = Math.round(rate * ratio);
+  const fsr = Math.max(1, Math.min(0x3fffffff, Math.round(rate * ratio)));
   const hdr = Buffer.alloc(44);
   hdr.write('RIFF', 0); hdr.writeUInt32LE(36 + x.length * 4, 4); hdr.write('WAVE', 8);
   hdr.write('fmt ', 12); hdr.writeUInt32LE(16, 16); hdr.writeUInt16LE(3, 20); hdr.writeUInt16LE(1, 22);
@@ -228,7 +231,7 @@ export function renderNote(sf, zones, key, vel, seconds, { cacheDir, decode, env
     // Source samples needed for `seconds` of output, with some margin for the resampler.
     const need = Math.ceil(seconds * pcm.rate * ratio) + 64;
     let src = pcm.data;
-    if (pcm.loop && need > src.length) {
+    if (pcm.loop && need > pcm.loop[1]) {
       const [ls, le] = pcm.loop, len = le - ls;
       const out = new Float32Array(need);
       out.set(src.subarray(0, le));
@@ -264,7 +267,7 @@ export function sf2Load(file, seconds, loops = null) {
     if (loops) {
       const raw = renderNote(sf, zones, key, vel, LOOP.aMax + LOOP.lMax + 0.6, { ...ctx, freeze: LOOP.aMin });
       const r = prepareLoop(raw);
-      loops.set(key, r);
+      loops.set(path, r);
       if (process.env.SF2_DEBUG) console.log(`    ${path}: Schleife ${(r.a / SR).toFixed(2)} s + ${(r.L / SR).toFixed(3)} s, Korrelation ${r.corr.toFixed(3)}`);
       x = r.x;
     } else x = renderNote(sf, zones, key, vel, seconds(key, bank, program), ctx);
@@ -355,7 +358,9 @@ export function sf2Melodic({ file, bank = 0, program, vels = [100], seconds, ...
       const zones = presetZones(sf, bank, program);
       const keys = new Set();
       for (const z of zones) {
-        const p = Math.round(z.root - (z.coarse * 100 + z.fine) / z.scaleTuning);
+        const p = z.scaleTuning === 0
+          ? z.root
+          : Math.round(z.root - (z.coarse * 100 + z.fine) / z.scaleTuning);
         keys.add(Math.max(z.key[0], Math.min(z.key[1], p)));
       }
       const [lo, hi] = def.range;

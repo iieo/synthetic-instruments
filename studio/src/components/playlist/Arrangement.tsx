@@ -63,7 +63,8 @@ function brushClip(project: Project) {
     if (len) return { brush, length: len, color: '#38bdf8', label: project.audioAssets[brush.assetId].name };
   }
   const pid = brush?.kind === 'pattern' && project.patterns.some((p) => p.id === brush.patternId) ? brush.patternId : resolveCurrentPatternId();
-  const pat = project.patterns.find((p) => p.id === pid)!;
+  const pat = project.patterns.find((p) => p.id === pid);
+  if (!pat) return null;
   return { brush: { kind: 'pattern' as const, patternId: pid }, length: patternLengthTicks(pat, project.timeSig), color: pat.color, label: pat.name };
 }
 
@@ -148,7 +149,7 @@ export default function Arrangement() {
     });
     placeHead();
     // Embedded audio decodes asynchronously; draw again once the waveform is there.
-    const waiting = project.playlist.clips.some((c) => c.kind === 'audio' && !assetStore.get(c.assetId) && project.audioAssets[c.assetId]?.wavBase64);
+    const waiting = project.playlist.clips.some((c) => c.kind === 'audio' && !assetStore.get(c.assetId) && !assetStore.hasFailed(c.assetId) && project.audioAssets[c.assetId]?.wavBase64);
     if (waiting && !waitTimer.current) waitTimer.current = setTimeout(() => { waitTimer.current = null; drawRef.current(); }, 500);
   }, [placeHead]);
   const drawRef = useRef(drawNow);
@@ -188,7 +189,19 @@ export default function Arrangement() {
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     const unsubs = [
-      useStudio.subscribe((s, p) => { if (s.project !== p.project) requestDraw(); }),
+      useStudio.subscribe((s, p) => {
+        if (s.project !== p.project) {
+          if (s.project.playlist.clips !== p.project.playlist.clips) {
+            const pv = usePlaylistView.getState();
+            if (pv.selection.size) {
+              const live = new Set(s.project.playlist.clips.map((c) => c.id));
+              const kept = [...pv.selection].filter((id) => live.has(id));
+              if (kept.length !== pv.selection.size) pv.select(kept);
+            }
+          }
+          requestDraw();
+        }
+      }),
       usePlaylistView.subscribe((s, p) => {
         if (s.selection !== p.selection) requestDraw();
         // Zoom from the toolbar keeps the view centered.
@@ -375,6 +388,7 @@ export default function Arrangement() {
     const v = view.current;
     const ti = Math.max(0, Math.min(project.playlist.tracks.length - 1, Math.floor(cy / v.trackH)));
     const b = brushClip(project);
+    if (!b) return;
     const start = Math.max(0, floorTick(cx / v.ppt, free ? 0 : v.snap));
     preview.current = { ghost: { track: ti, start, length: b.length, color: b.color, label: b.label } };
     requestDraw();
@@ -407,6 +421,7 @@ export default function Arrangement() {
       if (!d.moved && Math.abs(cx - d.x0) < 3 && Math.abs(cy - d.y0) < 3) return;
       d.moved = true;
       const clips = d.ids.map(byId).filter((c): c is Clip => !!c);
+      if (!clips.length) return;
       const idx = trackIndex(project.playlist.tracks);
       let dt = snapTick(d.anchor.start + (cx - d.x0) / v.ppt, g) - d.anchor.start;
       dt = Math.max(dt, -Math.min(...clips.map((c) => c.start)));
@@ -516,6 +531,7 @@ export default function Arrangement() {
       const track = g && project.playlist.tracks[g.track];
       if (!g || !track) return;
       const b = brushClip(project);
+      if (!b) return;
       const id = b.brush.kind === 'audio'
         ? st.placeClip({ kind: 'audio', assetId: b.brush.assetId, trackId: track.id, start: g.start, length: g.length, gain: 1, mixerTrack: MASTER_ID })
         : st.placeClip({ kind: 'pattern', patternId: b.brush.patternId, trackId: track.id, start: g.start, length: g.length });
@@ -653,6 +669,7 @@ export default function Arrangement() {
           onPointerMove={onRulerMove}
           onPointerUp={onRulerUp}
           onPointerCancel={() => { rulerDrag.current = null; requestDraw(); }}
+          onLostPointerCapture={() => { rulerDrag.current = null; requestDraw(); }}
           onContextMenu={onRulerMenu}
         >
           <canvas ref={rulerRef} className="block" style={{ width: size.w, height: RULER_H }} />
@@ -687,6 +704,7 @@ export default function Arrangement() {
             onPointerMove={onPointerMove}
             onPointerUp={(e) => finish(true, e)}
             onPointerCancel={() => finish(false)}
+            onLostPointerCapture={() => finish(false)}
             onDoubleClick={onDoubleClick}
             onContextMenu={(e) => e.preventDefault()}
             onDragOver={onDragOver}
@@ -737,10 +755,12 @@ function TrackHeader({ track, tracks, height, selected }: { track: PlaylistTrack
     st.removePlaylistTrack(track.id);
   };
   const toggleSolo = () => {
-    for (const t of tracks) {
-      const mute = solo ? false : t.id !== track.id;
-      if (t.mute !== mute) st.updatePlaylistTrack(t.id, { mute });
-    }
+    st.batch('toggleSolo', () => {
+      for (const t of tracks) {
+        const mute = solo ? false : t.id !== track.id;
+        if (t.mute !== mute) st.updatePlaylistTrack(t.id, { mute });
+      }
+    });
   };
   const compact = height < 30;
   return (

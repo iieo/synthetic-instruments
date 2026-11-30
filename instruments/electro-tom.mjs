@@ -69,6 +69,7 @@ const VOICES = {
 };
 
 function clamp(x, lo, hi) {
+  if (!Number.isFinite(x)) return lo;
   return x < lo ? lo : x > hi ? hi : x;
 }
 
@@ -89,9 +90,10 @@ export function render({
   velocity = 0.8,
   seed = 1,
 } = {}) {
-  const v = VOICES[voice] || VOICES.high;
+  const voiceName = typeof voice === 'string' && Object.hasOwn(VOICES, voice) ? voice : 'high';
+  const v = VOICES[voiceName];
   const vel = clamp(velocity, 0.02, 1.0);
-  const rand = rng((seed * 73856093) ^ (voice.charCodeAt(0) * 19349663) ^ (voice.length * 83492791));
+  const rand = rng((seed * 73856093) ^ (voiceName.charCodeAt(0) * 19349663) ^ (voiceName.length * 83492791));
 
   // Nonlinear velocity dynamics (~10-12 dB) + velocity-driven slap brightness & pitch bend
   const velAmp = 0.05 + 0.95 * Math.pow(vel, 1.55);

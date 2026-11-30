@@ -150,7 +150,7 @@ export const eqFx: FxDefinition = {
     { name: 'Hi-Hat glänzend', params: { b1On: 1, b1Freq: 400, b1Slope: 48, b6Gain: 3, b6Freq: 9000 } },
     { name: 'Lo-Fi Radio', params: { b1On: 1, b1Freq: 300, b1Slope: 48, b7On: 1, b7Freq: 3500, b7Slope: 48, b4Gain: 4, b4Freq: 1200 } },
     { name: 'Telefonstimme', params: { b1On: 1, b1Freq: 450, b1Slope: 48, b7On: 1, b7Freq: 3200, b7Slope: 48, b4Gain: 5, b4Freq: 1600, b4Q: 1.2 } },
-    { name: 'Gitarre mittig hell', params: { b1On: 1, b1Freq: 110, b2Gain: -2, b2Freq: 200, b4Gain: 3, b4Freq: 1200, b5Gain: 2, b5Freq: 3200, b7On: 1, b7Freq: 9000, output: -2.5 } },
+    { name: 'Gitarre mittig hell', params: { b1On: 1, b1Freq: 110, b2Gain: -2, b2Freq: 200, b4Gain: 2, b4Freq: 1200, b5Gain: 1, b5Freq: 3200, b7On: 1, b7Freq: 9000, output: -2 } },
     { name: 'Akustikgitarre hell', params: { b1On: 1, b1Freq: 90, b3Gain: -3, b3Freq: 250, b5Gain: 1.5, b5Freq: 4000, b6Gain: 3, b6Freq: 11000 } },
     { name: 'Gesang Luft', params: { b1On: 1, b1Freq: 100, b3Gain: -2, b3Freq: 350, b5Gain: 1.5, b5Freq: 3000, b6Gain: 4, b6Freq: 12000 } },
     { name: 'Klavier warm', params: { b1On: 1, b1Freq: 50, b2Gain: 2, b2Freq: 150, b5Gain: -2, b5Freq: 3500, b6Gain: -1.5, b6Freq: 9000 } },
@@ -171,16 +171,37 @@ export const eqFx: FxDefinition = {
       const wet = new GainNode(ctx, { gain: band.on ? 1 : 0 });
       const dry = new GainNode(ctx, { gain: band.on ? 0 : 1 });
       const sum = new GainNode(ctx);
-      let x: AudioNode = prev;
-      for (const f of filters) { x.connect(f); x = f; }
-      x.connect(wet).connect(sum);
+      wet.connect(sum);
       prev.connect(dry).connect(sum);
+      const b = {
+        n, src: prev, filters, wet, dry, sum,
+        types: band.stages.map((s) => s.type),
+        scheduledTypes: band.stages.map((s) => s.type),
+        on: band.on,
+        scheduledOn: band.on,
+        wired: 0,
+      };
+      wire(b, band.on ? Math.max(1, band.stages.filter((s) => s !== FLAT).length) : 0);
       prev = sum;
-      return { n, filters, wet, dry, sum, types: band.stages.map((s) => s.type), on: band.on };
+      return b;
     });
     prev.connect(output);
 
     type Band = (typeof bands)[number];
+    // Biquads cost audio-thread time even when flat or bypassed, so only the stages a band uses are
+    // in its chain, and a switched-off band gets no input at all (Web Audio then skips silent nodes).
+    function wire(b: { n: number; src: AudioNode; filters: BiquadFilterNode[]; wet: GainNode; on: boolean; wired: number }, usedOverride?: number) {
+      const used = b.on ? (usedOverride ?? Math.max(1, bandOf(v, b.n).stages.filter((s) => s !== FLAT).length)) : 0;
+      if (used === b.wired) return;
+      if (b.wired) {
+        b.src.disconnect(b.filters[0]);
+        for (const f of b.filters) f.disconnect();
+      }
+      let x = b.src;
+      for (const f of b.filters.slice(0, used)) { x.connect(f); x = f; }
+      if (used) x.connect(b.wet);
+      b.wired = used;
+    }
     const applyStages = (b: Band, time?: number, immediate = false, opts?: FxParamOptions) => {
       const stages = bandOf(v, b.n).stages;
       stages.forEach((s, i) => {
@@ -188,9 +209,18 @@ export const eqFx: FxDefinition = {
         if (f.type !== s.type) { f.type = s.type; b.types[i] = s.type; }
         const vals: [AudioParam, number][] = [[f.frequency, clamp(s.freq, 10, nyq)], [f.Q, s.q], [f.gain, s.gain]];
         for (const [p, val] of vals) {
-          if (immediate) { p.cancelScheduledValues(0); p.value = val; } else setAP(ctx, p, val, time, opts);
+          if (immediate) p.setValueAtTime(val, ctx.currentTime); else setAP(ctx, p, val, time, opts);
         }
       });
+      // A different stage count always comes with different stage types, i.e. through an immediate apply.
+      if (immediate) wire(b);
+    };
+    const applyTypesOnly = (b: Band, targetTypes: BiquadFilterType[], targetUsed: number) => {
+      targetTypes.forEach((t, i) => {
+        const f = b.filters[i];
+        if (f.type !== t) { f.type = t; b.types[i] = t; }
+      });
+      wire(b, targetUsed);
     };
     const fadeBand = (b: Band, on: boolean, time?: number) => {
       const at = Math.max(time ?? 0, ctx.currentTime);
@@ -201,12 +231,24 @@ export const eqFx: FxDefinition = {
     };
     // Discrete changes run at `time` through the scheduler; a lead of 30 ms lets the fades start on time.
     // A different biquad type would click, so the band fades to bypass, switches, and fades back.
-    const restructure = (b: Band, time?: number) => {
+    const restructure = (b: Band, targetStages: Stage[], time?: number) => {
+      const targetTypes = targetStages.map((s) => s.type);
+      const targetUsed = Math.max(1, targetStages.filter((s) => s !== FLAT).length);
+      b.scheduledTypes = targetTypes;
+      if (time !== undefined) {
+        targetStages.forEach((s, i) => {
+          const f = b.filters[i];
+          setAP(ctx, f.frequency, clamp(s.freq, 10, nyq), time);
+          setAP(ctx, f.Q, s.q, time);
+          setAP(ctx, f.gain, s.gain, time);
+        });
+      }
+      const apply = () => (time === undefined ? applyStages(b, undefined, true) : applyTypesOnly(b, targetTypes, targetUsed));
       sched.at(time, () => {
-        if (!b.on) { applyStages(b, undefined, true); return; }
+        if (!b.on) { apply(); return; }
         const at = Math.max(time ?? 0, ctx.currentTime);
         fadeBand(b, false, at);
-        sched.at(at + 0.025, () => { applyStages(b, undefined, true); if (b.on) fadeBand(b, true, at + 0.025); });
+        sched.at(at + 0.025, () => { apply(); if (b.on) fadeBand(b, true, at + 0.025); });
       }, 0.03);
     };
 
@@ -221,16 +263,25 @@ export const eqFx: FxDefinition = {
         if (!b) return;
         if (m![2] === 'On') {
           const on = value >= 0.5;
+          if (on === b.scheduledOn) return;
+          b.scheduledOn = on;
+          const targetStages = bandOf(v, b.n).stages;
+          const targetTypes = targetStages.map((s) => s.type);
+          const targetUsed = Math.max(1, targetStages.filter((s) => s !== FLAT).length);
           sched.at(time, () => {
             if (on === b.on) return;
             b.on = on;
-            if (on) applyStages(b, undefined, true);
+            if (on) {
+              if (time === undefined) applyStages(b, undefined, true);
+              else applyTypesOnly(b, targetTypes, targetUsed);
+            }
             fadeBand(b, on, time);
+            if (!on) sched.at(Math.max(time ?? 0, ctx.currentTime) + 0.03, () => { if (!b.on) wire(b); });
           }, 0.03);
           return;
         }
         const next = bandOf(v, b.n).stages;
-        if (next.some((s, i) => s.type !== b.types[i])) restructure(b, time);
+        if (next.some((s, i) => s.type !== b.scheduledTypes[i])) restructure(b, next, time);
         else applyStages(b, time, false, opts);
       },
       dispose() {

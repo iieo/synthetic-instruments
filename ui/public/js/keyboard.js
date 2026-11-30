@@ -213,6 +213,7 @@ export function createKeyboard(root) {
   }
 
   function render() {
+    releaseAll();
     root.replaceChildren();
     keyEls = new Map();
     const available = store.instruments.filter((i) => i.available);
@@ -314,6 +315,8 @@ export function createKeyboard(root) {
   function releaseAll() {
     for (const t of heldCodes.values()) release(t);
     heldCodes.clear();
+    for (const t of pointerKeys.values()) release(t);
+    pointerKeys.clear();
   }
 
   const endPointer = (e) => {

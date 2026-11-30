@@ -111,8 +111,9 @@ export function pitchTrack(mono: Float32Array, sampleRate: number): PitchTrack {
     if (tau < 0) continue;
     const a = d[tau - 1], b = d[tau], c = tau + 1 <= tauMax ? d[tau + 1] : b;
     const den = a - 2 * b + c;
-    const exact = den !== 0 ? tau + (a - c) / (2 * den) : tau;
-    raw[f] = rate / exact;
+    const shift = den > 1e-9 ? Math.max(-0.5, Math.min(0.5, (a - c) / (2 * den))) : 0;
+    const exact = tau + shift;
+    raw[f] = exact > 0 ? rate / exact : 0;
   }
   const hz = new Float32Array(frames);
   for (let f = 0; f < frames; f++) {

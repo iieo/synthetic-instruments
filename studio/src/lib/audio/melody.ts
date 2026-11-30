@@ -37,7 +37,8 @@ export function syncMelodyTrack(): number {
     // Only a guide still on the master gets its own insert; a routing the user chose stays.
     if (!ch.mixerTrack || ch.mixerTrack === MASTER_ID) s().updateChannel(channelId, { mixerTrack: claimInsert() });
     const patternId: Id = s().project.patterns.find((p) => p.name === MELODY_NAME)?.id ?? s().addPattern(MELODY_NAME);
-    s().setNotes(patternId, channelId, notes.map((n) => ({ start: n.tick, length: n.length, midi: n.midi, velocity: 0.75, pan: 0 })));
+    const beat = ticksPerBeat(getProject().timeSig);
+    s().setNotes(patternId, channelId, notes.map((n, i) => ({ start: n.tick, length: n.length, midi: n.midi, velocity: guideVelocity(n, notes[i + 1], beat), pan: 0 })));
 
     const p = s().project;
     const length = patternLengthTicks(p.patterns.find((x) => x.id === patternId)!, p.timeSig);
@@ -47,6 +48,15 @@ export function syncMelodyTrack(): number {
     s().placeClip({ kind: 'pattern', trackId, start: 0, length, patternId });
     return notes.length;
   });
+}
+
+/** Sung phrasing instead of one flat level: stresses on the beat and on held notes, the phrase end falls off. */
+function guideVelocity(n: { tick: number; length: number; lineId: string }, next: { lineId: string } | undefined, beat: number): number {
+  let v = 0.7;
+  if (n.tick % beat === 0) v += 0.06;
+  if (n.length >= beat) v += 0.04;
+  if (!next || next.lineId !== n.lineId) v -= 0.08;
+  return Math.round(v * 100) / 100;
 }
 
 function desiredNotes(project: Project) {
@@ -211,10 +221,16 @@ export async function previewMelody(lineId: string, melody: MelodyNote[]): Promi
   const pending = { token };
   current = { lineId, startTime: 0, stop: () => { pending.token = {}; } };
   useMelodyPreview.setState({ lineId, startTime: 0 });
-  const bufs = await Promise.all(melody.map((n) => renders.render({
-    instrumentId: ch?.instrumentId ?? MELODY_INSTRUMENT, options: ch?.options, seed: ch?.seed,
-    midi: n.midi, velocity: 0.75, duration: n.beats * spb,
-  }, 'high')));
+  let bufs: AudioBuffer[];
+  try {
+    bufs = await Promise.all(melody.map((n) => renders.render({
+      instrumentId: ch?.instrumentId ?? MELODY_INSTRUMENT, options: ch?.options, seed: ch?.seed,
+      midi: n.midi, velocity: 0.75, duration: n.beats * spb,
+    }, 'high')));
+  } catch (e) {
+    if (pending.token === token) stopMelodyPreview();
+    throw e;
+  }
   if (pending.token !== token) return;
   // A muted guide channel only stops it playing along with the song; the preview stays audible.
   const out = (ch && !ch.mute && mixer.channelInput(ch.id)) || mixer.trackInput('master')!;

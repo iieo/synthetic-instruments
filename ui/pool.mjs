@@ -99,7 +99,13 @@ export class Pool {
         job.reject(new Error(`Zeitüberschreitung nach ${job.timeoutMs / 1000} s`));
         this.next();
       }, job.timeoutMs);
-      w.postMessage(job.task);
+      try {
+        w.postMessage(job.task);
+      } catch (err) {
+        clearTimeout(job.timer);
+        w.job = null;
+        job.reject(err);
+      }
     }
   }
 
@@ -109,6 +115,16 @@ export class Pool {
     this.closed = true;
     for (const job of this.queue) job.reject(new Error('Server wird beendet'));
     this.queue = [];
-    await Promise.all([...this.workers].map((w) => { w.dead = true; return w.terminate(); }));
+    await Promise.all([...this.workers].map((w) => {
+      w.dead = true;
+      const job = w.job;
+      w.job = null;
+      if (job) {
+        clearTimeout(job.timer);
+        job.reject(new Error('Server wird beendet'));
+      }
+      return w.terminate();
+    }));
+    this.workers.clear();
   }
 }

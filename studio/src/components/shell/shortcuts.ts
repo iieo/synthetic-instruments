@@ -182,8 +182,10 @@ function comboMatches(c: KeyCombo, e: KeyEventLike): boolean {
   const got = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (got === want) return true;
   // Alt (macOS Option) changes e.key into a special character; fall back to the physical key.
-  if (/^[a-z]$/.test(want)) return e.code === `Key${want.toUpperCase()}`;
-  if (/^[0-9]$/.test(want)) return e.code === `Digit${want}`;
+  if (e.altKey) {
+    if (/^[a-z]$/.test(want)) return e.code === `Key${want.toUpperCase()}`;
+    if (/^[0-9]$/.test(want)) return e.code === `Digit${want}`;
+  }
   return false;
 }
 

@@ -18,6 +18,7 @@ async function bytesOf(url) {
 }
 
 export function parseWav(bytes) {
+  if (bytes.length < 12) throw new Error('keine WAV-Datei');
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const tag = (o) => String.fromCharCode(bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]);
   if (tag(0) !== 'RIFF' || tag(8) !== 'WAVE') throw new Error('keine WAV-Datei');
@@ -26,7 +27,7 @@ export function parseWav(bytes) {
     const id = tag(o), size = dv.getUint32(o + 4, true);
     if (id === 'fmt ') fmt = { format: dv.getUint16(o + 8, true), channels: dv.getUint16(o + 10, true), rate: dv.getUint32(o + 12, true), bits: dv.getUint16(o + 22, true) };
     else if (id === 'data') {
-      if (!fmt || fmt.format !== 1 || fmt.bits !== 16) throw new Error('nur 16-Bit-PCM wird unterstützt');
+      if (!fmt || fmt.format !== 1 || fmt.bits !== 16 || fmt.channels < 1 || fmt.rate < 1) throw new Error('nur 16-Bit-PCM wird unterstützt');
       const frames = Math.floor(Math.min(size, bytes.length - o - 8) / (2 * fmt.channels));
       const chans = Array.from({ length: fmt.channels }, () => new Int16Array(frames));
       for (let i = 0, p = o + 8; i < frames; i++) for (let c = 0; c < fmt.channels; c++, p += 2) chans[c][i] = dv.getInt16(p, true);
@@ -70,15 +71,15 @@ function play(src, zone, step, gain, hold, rel, outLen) {
   const out = src.chans.map(() => new Float32Array(outLen));
   const k = 1 / 32768;
   const tau = rel > 0 ? rel / 6.9 : 1;
-  let pos = 0, i = 0;
+  let pos = 0, i = 0, wrapped = false;
   for (; i < outLen; i++) {
     const looping = loop && i < hold + rel;
-    if (looping) { while (pos >= loop[1]) pos -= loop[1] - loop[0]; }
+    if (looping) { while (pos >= loop[1]) { pos -= loop[1] - loop[0]; wrapped = true; } }
     else if (pos >= n - 1) break;
     const j = Math.floor(pos), t = pos - j;
     // Inside the loop the neighbours past its end are read from its start.
     const at = (m) => (looping && m >= loop[1] ? m - loop[1] + loop[0] : m < n ? m : n - 1);
-    const jm = j > 0 ? j - 1 : 0, j1 = at(j + 1), j2 = at(j + 2);
+    const jm = wrapped && loop && j === loop[0] ? loop[1] - 1 : j > 0 ? j - 1 : 0, j1 = at(j + 1), j2 = at(j + 2);
     let env = gain;
     if (i >= hold) env *= Math.exp(-(i - hold) / tau);
     for (let c = 0; c < out.length; c++) {
@@ -97,7 +98,8 @@ function play(src, zone, step, gain, hold, rel, outLen) {
 
 /**
  * A chromatic instrument: nearest centre for the note, velocity layer from velocity, pitch by resampling.
- * `ring` instruments let every note sound out; the others stop at `duration` with the map's release.
+ * `ring` instruments let every note sound out; the others stop at `duration` with the map's release
+ * (at least 0.45 s for a decaying zone, 0.25 s for a looped one).
  */
 export function melodic(map, { ring = false } = {}) {
   const centres = [...new Set(map.zones.map((z) => z.c))].sort((a, b) => a - b);
@@ -115,7 +117,9 @@ export function melodic(map, { ring = false } = {}) {
       const src = await load(map, zone);
       const step = 2 ** ((midi - c - (zone.ct || 0) / 100) / 12) * (src.rate / SR);
       const gain = Math.min(2, amp(vel) / zone.lv);
-      const rel = Math.round(Math.max(0.02, map.release) * SR);
+      // Floors under the map's release: a lifted finger or damper lets a decaying string fade over
+      // a few tenths of a second (shorter chops a 16th to a click), a looped tone must not stop dead.
+      const rel = Math.round(Math.max(zone.ls != null ? 0.25 : 0.45, map.release) * SR);
       const natural = Math.ceil(src.chans[0].length / step);
       if (ring) return mono(play(src, zone, step, gain, natural, 0, natural));
       const hold = Math.round(dur * SR);

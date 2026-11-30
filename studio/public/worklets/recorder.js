@@ -13,6 +13,7 @@ class RecorderProcessor extends AudioWorkletProcessor {
     super();
     this.startFrame = -1;
     this.stopFrame = Infinity;
+    this.takeId = 0;
     this.buf = null;
     this.fill = 0;
     this.bufFrame = 0;
@@ -21,12 +22,17 @@ class RecorderProcessor extends AudioWorkletProcessor {
     this.port.onmessage = (e) => {
       const m = e.data;
       if (m.cmd === 'start') {
+        if (this.startFrame >= 0) {
+          this.flush();
+          this.port.postMessage({ type: 'end', takeId: this.takeId });
+        }
+        this.takeId = m.takeId ?? 0;
         this.startFrame = Math.max(currentFrame, atFrame(m.at));
         this.stopFrame = Infinity;
         this.buf = null;
         this.fill = 0;
       } else if (m.cmd === 'stop') {
-        if (this.startFrame < 0) { this.port.postMessage({ type: 'end' }); return; }
+        if (this.startFrame < 0) { this.port.postMessage({ type: 'end', takeId: this.takeId }); return; }
         this.stopFrame = Math.max(currentFrame, atFrame(m.at));
       } else if (m.cmd === 'dispose') {
         this.alive = false;
@@ -37,7 +43,7 @@ class RecorderProcessor extends AudioWorkletProcessor {
   flush() {
     if (!this.buf || this.fill === 0) return;
     const data = this.buf.map((c) => c.slice(0, this.fill));
-    this.port.postMessage({ type: 'chunk', frame: this.bufFrame, data }, data.map((d) => d.buffer));
+    this.port.postMessage({ type: 'chunk', takeId: this.takeId, frame: this.bufFrame, data }, data.map((d) => d.buffer));
     this.buf = null;
     this.fill = 0;
   }
@@ -66,7 +72,7 @@ class RecorderProcessor extends AudioWorkletProcessor {
     }
     if (currentFrame + n >= this.stopFrame) {
       this.flush();
-      this.port.postMessage({ type: 'end' });
+      this.port.postMessage({ type: 'end', takeId: this.takeId });
       this.startFrame = -1;
       this.stopFrame = Infinity;
     }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { getEngine } from '@/lib/audio/engine';
 import type { FxDefinition } from '@/lib/audio/fx/types';
 import type { FxSlot, Id } from '@/lib/model/types';
@@ -16,7 +16,7 @@ const POINTS = 240;
 const HAS_GAIN = new Set([1, 2, 3]);
 
 const xOfF = (f: number, w: number) => (Math.log(f / F_MIN) / Math.log(F_MAX / F_MIN)) * w;
-const fOfX = (x: number, w: number) => F_MIN * Math.pow(F_MAX / F_MIN, Math.max(0, Math.min(1, x / w)));
+const fOfX = (x: number, w: number) => (w <= 0 ? F_MIN : F_MIN * Math.pow(F_MAX / F_MIN, Math.max(0, Math.min(1, x / w))));
 const yOfG = (g: number) => H / 2 - (g / G_MAX) * (H / 2 - 6);
 const gOfY = (y: number) => ((H / 2 - y) / (H / 2 - 6)) * G_MAX;
 
@@ -54,8 +54,10 @@ export default function EqView({ def, slot, trackId }: { def: FxDefinition; slot
     const g = cv?.getContext('2d');
     if (!cv || !g) return;
     const w = cv.clientWidth;
+    if (w <= 0) return;
     const dpr = window.devicePixelRatio || 1;
-    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = H * dpr; }
+    const pw = Math.round(w * dpr), ph = Math.round(H * dpr);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const grid = themeColor('--border');
     g.fillStyle = themeColor('--background');
@@ -139,7 +141,7 @@ export default function EqView({ def, slot, trackId }: { def: FxDefinition; slot
     }
   });
 
-  const hit = (e: React.PointerEvent | React.WheelEvent | React.MouseEvent) => {
+  const hit = (e: React.PointerEvent | React.WheelEvent | React.MouseEvent | WheelEvent) => {
     const r = canvas.current!.getBoundingClientRect();
     const x = e.clientX - r.left, y = e.clientY - r.top;
     let best: number | null = null, bestD = 10;
@@ -149,6 +151,23 @@ export default function EqView({ def, slot, trackId }: { def: FxDefinition; slot
     }
     return { x, y, w: r.width, band: best };
   };
+
+  const wheelRef = useRef<(e: WheelEvent) => void>(() => {});
+  wheelRef.current = (e: WheelEvent) => {
+    const h = hit(e);
+    if (h.band === null) return;
+    e.preventDefault();
+    const id = `b${h.band}Q`;
+    const q = p[id] ?? 0.707;
+    set(id, Math.round(q * (e.deltaY < 0 ? 1.12 : 1 / 1.12) * 1000) / 1000);
+  };
+  useEffect(() => {
+    const cv = canvas.current;
+    if (!cv) return;
+    const onWheel = (e: WheelEvent) => wheelRef.current(e);
+    cv.addEventListener('wheel', onWheel, { passive: false });
+    return () => cv.removeEventListener('wheel', onWheel);
+  }, []);
 
   const move = (n: number, x: number, y: number, w: number) => {
     const vals: Record<string, number> = { [`b${n}Freq`]: Math.round(fOfX(x, w) * 10) / 10 };
@@ -175,20 +194,19 @@ export default function EqView({ def, slot, trackId }: { def: FxDefinition; slot
           move(drag.current, h.x, h.y, h.w);
         }}
         onPointerUp={() => { drag.current = null; }}
-        onWheel={(e) => {
-          const h = hit(e);
-          if (h.band === null) return;
-          const id = `b${h.band}Q`;
-          const q = p[id] ?? 0.707;
-          set(id, Math.round(q * (e.deltaY < 0 ? 1.12 : 1 / 1.12) * 1000) / 1000);
-        }}
+        onPointerCancel={() => { drag.current = null; }}
+        onLostPointerCapture={() => { drag.current = null; }}
         onDoubleClick={(e) => {
           const h = hit(e);
           if (h.band !== null) return;
           const free = Array.from({ length: EQ_BAND_COUNT }, (_, i) => i + 1).find((n) => (p[`b${n}On`] ?? 0) < 0.5);
           if (!free) return;
-          setMany({ [`b${free}Type`]: 2, [`b${free}On`]: 1 }, `add${free}`);
-          move(free, h.x, h.y, h.w);
+          setMany({
+            [`b${free}Type`]: 2,
+            [`b${free}On`]: 1,
+            [`b${free}Freq`]: Math.round(fOfX(h.x, h.w) * 10) / 10,
+            [`b${free}Gain`]: Math.round(gOfY(h.y) * 10) / 10,
+          }, `add${free}`);
         }}
       />
       {!curve && <div className="mt-1 text-xs text-muted-foreground">Kurve nicht verfügbar.</div>}

@@ -60,7 +60,9 @@ export default function StepGraph({ channel: ch, patternId, steps, param, offset
   const pads = !!getInstrument(ch.instrumentId) && isPadInstrument(getInstrument(ch.instrumentId)!);
 
   const at = (e: React.PointerEvent) => {
+    if (!steps.length) return null;
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    if (r.height <= 0) return null;
     const i = Math.max(0, Math.min(steps.length - 1, Math.floor((e.clientX - r.left) / STEP_PITCH)));
     const y = 1 - Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
     let v = spec.min + y * (spec.max - spec.min);
@@ -80,6 +82,7 @@ export default function StepGraph({ channel: ch, patternId, steps, param, offset
 
   const paint = (e: React.PointerEvent, arr: Step[]) => {
     const p = at(e);
+    if (!p) return;
     const prev = last.current;
     // Fill the steps skipped between two pointer events.
     if (prev && prev.i !== p.i) {
@@ -95,7 +98,7 @@ export default function StepGraph({ channel: ch, patternId, steps, param, offset
   };
 
   const down = (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !steps.length) return;
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     last.current = null;
@@ -114,13 +117,18 @@ export default function StepGraph({ channel: ch, patternId, steps, param, offset
     setDraft(null);
     last.current = null;
   };
+  const cancel = () => {
+    setDraft(null);
+    last.current = null;
+  };
 
   if (param === 'midi' && pads) {
     return <div className="py-2 text-xs text-muted-foreground" style={{ marginLeft: offsetLeft }}>Pad-Instrumente haben keine Tonhöhe pro Step.</div>;
   }
 
-  const norm = (v: number) => (v - spec.min) / (spec.max - spec.min);
+  const norm = (v: number) => (v - spec.min) / (spec.max - spec.min || 1);
   const zero = spec.center ? norm(0) : 0;
+  const hoveredStep = hover ? shown[hover.i] : undefined;
 
   return (
     <div className="mb-1 flex flex-col-reverse items-start gap-0.5" style={{ marginLeft: offsetLeft }}>
@@ -130,7 +138,8 @@ export default function StepGraph({ channel: ch, patternId, steps, param, offset
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
-        onPointerCancel={up}
+        onPointerCancel={cancel}
+        onLostPointerCapture={cancel}
         onPointerLeave={() => { if (!draft) setHover(null); }}
       >
         {spec.center && <div className="absolute inset-x-0 h-px bg-border" style={{ bottom: zero * HEIGHT }} />}
@@ -165,8 +174,8 @@ export default function StepGraph({ channel: ch, patternId, steps, param, offset
         })}
       </div>
       <div className="h-4 text-[11px] whitespace-nowrap text-muted-foreground">
-        {hover
-          ? <>Step {hover.i + 1}: <span className="text-foreground">{spec.fmt(valueOf(shown[hover.i], param, spec))}</span></>
+        {hover && hoveredStep
+          ? <>Step {hover.i + 1}: <span className="text-foreground">{spec.fmt(valueOf(hoveredStep, param, spec))}</span></>
           : param === 'midi'
             ? <>{GRAPH_LABEL[param]} der Steps von „{ch.name}“. Höher ziehen spielt den Step höher, Alt: Grundton {noteName(ch.rootMidi)}</>
             : <>{GRAPH_LABEL[param]} der Steps von „{ch.name}“. Ziehen malt, Alt setzt zurück.</>}
@@ -210,7 +219,9 @@ export function NoteGraph({ channel: ch, patternId, notes, stepCount, param, off
   const valueAt = (n: Note) => draft?.get(n.id) ?? noteValue(n, p);
 
   const at = (e: React.PointerEvent) => {
+    if (steps <= 0) return null;
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    if (r.height <= 0) return null;
     const i = Math.max(0, Math.min(steps - 1, Math.floor((e.clientX - r.left) / STEP_PITCH)));
     const y = 1 - Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
     let v = Math.round((spec.min + y * (spec.max - spec.min)) / spec.step) * spec.step;
@@ -222,6 +233,7 @@ export function NoteGraph({ channel: ch, patternId, notes, stepCount, param, off
   };
   const paint = (e: React.PointerEvent, map: Map<string, number>) => {
     const q = at(e);
+    if (!q) return;
     const prev = last.current;
     if (prev && prev.i !== q.i) {
       const dir = Math.sign(q.i - prev.i);
@@ -235,7 +247,7 @@ export function NoteGraph({ channel: ch, patternId, notes, stepCount, param, off
     setHover(q);
   };
   const down = (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || steps <= 0) return;
     e.preventDefault();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     last.current = null;
@@ -258,8 +270,12 @@ export function NoteGraph({ channel: ch, patternId, notes, stepCount, param, off
     setDraft(null);
     last.current = null;
   };
+  const cancel = () => {
+    setDraft(null);
+    last.current = null;
+  };
 
-  const norm = (v: number) => (v - spec.min) / (spec.max - spec.min);
+  const norm = (v: number) => (v - spec.min) / (spec.max - spec.min || 1);
   const zero = spec.center ? norm(0) : 0;
   const hovered = hover ? notes.filter((n) => col(n) === hover.i) : [];
 
@@ -271,7 +287,8 @@ export function NoteGraph({ channel: ch, patternId, notes, stepCount, param, off
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
-        onPointerCancel={up}
+        onPointerCancel={cancel}
+        onLostPointerCapture={cancel}
         onPointerLeave={() => { if (!draft) setHover(null); }}
       >
         {spec.center && <div className="absolute inset-x-0 h-px bg-border" style={{ bottom: zero * HEIGHT }} />}

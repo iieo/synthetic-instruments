@@ -91,12 +91,17 @@ export const delayFx: FxDefinition = {
     };
     routing(undefined, true);
     const retime = (time?: number, ramp = false) => {
-      // Glide (tape-like) instead of a jump: no click when the time changes.
+      // Glide (tape-like) on live edits; scheduled automation anchors with setValueAtTime so linearRamp works.
+      const target = delayTime();
       for (const l of [A, B]) {
-        if (ramp && time !== undefined) { l.d.delayTime.linearRampToValueAtTime(delayTime(), time); continue; }
-        const at = time ?? ctx.currentTime;
+        if (time !== undefined) {
+          if (ramp) l.d.delayTime.linearRampToValueAtTime(target, time);
+          else l.d.delayTime.setValueAtTime(target, time);
+          continue;
+        }
+        const at = ctx.currentTime;
         l.d.delayTime.cancelScheduledValues(at);
-        l.d.delayTime.setTargetAtTime(delayTime(), at, 0.04);
+        l.d.delayTime.setTargetAtTime(target, at, 0.04);
       }
     };
 

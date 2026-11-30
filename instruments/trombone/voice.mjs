@@ -100,7 +100,7 @@ export function play({ plan, v0, v1, duration, seed, vibrato, tongue, muteFilter
   const nAlpha = 1 - Math.exp(-1 / (0.012 * RS));
   for (let i = 0; i < total; i++) {
     const t = i / RS;
-    const vNow = clampV(v0 + (v1 - v0) * smooth(t / duration));
+    const vNow = clampV(v0 + (v1 - v0) * (duration > 0 ? smooth(t / duration) : 1));
     if (i % BLOCK === 0) {
       cA = cB;
       cB = ctl((i + BLOCK) / RS, vNow);

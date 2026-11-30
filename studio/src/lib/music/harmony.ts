@@ -123,7 +123,7 @@ export function parseRoman(rn: string, tonic: number, scaleId = 'major', flats?:
   return makeChord(root, quality, undefined, useFlats);
 }
 
-const isRomanToken = (s: string) => /^[b#♭♯]?(VII|VI|V|IV|III|II|I|vii|vi|v|iv|iii|ii|i)(°|º|ø|\+)?[^A-Za-z]*(maj|sus|add|M)?[0-9]*(\/.*)?$/.test(s.trim());
+const isRomanToken = (s: string) => /^[b#♭♯]?(VII|VI|V|IV|III|II|I|vii|vi|v|iv|iii|ii|i)(°|º|ø|\+)?[^A-Za-z]*(maj|sus|add|M)?[0-9]*([b#][0-9]+)?(\/.*)?$/.test(s.trim());
 
 /** Splits "i VI III VII", "Am7 | Fmaj7 | C/E | G6" or "I–V–vi–IV" into tokens. */
 export const progressionTokens = (s: string): string[] => s.split(/[\s|,–—]+|\s-\s/).map((x) => x.trim()).filter(Boolean);
@@ -506,7 +506,10 @@ export function makeBassline(chords: BassChord[], opts: BassOptions): NoteLike[]
           const nextT = hits[k + 1] ?? end;
           add(t, nextT - t, r, k === 0 ? velocity : velocity * 0.9);
         });
-        if (next !== null && next !== r) add(end - 2 * S, 2 * S, next, velocity, { slide: true });
+        if (next !== null && next !== r && bc.length >= S) {
+          const glideLen = Math.min(2 * S, bc.length);
+          add(end - glideLen, glideLen, next, velocity, { slide: true });
+        }
         break;
       }
       case 'pedal': {

@@ -30,9 +30,16 @@ export default function WindowFrame({ id, title, icon: Icon, children }: { id: s
         setRect(id, { w: Math.max(MIN_W, Math.min(maxW, start.w + dx)), h: Math.max(MIN_H, Math.min(maxH, start.h + dy)) });
       }
     };
-    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); };
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      el.removeEventListener('lostpointercapture', up);
+    };
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
   };
 
   const style = w.maximized ? { left: 0, top: 0, right: 0, bottom: 0, zIndex: w.z } : { left: w.x, top: w.y, width: w.w, height: w.h, zIndex: w.z };
