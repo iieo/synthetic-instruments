@@ -19,7 +19,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { AiMenuButton, openInlineAt, type AiItem } from '../pianoroll/AiMenu';
 import { TOOLBAR_ROW, onToolbarWheel } from '../pianoroll/Toolbar';
 
-const STEP_COUNTS = [16, 32, 64];
+const STEP_COUNTS = [16, 32, 64, 128, 256];
 
 /** Header of the Channel Rack: current pattern (picked in the title bar), step count, AI and rarely used pattern actions. */
 export default function PatternBar({ pattern, children }: { pattern: Pattern; children?: React.ReactNode }) {

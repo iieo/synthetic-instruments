@@ -241,7 +241,7 @@ function SlotEditor({ def, slot: raw, track }: { def: FxDefinition; slot: FxSlot
       {def.sidechain && <Badge variant="outline" className="self-start text-2xs">Sidechain-fähig</Badge>}
 
       {def.type === 'eq' && <EqView def={def} slot={slot} trackId={track.id} />}
-      {(def.type === 'compressor' || def.type === 'limiter') && <DynamicsView slot={slot} trackId={track.id} curve={def.type === 'compressor'} />}
+      {(def.type === 'compressor' || def.type === 'limiter' || def.type === 'noise-gate' || def.type === 'deesser') && <DynamicsView slot={slot} trackId={track.id} curve={def.type === 'compressor'} />}
       {def.type === 'autotune' && <AutotuneView def={def} slot={slot} trackId={track.id} />}
 
       {def.type === 'eq' ? (

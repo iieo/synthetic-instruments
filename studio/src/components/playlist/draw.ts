@@ -227,7 +227,7 @@ function drawClip(ctx: CanvasRenderingContext2D, s: Scene, clip: Clip, r: Rect, 
           for (let i = 0; i < ev.length; i += 3) {
             const st = base + ev[i];
             if (st + ev[i + 1] < vis0 || st > vis1) continue;
-            ctx.fillRect(st * ppt, y0 + ev[i + 2] * rowH, Math.max(1, ev[i + 1] * ppt - 1), Math.max(1, rowH - 1));
+            ctx.fillRect(st * ppt, y0 + ev[i + 2] * rowH, Math.max(1, ev[i + 1] * ppt - 1), rowH >= 3 ? rowH - 1 : Math.max(1.5, rowH));
           }
         }
       }

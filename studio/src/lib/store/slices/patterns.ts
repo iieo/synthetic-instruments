@@ -1,6 +1,6 @@
 import type { Draft } from 'immer';
 import { createPattern, emptyChannelData, emptyStep, newId } from '../../model/defaults';
-import type { Id, Note, Pattern, Project, Step } from '../../model/types';
+import { MAX_PATTERN_STEPS, type Id, type Note, type Pattern, type Project, type Step } from '../../model/types';
 import { applyNoteOp as runNoteOp, stampChord as chordStamp, type ChordStampOptions, type NoteLike, type NoteOp } from '../../music/ops';
 import { fillSteps as fill, rotateSteps as rotate } from '../../music/steps';
 import type { Commit, GetFn } from '../history';
@@ -89,6 +89,7 @@ export const patternsSlice = (commit: Commit, get: GetFn<StudioState>): Patterns
     const src = get().project.patterns.find((x) => x.id === id);
     if (!src) return null;
     const copy: Pattern = { ...structuredClone(src), id: newId('pat'), name: `${src.name} 2` };
+    delete copy.splitOf;
     for (const d of Object.values(copy.data)) for (const n of d.notes) n.id = newId('n');
     commit(`clonePattern:${copy.id}`, (p) => { p.patterns.push(copy); });
     return copy.id;
@@ -96,7 +97,7 @@ export const patternsSlice = (commit: Commit, get: GetFn<StudioState>): Patterns
   setPatternStepCount: (id, stepCount) => commit(`setPatternStepCount:${id}`, (p) => {
     const pat = p.patterns.find((x) => x.id === id);
     if (!pat) return;
-    pat.stepCount = Math.max(1, Math.min(128, Math.round(stepCount)));
+    pat.stepCount = Math.max(1, Math.min(MAX_PATTERN_STEPS, Math.round(stepCount)));
     for (const d of Object.values(pat.data)) {
       while (d.steps.length < pat.stepCount) d.steps.push(emptyStep());
       d.steps.length = pat.stepCount;

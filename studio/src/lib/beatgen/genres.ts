@@ -455,6 +455,45 @@ export const GENRE_PROFILES: Record<GenreId, GenreProfile> = {
     mix: { ...MIX_HIPHOP, fx: [...MIX_HIPHOP.fx, { group: 'music', type: 'delay', mix: 0.12 }] },
   },
 
+  rock: {
+    id: 'rock', name: 'Rock', bpmRange: [100, 150], bpmDefault: 124, defaultKey: 'E', defaultScale: 'minor',
+    description: 'Backbeat mit Achtel-Hi-Hats, Crash auf den Teilanfängen und Tom-Fill, verzerrte Gitarrenakkorde und Achtelbass.',
+    swing: [0, 0], timeSig: { num: 4, den: 4 }, fourOnFloor: false,
+    drums: [
+      { key: 'kick', name: 'Kick', src: [k('drums', 'kick')], bars: ['X.......x.x.....', 'X.......X.......', 'X.....x.x.x.....'], vol: 0.9 },
+      { key: 'snare', name: 'Snare', src: [k('drums', 'snare')], bars: [BACK, '....X.......X..g'], vol: 0.85, fill: true },
+      { key: 'hat', name: 'Hi-Hat', src: [k('drums', 'hihatClosed')], bars: ['X.x.X.x.X.x.X.x.', HATS8], vol: 0.45, pan: 0.15, cut: 1 },
+      { key: 'hatO', name: 'Open Hat', src: [k('drums', 'hihatOpen')], bars: ['..............o.'], vol: 0.4, pan: 0.15, minCx: 0.5, cut: 1 },
+      { key: 'perc', name: 'Toms', src: [k('drums', 'tomMid'), k('delta-drums', 'tom-low')], bars: ['........................................................xxxX....'], vol: 0.7, pan: -0.1 },
+      crash,
+    ],
+    bass: { style: 'pattern', src: [k('babyblue-bass', undefined, undefined, 2), k('growlybass'), k('bass', undefined, { style: 'electric' })], rhythms: ['x-x-x-x-x-x-x-x-', 'x-x-x-x-x-x-x.x.'], center: 40, vol: 0.75, approach: true },
+    chords: { src: [k('electric-guitar', undefined, { preset: 'crunch' }, 3), k('fp-eguitar-dist'), k('gm-overdrive-guitar')], rhythms: ['x-x-x-x-x-x-x-x-', 'x-------x-------', 'x--x--x-x--x--x-'], size: 3, center: 55, vol: 0.5 },
+    melody: { src: [k('electric-guitar', undefined, { preset: 'lead' }, 2), k('fp-eguitar-clean')], rhythms: ['x.x.x-..x.x.x---', 'x-x-x-x-x---....'], center: 67, motifBars: 2, vol: 0.45 },
+    progressions: { minor: [['i', 'VII', 'VI', 'VII'], ['i', 'VI', 'III', 'VII'], ['i', 'iv', 'VII', 'i']], major: [['I', 'IV', 'V', 'IV'], ['I', 'V', 'vi', 'IV'], ['I', 'bVII', 'IV', 'I']] },
+    arrangement: ARR_POP, labels: { verse: 'Strophe', build: 'Pre-Chorus', drop: 'Refrain', break: 'Bridge' },
+    mix: { fx: [{ group: 'drums', type: 'compressor' }, { group: 'music', type: 'reverb', mix: 0.12 }, { group: 'master', type: 'limiter' }], volumes: { drums: 0.85, bass: 0.8, music: 0.7 }, sidechain: false },
+  },
+
+  indie: {
+    id: 'indie', name: 'Indie / Garage', bpmRange: [110, 165], bpmDefault: 140, defaultKey: 'D', defaultScale: 'major',
+    description: 'Trockener, tighter Garage-Groove: Kick auf 1 und 3 mit Pushes, 16tel-Hi-Hats mit Achtel-Akzenten, offene Hat am Ende von Takt 4, hohe enge Gitarren-Dreiklänge in Achteln, Achtelbass und ein Staccato-Lead.',
+    swing: [0, 0], timeSig: { num: 4, den: 4 }, fourOnFloor: false,
+    drums: [
+      { key: 'kick', name: 'Kick', src: [k('drums', 'kick')], bars: ['X.......X.....x.', 'X.......X.x.....', 'X.....x.X.......'], vol: 0.85 },
+      { key: 'snare', name: 'Snare', src: [k('drums', 'snare')], bars: [BACK], vol: 0.8 },
+      { key: 'hat', name: 'Hi-Hat', src: [k('drums', 'hihatClosed')], bars: ['XxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxXxX.'], vol: 0.4, pan: 0.15, cut: 1 },
+      { key: 'hatO', name: 'Open Hat', src: [k('drums', 'hihatOpen')], bars: ['...............................................................x'], vol: 0.4, pan: 0.15, cut: 1 },
+      crash,
+    ],
+    bass: { style: 'pattern', src: [k('babyblue-bass', undefined, undefined, 2), k('growlybass'), k('bass', undefined, { style: 'electric' })], rhythms: ['x-x-x-x-x-x-x-x-', 'x.x.x.x.x.x.x.x.'], center: 40, vol: 0.75 },
+    chords: { src: [k('electric-guitar', undefined, { preset: 'clean' }, 3), k('fp-eguitar-clean'), k('shiny-guitar')], rhythms: ['x.x.x.x.x.x.x.x.', 'x-x-x-x-x-x-x-x-'], size: 3, center: 67, vol: 0.45, pan: -0.2 },
+    melody: { src: [k('electric-guitar', undefined, { preset: 'crunch' }, 2), k('fp-eguitar-clean')], rhythms: ['x.x.x.x.x.x.x...', 'x.xx.x.xx.x.x...', 'x.x.x...x.x.x.x.'], center: 71, motifBars: 2, vol: 0.45, pan: 0.2 },
+    progressions: { minor: [['i', 'VI', 'III', 'VII'], ['i', 'iv', 'VI', 'V']], major: [['I', 'vi', 'IV', 'V'], ['I', 'iii', 'IV', 'V'], ['vi', 'IV', 'I', 'V']] },
+    arrangement: ARR_POP, labels: { verse: 'Strophe', build: 'Pre-Chorus', drop: 'Refrain', break: 'Bridge' },
+    mix: { fx: [{ group: 'drums', type: 'compressor' }, { group: 'music', type: 'reverb', mix: 0.08 }, { group: 'master', type: 'limiter' }], volumes: { drums: 0.85, bass: 0.8, music: 0.7 }, sidechain: false },
+  },
+
   chiptune: {
     id: 'chiptune', name: 'Chiptune', bpmRange: [130, 160], bpmDefault: 145, defaultKey: 'C', defaultScale: 'major',
     description: '8-Bit wie auf alten Konsolen: Pulswellen-Lead, Dreiecks-Bass, Arpeggien und Delta-Drums.',

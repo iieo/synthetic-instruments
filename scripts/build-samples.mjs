@@ -283,12 +283,59 @@ function openUrl(libId, lib) {
     readText: (p) => { if (!known.has(p)) throw new Error(`${p} fehlt in ${name}`); return readFileSync(join(root, p), 'utf8'); } };
 }
 
+// Where each allowed Creative Commons license lives; a sound page must link exactly this one.
+const CC_PATH = { 'CC0-1.0': 'publicdomain/zero/1.0', 'CC-BY-3.0': 'licenses/by/3.0', 'CC-BY-4.0': 'licenses/by/4.0' };
+
+// Single files from a sound archive such as Freesound, each pinned by SHA-256: { type: 'files', licenseUrl,
+// licenseSha256?, files: [{ path, url, sha256, page? }] }. `page` is the public page of the recording: its
+// license link must be the library's license and no other, so every file is checked on its own, not
+// only the library. Pages are read without logging in.
+function openFiles(libId, lib) {
+  const s = lib.source;
+  if (!s.licenseUrl || !Array.isArray(s.files) || !s.files.length) throw new Error(`${libId}: source braucht licenseUrl und files`);
+  const dir = join(CACHE, `files__${libId}`);
+  const licensePath = join(dir, 'LICENSE');
+  withLock(dir, () => download(s.licenseUrl, licensePath));
+  const licenseText = readFileSync(licensePath, 'utf8');
+  if (s.licenseSha256 && sha256Of(licensePath) !== s.licenseSha256.toLowerCase()) throw new Error(`${libId}: die Lizenzdatei unter ${s.licenseUrl} hat sich geändert (SHA-256 passt nicht)`);
+  const verified = checkLicense(libId, lib, licenseText, null);
+  const want = CC_PATH[lib.license];
+  const root = join(dir, 'files');
+  let pages = 0;
+  for (const f of s.files) {
+    if (!f.path || !f.url || !/^[0-9a-f]{64}$/i.test(f.sha256 || '')) throw new Error(`${libId}: jede Datei braucht path, url und sha256`);
+    if (f.page) {
+      if (!want) throw new Error(`${libId}: Seitenprüfung gibt es nur für Creative-Commons-Lizenzen`);
+      const r = spawnSync('curl', ['-sfL', '--retry', '2', '--max-time', '60', '-A', 'Mozilla/5.0', f.page], { encoding: 'utf8', maxBuffer: 1 << 26 });
+      if (r.status !== 0) throw new Error(`${libId}: Seite ${f.page} nicht lesbar (curl ${r.status})`);
+      const found = [...new Set([...r.stdout.matchAll(/creativecommons\.org\/((?:licenses|publicdomain)\/[a-z-]+\/[0-9.]+)/g)].map((m) => m[1]))];
+      if (found.length !== 1 || found[0] !== want) throw new Error(`${libId}: ${f.page} nennt ${found.join(', ') || 'keine Lizenz'}, erwartet ${want}`);
+      pages++;
+    }
+    const file = join(root, f.path);
+    withLock(dir, () => {
+      if (existsSync(file) && sha256Of(file) === f.sha256.toLowerCase()) return;
+      console.log(`  ${libId}: lade ${f.url}`);
+      download(f.url, file);
+      const got = sha256Of(file);
+      if (got !== f.sha256.toLowerCase()) { rmSync(file, { force: true }); throw new Error(`${libId}: SHA-256 von ${f.path} ist ${got}, erwartet ${f.sha256}. Die Datei wurde gelöscht.`); }
+    });
+  }
+  const files = s.files.map((f) => f.path).sort();
+  const known = new Set(files);
+  const hosts = [...new Set(s.files.map((f) => new URL(f.url).host))].join(', ');
+  return { kind: 'files', dir: root, files, label: `${files.length} Einzeldateien von ${hosts}`, where: `${files.length} Einzeldateien von ${hosts}`,
+    licensePath, licenseText, verified: `${verified}${pages ? `, Lizenz auf ${pages} von ${files.length} Quellseiten einzeln geprüft` : ''}`,
+    fetch: (paths) => { for (const p of paths) if (!known.has(p)) throw new Error(`${p} fehlt in ${libId}`); },
+    readText: (p) => { if (!known.has(p)) throw new Error(`${p} fehlt in ${libId}`); return readFileSync(join(root, p), 'utf8'); } };
+}
+
 const sources = new Map();
 function openSource(libId) {
   if (sources.has(libId)) return sources.get(libId);
   const lib = LIBRARIES[libId];
   if (!lib) throw new Error(`Bibliothek ${libId} fehlt in ui/libraries`);
-  const src = lib.source?.type === 'url' ? openUrl(libId, lib) : lib.repo ? openRepo(libId, lib) : null;
+  const src = lib.source?.type === 'url' ? openUrl(libId, lib) : lib.source?.type === 'files' ? openFiles(libId, lib) : lib.repo ? openRepo(libId, lib) : null;
   if (!src) throw new Error(`${libId}: weder repo noch source mit type 'url' eingetragen`);
   sources.set(libId, src);
   return src;
@@ -390,7 +437,7 @@ function onsetOf(x) {
 // Sustain loop: loop end in the steady part, loop start about `len` earlier where the waveform
 // matches best; the last `xf` samples before the loop end are crossfaded into the samples before
 // the loop start, so the jump back is seamless.
-function makeLoop(chans, onset, maxEnd, period) {
+function makeLoop(chans, onset, maxEnd, period, opts = {}) {
   const x = mono(chans);
   const hop = 441, env = envelope(x, hop);
   const k0 = Math.ceil((onset + 0.35 * SR) / hop);
@@ -401,9 +448,9 @@ function makeLoop(chans, onset, maxEnd, period) {
   while (kEnd > k0 && env[kEnd] < 0.55 * med) kEnd--;
   const end = Math.min(kEnd * hop, maxEnd);
   const minStart = onset + Math.round(0.3 * SR);
-  const len = Math.min(Math.round(1.2 * SR), end - minStart - Math.round(0.1 * SR));
+  const len = Math.min(Math.round((opts.len ?? 1.2) * SR), end - minStart - Math.round(0.1 * SR));
   if (len < 0.3 * SR) return null;
-  const N = 2048, xf = Math.min(Math.round(0.12 * SR), len >> 1);
+  const N = 2048, xf = Math.min(Math.round((opts.xf ?? 0.12) * SR), len >> 1);
   const target = end - len, span = Math.round(Math.min(0.08 * SR, len / 4));
   let best = target, bestC = -2;
   const corr = (s) => {
@@ -502,7 +549,7 @@ function loadSource(def, src, files, channels) {
       mix[c] = m;
     }
   }
-  return mix;
+  return def.process ? def.process(mix, { SR, path: pathsOf(files).join(' + ') }) : mix;
 }
 
 function hashOf(buf) { return createHash('sha1').update(buf).digest('hex').slice(0, 10); }
@@ -609,7 +656,11 @@ function buildMelodic(def, src, log) {
     if (def.detectCenter && g.detected) g.nominal = Math.round(69 + 12 * Math.log2(g.detected / 440));
   }
   // The naming convention (which octave is C4) differs between libraries: shift by the octave most zones agree on.
-  if (!def.detectCenter) {
+  // A chord without third (root, fifth, octave) measures an octave low: its common period is that of
+  // the note below the root. Chord zones are named by their root, so the detected pitch is only folded
+  // into the octave of the name, for the fine tuning.
+  if (def.chords) for (const g of groups) if (g.detected) g.detected *= 2 ** -Math.round(Math.log2(g.detected / hz(g.nominal)));
+  if (!def.detectCenter && !def.chords) {
     const votes = {};
     for (const g of groups) if (g.detected) {
       const k = Math.round(Math.log2(g.detected / hz(g.nominal)));
@@ -641,12 +692,12 @@ function buildMelodic(def, src, log) {
       const db = LAYER_DB[rendered.length][li];
       const xr = mono(r.chans);
       const pk = peakOf(r.chans) + 1e-9;
-      const g1 = Math.min((TARGET_RMS / (rmsOf(xr, 0, Math.min(xr.length, Math.round(0.5 * SR))) + 1e-9)) * 10 ** (db / 20), MAX_PEAK / pk);
+      const g1 = Math.min((TARGET_RMS / (rmsOf(xr, 0, Math.min(xr.length, Math.round(0.5 * SR))) + 1e-9)) * 10 ** ((db + (def.gainDb ?? 0)) / 20), MAX_PEAK / pk);
       for (const ch of r.chans) for (let i = 0; i < ch.length; i++) ch[i] *= g1;
       let loop = null;
       if (def.mode === 'sustain') {
         const maxEnd = Math.round(def.maxLen(nominal) * SR);
-        loop = makeLoop(r.chans, 0, Math.min(maxEnd, r.chans[0].length), null);
+        loop = makeLoop(r.chans, 0, Math.min(maxEnd, r.chans[0].length), null, def.loop);
         if (loop) r.chans = r.chans.map((ch) => ch.slice(0, loop.end));
         else { r.chans = r.chans.map((ch) => ch.slice(0, Math.min(ch.length, maxEnd))); fadeOut(r.chans, 0.15); log(`  ${def.id} ${midiName(nominal)}: keine Schleife gefunden`); }
       } else fadeOut(r.chans, r.truncated ? 0.35 : 0.05);
@@ -657,7 +708,8 @@ function buildMelodic(def, src, log) {
     });
   }
   const cs = zones.map((z) => z.center);
-  def.finalRange = [Math.max(def.range[0], Math.min(...cs) - 5), Math.min(def.range[1], Math.max(...cs) + 5)];
+  const reach = def.reach ?? 5;
+  def.finalRange = [Math.max(def.range[0], Math.min(...cs) - reach), Math.min(def.range[1], Math.max(...cs) + reach)];
   log(`  ${def.id}: Stützpunkte ${[...new Set(cs)].map(midiName).join(' ')}, Umfang ${def.finalRange.map(midiName).join('-')}`);
   return zones;
 }
@@ -679,7 +731,7 @@ function buildDrums(def, src) {
     });
     rendered.forEach((r) => {
       const db = LAYER_DB[layers][r.layer];
-      const g = (MAX_PEAK / (peakOf(r.chans) + 1e-9)) * 10 ** (db / 20);
+      const g = (MAX_PEAK / (peakOf(r.chans) + 1e-9)) * 10 ** ((db + (def.gainDb ?? 0) + (pad.gainDb ?? 0)) / 20);
       for (const ch of r.chans) for (let i = 0; i < ch.length; i++) ch[i] *= g;
       fadeOut(r.chans, r.truncated ? Math.min(0.4, pad.maxLen / 3) : 0.03);
       const name = `${pad.id}_${r.layer + 1}_${r.rr + 1}.wav`;
@@ -732,6 +784,7 @@ const PROCESSING = [
   'Overheads zusammengemischt. Die Tonhöhe jedes Stützpunkts wurde gemessen, Abweichungen stehen als Feinstimmung in der Zonenkarte.',
 ];
 const sourceLine = (src) => (src.kind === 'github' ? `Repository: ${src.where} (Commit ${src.commit})`
+  : src.kind === 'files' ? `Einzeldownloads: ${src.where}, jede Datei per SHA-256 geprüft (Adressen und Prüfsummen in ui/libraries)`
   : `Download: ${src.where} (SHA-256 ${src.sha256})${src.licenseRepo ? `, Lizenz aus ${src.licenseRepo}` : ''}`);
 const licenseLink = (lib) => { const l = LICENSES[lib.license]; return `[${l.name}](${l.url}) (${lib.license})`; };
 const fence = (text) => { const f = text.includes('```') ? '~~~~' : '```'; return [f + 'text', text.trimEnd(), f]; };
@@ -853,9 +906,12 @@ function sourceFromDisk(libId, ids, why) {
     if (!licenseText && existsSync(join(dir, 'LICENSE'))) licenseText = readFileSync(join(dir, 'LICENSE'), 'utf8');
     const gh = /^Repository: (\S+) \(Commit ([0-9a-f]+)\)$/m.exec(readme);
     const dl = /^Download: (.+) \(SHA-256 ([0-9a-f]{64})\)(?:, Lizenz aus (.+))?$/m.exec(readme);
+    const fl = /^Einzeldownloads: (.+), jede Datei per SHA-256 geprüft/m.exec(readme);
     if (!src && gh) src = { kind: 'github', where: gh[1], commit: gh[2] };
+    if (!src && fl) src = { kind: 'files', where: fl[1] };
     if (!src && dl) src = { kind: 'url', where: dl[1], sha256: dl[2], licenseRepo: dl[3] ?? null };
   }
+  if (!src && lib.source?.type === 'files') src = { kind: 'files', where: `${lib.source.files.length} Einzeldateien` };
   if (!src) src = lib.source?.type === 'url'
     ? { kind: 'url', where: (lib.source.urls ?? [lib.source.url]).join(' + '), sha256: lib.source.sha256, licenseRepo: lib.source.repo ? `https://github.com/${lib.source.repo}` : null }
     : { kind: 'github', where: `https://github.com/${lib.repo}`, commit: 'unbekannt' };

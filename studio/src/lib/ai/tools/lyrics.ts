@@ -6,10 +6,11 @@ import { noteName, parseNote } from '../../music/theory';
 import { KEY_SCALE_STEPS } from '../../audio/keys';
 import { getProject, useStudio } from '../../store';
 import { useWindows } from '../../../components/shell/windows';
-import { arr, bool, nullable, num, obj, oneOf, str } from '../schema';
+import { arr, bool, int, nullable, num, obj, oneOf, str } from '../schema';
 import { defineTool } from './types';
 
 type LineIn = {
+  index: number | null;
   bar: number | null;
   bars: number | null;
   text: string;
@@ -27,7 +28,7 @@ type SectionIn = {
 };
 
 type WriteLyricsIn = {
-  mode: 'replace' | 'update_section';
+  mode: 'replace' | 'update_section' | 'update_lines';
   title: string | null;
   language: string | null;
   style: string | null;
@@ -62,6 +63,48 @@ function melodyWarnings(lyrics: SongLyrics, beatsPerBar: number): string[] {
     }
   }
   return out;
+}
+
+/** Fills null fields of a rewritten section from the stored one, so bars, length and delivery stay unless given. */
+function inheritSection(s: SectionIn, old: LyricSection | undefined): SectionIn {
+  if (!old) return s;
+  return {
+    ...s,
+    start_bar: s.start_bar ?? old.startBar ?? null,
+    bars: s.bars ?? old.bars ?? null,
+    delivery: s.delivery ?? old.delivery ?? null,
+  };
+}
+
+/** Replaces single lines of stored sections by their 1-based index; null bar/bars keep the old placement. */
+function updateLines(prev: SongLyrics, incoming: SectionIn[]): LyricSection[] {
+  const next = prev.sections.map((s) => ({ ...s, lines: s.lines.map((l) => ({ ...l })) }));
+  for (const sIn of incoming) {
+    const sec = next.find((x) => x.name.toLowerCase() === sIn.name.trim().toLowerCase());
+    if (!sec) throw new Error(`update_lines: Teil „${sIn.name}“ gibt es nicht (vorhanden: ${next.map((x) => x.name).join(', ')})`);
+    if (!sIn.lines.length) throw new Error(`update_lines: Teil „${sec.name}“ ohne Zeilen`);
+    if (sIn.delivery?.trim()) sec.delivery = sIn.delivery.trim();
+    for (const ln of sIn.lines) {
+      const idx = ln.index;
+      if (idx === null || !Number.isInteger(idx) || idx < 1 || idx > sec.lines.length) {
+        throw new Error(`update_lines: Teil „${sec.name}“ braucht index 1 bis ${sec.lines.length} je Zeile (war ${idx})`);
+      }
+      const old = sec.lines[idx - 1];
+      const bar = ln.bar ?? old.bar;
+      const bars = ln.bars ?? old.bars;
+      const melody = toMelody(ln.melody, `${sec.name}, Zeile ${idx}`);
+      sec.lines[idx - 1] = {
+        id: `ln_${nanoid(6)}`,
+        ...(bar !== undefined ? { bar } : {}),
+        ...(bars !== undefined ? { bars } : {}),
+        text: ln.text,
+        ...(ln.cue?.trim() ? { cue: ln.cue.trim() } : {}),
+        ...(ln.chords?.trim() ? { chords: ln.chords.trim() } : old.chords ? { chords: old.chords } : {}),
+        ...(melody ? { melody } : {}),
+      };
+    }
+  }
+  return next;
 }
 
 function toSection(s: SectionIn): LyricSection {
@@ -107,10 +150,10 @@ const getLyrics = defineTool<Record<string, never>>({
 
 const writeLyrics = defineTool<WriteLyricsIn>({
   name: 'write_lyrics',
-  description: 'Schreibt oder aktualisiert den strukturierten Songtext des Projekts für den Live-Teleprompter zum Einsingen. Jede Sektion und Zeile bekommt Taktnummern (bar, bars passend zum Arrangement in der Playlist), optionale Akkord-Hinweise (chords), Gesangs-/Flow-Regie (cue, delivery) und die Gesangsmelodie (melody: jede Silbe mit Ton, Einsatz und Länge in Schlägen, damit der Sänger weiß, was er singen muss). mode "replace" ersetzt den gesamten Text; "update_section" ersetzt nur Sektionen mit gleichem Namen (oder hängt neue an). open_panel true öffnet den Songtext-Tab direkt im Arbeitsbereich.',
+  description: 'Schreibt oder aktualisiert den strukturierten Songtext des Projekts für den Live-Teleprompter zum Einsingen. Jede Sektion und Zeile bekommt Taktnummern (bar, bars passend zum Arrangement in der Playlist), optionale Akkord-Hinweise (chords), Gesangs-/Flow-Regie (cue, delivery) und die Gesangsmelodie (melody: jede Silbe mit Ton, Einsatz und Länge in Schlägen, damit der Sänger weiß, was er singen muss). mode "replace" ersetzt den gesamten Text; "update_section" ersetzt nur Sektionen mit gleichem Namen (oder hängt neue an; start_bar, bars und delivery null = wie bisher); "update_lines" ersetzt nur einzelne Zeilen: je Sektion der Name eines vorhandenen Teils und nur die neuen Zeilen mit index (1-basierte Position im Teil), bar und bars null = Platz der alten Zeile. open_panel true öffnet den Songtext-Tab direkt im Arbeitsbereich. Lange Texte in Etappen speichern, sonst wird die Antwort an der Längengrenze abgeschnitten und nichts kommt an: ein Aufruf mit höchstens 3 Sektionen (oder rund 24 Zeilen mit Melodie) mode "replace" für die ersten Teile, danach je Aufruf ein bis drei weitere Sektionen mit mode "update_section" in Songreihenfolge. Das gilt besonders für Rap mit dichten Strophen und Melodie je Silbe.',
   mutating: true,
   schema: obj({
-    mode: oneOf(['replace', 'update_section']),
+    mode: oneOf(['replace', 'update_section', 'update_lines']),
     title: nullable(str('Songtitel; bei update_section null für unverändert')),
     language: nullable(str('Sprache, z. B. "de" oder "en"; Standard "de"')),
     style: nullable(str('Gesangsstil, z. B. "Gesang", "Rap", "Gesang + Rap", "Spoken Word"')),
@@ -122,6 +165,7 @@ const writeLyrics = defineTool<WriteLyricsIn>({
       bars: nullable(num('Länge der Sektion in Takten')),
       delivery: nullable(str('Regie für die Sektion, z. B. "Ruhig, nah am Mikro, halblaut"')),
       lines: arr(obj({
+        index: nullable(int('Nur bei mode "update_lines": 1-basierte Position der Zeile im Teil, die ersetzt wird; sonst null')),
         bar: nullable(num('Starttakt der Zeile (1-basiert); null: automatisch fortlaufend')),
         bars: nullable(num('Dauer der Zeile in Takten, z. B. 1, 2 oder 4; Standard 2')),
         text: str('Die zu singende Textzeile (Ad-libs in Klammern, z. B. "(yeah)")'),
@@ -139,15 +183,23 @@ const writeLyrics = defineTool<WriteLyricsIn>({
     melody_track: bool('Gesangsmelodie als Spur "Gesangsmelodie" in den Song legen (spielt im Song-Modus mit, im Piano Roll bearbeitbar). Bei neuen Melodien true.'),
   }),
   describe: (i) => [
-    i.mode === 'replace' ? `Songtext schreiben${i.title ? `: „${i.title}“` : ''}` : `Songtext-Teil aktualisieren (${i.sections.map((s) => s.name).join(', ')})`,
+    i.mode === 'replace'
+      ? `Songtext schreiben${i.title ? `: „${i.title}“` : ''}`
+      : i.mode === 'update_lines'
+        ? `Songtext-Zeilen ersetzen (${i.sections.map((s) => `${s.name} ${s.lines.map((l) => l.index ?? '?').join('/')}`).join(', ')})`
+        : `Songtext-Teil aktualisieren (${i.sections.map((s) => s.name).join(', ')})`,
     `${i.sections.length} ${i.sections.length === 1 ? 'Teil' : 'Teile'}, ${i.sections.reduce((n, s) => n + s.lines.length, 0)} Zeilen`,
   ],
   run: (i) => {
     if (!i.sections.length) throw new Error('Mindestens eine Sektion angeben');
     const prev = getProject().lyrics ?? null;
-    const incoming = i.sections.map(toSection);
     let nextSections: LyricSection[];
-    if (i.mode === 'update_section' && prev) {
+    if (i.mode === 'update_lines') {
+      if (!prev?.sections.length) throw new Error('update_lines braucht einen vorhandenen Songtext; schreib ihn zuerst mit mode "replace"');
+      nextSections = updateLines(prev, i.sections);
+    } else if (i.mode === 'update_section' && prev) {
+      const byName = (n: string) => prev.sections.find((x) => x.name.toLowerCase() === n.trim().toLowerCase());
+      const incoming = i.sections.map((s) => toSection(inheritSection(s, byName(s.name))));
       nextSections = prev.sections.map((s) => ({ ...s, lines: s.lines.map((l) => ({ ...l })) }));
       for (const sec of incoming) {
         const idx = nextSections.findIndex((x) => x.name.toLowerCase() === sec.name.toLowerCase());
@@ -155,7 +207,7 @@ const writeLyrics = defineTool<WriteLyricsIn>({
         else nextSections.push(sec);
       }
     } else {
-      nextSections = incoming;
+      nextSections = i.sections.map(toSection);
     }
     const next: SongLyrics = {
       title: i.title?.trim() || prev?.title || getProject().name || 'Ohne Titel',

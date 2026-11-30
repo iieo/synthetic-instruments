@@ -71,24 +71,46 @@ export function createEmptyProject(): Project {
   };
 }
 
+const DEMO_BEAT: { instrumentId: string; pad: string; name: string; steps: number[]; velocity: number }[] = [
+  { instrumentId: 'drums', pad: 'kick', name: 'Kick', steps: [0, 4, 8, 12], velocity: 0.9 },
+  { instrumentId: 'drum-machine', pad: 'clap', name: 'Clap', steps: [4, 12], velocity: 0.8 },
+  { instrumentId: 'drum-machine', pad: 'hatClosed', name: 'Hi-Hat', steps: [2, 6, 10, 14], velocity: 0.7 },
+  { instrumentId: 'drums', pad: 'snare', name: 'Snare', steps: [], velocity: 0.8 },
+];
+
 /** Starter project: a short beat, so pressing Play makes sound right away. */
 export function createDemoProject(): Project {
   const p = createEmptyProject();
   const pat = p.patterns[0];
-  const add = (c: Partial<Channel> & { instrumentId: string; name: string }, onSteps: number[], vel = 0.8) => {
+  for (const { steps, velocity, ...c } of DEMO_BEAT) {
     const ch = createChannel(c, p.channels.length);
     p.channels.push(ch);
     const data = emptyChannelData(pat.stepCount);
-    for (const s of onSteps) data.steps[s] = { on: true, velocity: vel };
+    for (const s of steps) data.steps[s] = { on: true, velocity };
     pat.data[ch.id] = data;
-  };
-  add({ instrumentId: 'drums', pad: 'kick', name: 'Kick' }, [0, 4, 8, 12], 0.9);
-  add({ instrumentId: 'drum-machine', pad: 'clap', name: 'Clap' }, [4, 12]);
-  add({ instrumentId: 'drum-machine', pad: 'hatClosed', name: 'Hi-Hat' }, [2, 6, 10, 14], 0.7);
-  add({ instrumentId: 'drums', pad: 'snare', name: 'Snare' }, []);
+  }
   p.playlist.clips.push({
     id: newId('clip'), kind: 'pattern', trackId: p.playlist.tracks[0].id, patternId: pat.id,
     start: 0, length: pat.stepCount * TICKS_PER_STEP, offset: 0,
   });
   return p;
+}
+
+/**
+ * True while the project still is the starter beat of createDemoProject: its four channels and one pattern with
+ * the same steps and no notes, at most its one clip, nothing else in the playlist. Mixer and tempo don't matter.
+ */
+export function isUntouchedDemo(p: Project): boolean {
+  if (p.channels.length !== DEMO_BEAT.length || p.patterns.length !== 1 || p.automations.length) return false;
+  const pat = p.patterns[0];
+  if (pat.name !== 'Pattern 1' || pat.stepCount !== 16) return false;
+  if (p.playlist.clips.some((c) => c.kind !== 'pattern' || c.patternId !== pat.id) || p.playlist.clips.length > 1) return false;
+  return DEMO_BEAT.every((d, i) => {
+    const ch = p.channels[i];
+    const data = pat.data[ch.id];
+    if (ch.instrumentId !== d.instrumentId || ch.pad !== d.pad || ch.name !== d.name) return false;
+    if (data?.notes.length) return false;
+    const on = (data?.steps ?? []).flatMap((s, k) => (s.on ? [k] : []));
+    return on.length === d.steps.length && on.every((k, j) => k === d.steps[j]);
+  });
 }

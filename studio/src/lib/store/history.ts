@@ -1,4 +1,5 @@
 import { produce, type Draft } from 'immer';
+import { syncSplitCopies } from '../model/split';
 import type { Project } from '../model/types';
 
 export const MAX_HISTORY = 200;
@@ -23,7 +24,7 @@ export type Commit = (label: string, recipe: (draft: Draft<Project>) => void) =>
 export function makeCommit<S extends HistoryState>(set: SetFn<S>, get: GetFn<S>): Commit {
   return (label, recipe) => {
     const s = get();
-    const next = produce(s.project, recipe);
+    const next = syncSplitCopies(s.project, produce(s.project, recipe));
     if (next === s.project) return;
     const now = Date.now();
     const coalesce = s.lastLabel === label && now - s.lastAt < COALESCE_MS && s.past.length > 0;

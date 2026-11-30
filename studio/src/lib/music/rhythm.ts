@@ -57,7 +57,7 @@ export function drumRole(pad: string | undefined, name: string): DrumRole | null
   return null;
 }
 
-export interface DrumRow { lane: LaneKey; name: string; steps: string; suggest: { id: string; pad?: string }[] }
+export interface DrumRow { lane: LaneKey; name: string; steps: string; suggest: { id: string; pad?: string }[]; cut?: number }
 
 /**
  * Drum rows of a genre from the beat generator's profiles. `variant` picks the bar template per lane
@@ -85,7 +85,7 @@ export function genreDrumRows(genre: GenreId, opts: { variant?: number; density?
       }
     }
     if (!s.includes('X') && !s.includes('x') && !s.includes('o')) continue;
-    rows.push({ lane: lane.key, name: lane.name, steps: s, suggest: lane.src.map((x) => ({ id: x.id, ...(x.pad ? { pad: x.pad } : {}) })) });
+    rows.push({ lane: lane.key, name: lane.name, steps: s, suggest: lane.src.map((x) => ({ id: x.id, ...(x.pad ? { pad: x.pad } : {}) })), ...(lane.cut ? { cut: lane.cut } : {}) });
   }
   return rows;
 }
@@ -181,6 +181,10 @@ export interface HumanizeOptions {
   timingTicks: number;
   /** Kick and snare: timing stays on the grid, only velocity moves. */
   protectTiming?: boolean;
+  /** Pattern end: shifted notes stay inside and are shortened so they don't end past it. */
+  endTick?: number;
+  /** Bar length: a note on a bar downbeat is only ever pushed late, never before the barline. */
+  barTicks?: number;
 }
 
 /** Velocity and small timing variation. Beats keep a slight accent so the groove keeps its shape. */
@@ -190,8 +194,13 @@ export function humanizeNotes(notes: NoteLike[], o: HumanizeOptions): NoteLike[]
   return [...notes].sort((a, b) => a.start - b.start || a.midi - b.midi).map((n) => {
     const onBeat = n.start % PPQ === 0;
     const vel = n.velocity + bi() * o.velocityRange + (onBeat ? 0.02 : -0.01);
-    const shift = o.protectTiming ? 0 : Math.round(bi() * o.timingTicks);
-    return { ...n, velocity: Math.round(Math.max(0.05, Math.min(1, vel)) * 100) / 100, start: Math.max(0, n.start + shift) };
+    let shift = o.protectTiming ? 0 : Math.round(bi() * o.timingTicks);
+    if (o.barTicks && n.start % o.barTicks === 0) shift = Math.max(0, shift);
+    let start = Math.max(0, n.start + shift);
+    if (o.endTick !== undefined && n.start < o.endTick) start = Math.min(start, o.endTick - 1);
+    const wasInside = o.endTick !== undefined && n.start + n.length <= o.endTick;
+    const length = wasInside ? Math.max(1, Math.min(n.length, o.endTick! - start)) : n.length;
+    return { ...n, velocity: Math.round(Math.max(0.05, Math.min(1, vel)) * 100) / 100, start, length };
   });
 }
 

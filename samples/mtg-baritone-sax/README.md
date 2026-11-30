@@ -6,7 +6,7 @@ Quelle: https://github.com/sfzinstruments/MTG.SoloSax
 Repository: https://github.com/sfzinstruments/MTG.SoloSax (Commit b494d256549b3d088fdec176ce82867f8a1f58b2)
 Lizenz: Creative Commons Namensnennung 4.0 International (CC-BY-4.0), https://creativecommons.org/licenses/by/4.0/, Lizenztext in LICENSE
 Namensnennung: Originalaufnahmen: „Sax Soprano/Alto/Tenor/Baritone single notes“ von MTG (Music Technology Group, Universitat Pompeu Fabra), https://freesound.org/people/MTG/packs/20251/, 20239, 20247, 20253, lizenziert unter CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). SFZ-Umsetzung „MTG Solo Saxophones“ von kinwie, https://github.com/sfzinstruments/MTG.SoloSax, lizenziert unter CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
-Stand: 2026-11-28
+Stand: 2026-11-29
 
 Verändert: auf Stützpunkte reduziert, 44,1 kHz/16 Bit, getrimmt, gekürzt mit Ausblende, Pegel angeglichen, mit überblendeter Sustain-Schleife (Schleifenpunkte in instruments/sampled/maps).
 

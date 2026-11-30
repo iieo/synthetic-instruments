@@ -6,7 +6,7 @@ Quelle: http://freepats.zenvoid.org/Piano/honky-tonk-piano.html
 Repository: https://github.com/freepats/old-piano-FB (Commit 9707673c65d8a52d7b374af807384005564a89f2)
 Lizenz: CC0 1.0 Universal (CC0-1.0), https://creativecommons.org/publicdomain/zero/1.0/, Lizenztext in LICENSE
 Namensnennung (freiwillig): „FreePats Piano FB“ von Piotr Barcz, http://freepats.zenvoid.org/Piano/honky-tonk-piano.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
-Stand: 2026-11-28
+Stand: 2026-11-29
 
 Verändert: auf Stützpunkte reduziert, 44,1 kHz/16 Bit, getrimmt, gekürzt mit Ausblende, Pegel angeglichen.
 

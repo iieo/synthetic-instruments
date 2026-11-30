@@ -7,6 +7,10 @@
 //   mode      'decay' (rings out), 'sustain' (looped while held) or 'drums' (pads)
 //   stereo    keep two channels (default mono)
 //   release   release time in seconds written to the map
+//   process   (chans, { SR, path }) => chans  applied to every decoded sample before trimming and
+//             levelling (filters, e.g. the felt piano and the old-sampler treatment in pop.mjs)
+//   gainDb    level offset in dB after the levelling, for textures that should sit below other
+//             instruments at the same velocity (drum pads can add their own `gainDb`)
 //
 // Melodic (decay, sustain)
 //   step      keep zone centres at least this many semitones apart
@@ -21,6 +25,12 @@
 //             `layer(region)` gives the layer id (default String(hivel)). Regions that share key
 //             and layer (several microphones) are mixed. See _sfz.mjs for the region fields.
 //   detectCenter  [lo, hi]: centre from pitch detection, for samples not named by pitch
+//   reach     semitones playable beyond the outer zones (default 5)
+//   loop      { len, xf } loop length and crossfade in seconds for sustain mode (default 1.2 and 0.12);
+//             noise textures want long loops with long crossfades
+//   unpitched noise without pitch (textures): scripts/test-sampled.mjs skips the pitch check
+//   chords    each zone is a whole chord named by its root (strummed guitars): the pitch check is
+//             made on the root
 //
 // Drums
 //   pads      [{ id, maxLen, hits: [{ files: [[path, gain], ...], layer, rr }] }]
@@ -42,5 +52,6 @@ import sfzMisc from './sfz-misc.mjs';
 import ccby from './ccby.mjs';
 import musescore from './musescore.mjs';
 import techno from './techno.mjs';
+import pop from './pop.mjs';
 
-export default [...freepats, ...vcsl, ...vsco2, ...karoryfer, ...sfzMisc, ...ccby, ...musescore, ...techno];
+export default [...freepats, ...vcsl, ...vsco2, ...karoryfer, ...sfzMisc, ...ccby, ...musescore, ...techno, ...pop];

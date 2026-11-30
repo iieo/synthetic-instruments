@@ -79,7 +79,7 @@ const FLOOR = -40;
 function BandRow({ band }: { band: Band }) {
   const pct = Number.isFinite(band.db) ? Math.max(0, Math.min(1, (band.db - FLOOR) / -FLOOR)) * 100 : 0;
   const dev = band.deviation;
-  const tone = dev === null ? 'bg-muted-foreground/60' : dev > 6 ? 'bg-primary' : dev < -6 ? 'bg-info' : 'bg-success/80';
+  const tone = dev === null ? 'bg-muted-foreground/60' : dev > 6 ? 'bg-primary' : dev >= 4 ? 'bg-primary/60' : dev < -6 ? 'bg-info' : dev <= -4 ? 'bg-info/60' : 'bg-success/80';
   return (
     <div className="grid grid-cols-[4.5rem_1fr_3rem_2.5rem] items-center gap-1.5 text-xs">
       <span className="truncate text-muted-foreground">{band.name}</span>
@@ -87,7 +87,7 @@ function BandRow({ band }: { band: Band }) {
         <div className={cn('h-full rounded-full', tone)} style={{ width: `${pct}%` }} />
       </div>
       <span className="text-right font-mono text-xs tabular-nums">{Number.isFinite(band.db) ? band.db.toFixed(1).replace('.', ',') : '-inf'}</span>
-      <span className={cn('text-right font-mono text-xs tabular-nums', dev !== null && Math.abs(dev) > 6 ? 'text-foreground' : 'text-muted-foreground')}>
+      <span className={cn('text-right font-mono text-xs tabular-nums', dev !== null && Math.abs(dev) >= 4 ? 'text-foreground' : 'text-muted-foreground')}>
         {dev === null || !Number.isFinite(dev) ? '' : `${dev >= 0 ? '+' : ''}${Math.round(dev)}`}
       </span>
     </div>

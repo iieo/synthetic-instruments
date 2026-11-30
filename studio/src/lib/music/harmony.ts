@@ -162,7 +162,7 @@ export function identifyChord(midis: number[]): ChordSpec | null {
 
 // ---------- voicing and voice leading ----------
 
-export type Voicing = 'close' | 'open' | 'spread' | 'quartal' | 'rootless' | 'power';
+export type Voicing = 'close' | 'open' | 'spread' | 'quartal' | 'rootless' | 'power' | 'triad';
 
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
@@ -179,6 +179,16 @@ function chordPcs(c: ChordSpec, maxVoices: number, rootless = false): number[] {
   for (const d of drop) if (iv.length > maxVoices && iv.includes(d) && iv.length > 3) iv = iv.filter((x) => x !== d);
   while (iv.length > maxVoices) iv.pop();
   return iv.map((x) => pitchClass(c.root + x));
+}
+
+/** Root, third (or sus tone) and fifth only, without extensions or doubled root. */
+function triadPcs(c: ChordSpec, maxVoices: number): number[] {
+  const iv = new Set(c.intervals.map((x) => x % 12));
+  const third = [4, 3, 5, 2].find((x) => iv.has(x));
+  const fifth = [7, 6, 8].find((x) => iv.has(x));
+  const picked = [0, third, fifth].filter((x): x is number => x !== undefined);
+  if (picked.length < 3) return chordPcs(c, Math.min(3, maxVoices));
+  return picked.slice(0, Math.max(2, maxVoices)).map((x) => pitchClass(c.root + x));
 }
 
 /** All close-position voicings of the pitch classes with their lowest note in [lo, hi]. */
@@ -258,7 +268,7 @@ export function voiceProgression(chords: ChordSpec[], opts: VoiceOptions = {}): 
       out.push(v.map((n) => fitInto(n, lo, hi)));
       continue;
     }
-    const pcs = chordPcs(c, maxVoices, voicing === 'rootless');
+    const pcs = voicing === 'triad' ? triadPcs(c, maxVoices) : chordPcs(c, maxVoices, voicing === 'rootless');
     let cands = closeCandidates(pcs, center - 9, center + 4);
     if (!voiceLeading || !prev) {
       const rootPos = cands.filter((v) => pitchClass(v[0]) === c.root);
@@ -328,11 +338,14 @@ export interface ExpandOptions extends VoiceOptions {
   /** First tick. */
   start?: number;
   velocity?: number;
+  /** Share of each hit's length that sounds, 0.1..1 (1 = full length). */
+  gate?: number;
 }
 
 /** Notes for a progression: voiced, then played in the rhythm. Returns the voicings too. */
 export function expandChords(chords: ChordSpec[], opts: ExpandOptions): { notes: NoteLike[]; voicings: number[][] } {
   const { chordTicks, rhythm = 'whole', start = 0, velocity = 0.75 } = opts;
+  const gate = Math.max(0.1, Math.min(1, opts.gate ?? 1));
   const voicings = voiceProgression(chords, opts);
   const notes: NoteLike[] = [];
   const scale = velocity / 0.75;
@@ -363,6 +376,7 @@ export function expandChords(chords: ChordSpec[], opts: ExpandOptions): { notes:
       for (const m of v) notes.push({ start: t0 + h.start, length: Math.min(h.length, chordTicks - h.start), midi: m, velocity: clampVel(h.vel * scale), pan: 0 });
     }
   });
+  if (gate < 1) for (const n of notes) n.length = Math.max(1, Math.round(n.length * gate));
   return { notes, voicings };
 }
 
@@ -374,6 +388,32 @@ export type BassStyle = 'root' | 'octaves' | 'walking' | 'syncopated' | '808-gli
 
 export interface BassChord { chord: ChordSpec; start: number; length: number }
 
+export type BassRegister = 'low' | 'mid' | 'high';
+
+/** Lowest root per register; roots land in [lo, lo + 11]: low E1 to D#2, mid A1 to G#2, high D2 to C#3. */
+export const BASS_REGISTER_LO: Record<BassRegister, number> = { low: 28, mid: 33, high: 38 };
+
+const LOW_BASS_GENRES = /trap|drill|phonk|808|dubstep|riddim|dnb|drum ?(and|&|n) ?bass|jungle|techno|hardstyle|hardcore|grime|reggaeton|dancehall|afro|amapiano|house|edm|bass ?music/i;
+
+/**
+ * Register for a bass line when none is asked for: 808s, sub basses and club or trap genres sit low,
+ * a played bass in pop, rock, indie, funk or hip-hop sits around A1 to D3 where it stays defined.
+ */
+export function defaultBassRegister(style: BassStyle, genre: string | null | undefined, instrument: string): BassRegister {
+  if (style === '808-glide' || /808|\bsub/i.test(instrument)) return 'low';
+  if (genre && LOW_BASS_GENRES.test(genre)) return 'low';
+  return 'mid';
+}
+
+/**
+ * Lowest root for makeBassline: the register's floor inside the instrument range, so at least an octave
+ * stays above it; a narrow range falls back to E1 or the bottom of the range.
+ */
+export function bassRootFloor(register: BassRegister, lo: number, hi: number): number {
+  for (const floor of [Math.max(lo, BASS_REGISTER_LO[register]), Math.max(lo, 28)]) if (hi - floor >= 12) return floor;
+  return lo;
+}
+
 export interface BassOptions {
   style: BassStyle;
   /** Lowest allowed pitch for the root (default E1 = 28); roots land in [lo, lo + 11]. */
@@ -382,9 +422,14 @@ export interface BassOptions {
   /** Kick onsets in ticks (song or pattern time) for avoid-kick and 808. */
   kicks?: number[];
   avoidKick?: boolean;
-  /** Scale for walking passing tones. */
+  /** Scale for walking passing tones and diatonic approach notes. */
   tonic?: number;
   scaleId?: string;
+  /**
+   * How the last note before a chord change leads into the next root. Default: chromatic for walking,
+   * funk and bossa (jazz idiom), diatonic (scale neighbour) for every other style.
+   */
+  approach?: 'diatonic' | 'chromatic';
   velocity?: number;
   barTicks?: number;
 }
@@ -395,6 +440,8 @@ export interface BassOptions {
  */
 export function makeBassline(chords: BassChord[], opts: BassOptions): NoteLike[] {
   const { style, lo = 28, hi = 127, kicks = [], avoidKick = false, velocity = 0.8, barTicks = 384 } = opts;
+  const chromatic = (opts.approach ?? (style === 'walking' || style === 'funk' || style === 'bossa' ? 'chromatic' : 'diatonic')) === 'chromatic';
+  const keyPcs = opts.tonic !== undefined ? getScale(opts.scaleId ?? 'major').steps.map((x) => pitchClass(opts.tonic! + x)) : null;
   const rootOf = (c: ChordSpec) => { let m = lo + pitchClass((c.bass ?? c.root) - lo); if (m > hi) m -= 12; return m; };
   const S = TICKS_PER_STEP;
   const out: NoteLike[] = [];
@@ -406,7 +453,20 @@ export function makeBassline(chords: BassChord[], opts: BassOptions): NoteLike[]
     const fifth = r + 7, oct = r + 12;
     const third = r + (bc.chord.intervals.includes(3) ? 3 : 4);
     const end = bc.start + bc.length;
-    const approach = () => { if (next === null || next === r) return null; return next > r ? next - 1 : next + 1; };
+    const approach = () => {
+      if (next === null || next === r) return null;
+      const dir = next > r ? -1 : 1;
+      if (chromatic) return next + dir;
+      // Diatonic: the nearest scale tone next to the target, from the side we come from; without a key a chord tone.
+      const inKey = (m: number) => (keyPcs ? keyPcs.includes(pitchClass(m)) : bc.chord.intervals.some((iv) => pitchClass(bc.chord.root + iv) === pitchClass(m)));
+      for (const side of [dir, -dir]) {
+        for (let k = 1; k <= 2; k++) {
+          const m = next + side * k;
+          if (m !== r && inKey(m)) return m;
+        }
+      }
+      return null;
+    };
     switch (style) {
       case 'root':
         for (let t = bc.start; t < end; t += barTicks) add(t, Math.min(barTicks, end - t) - 6, r, t === bc.start ? velocity : velocity * 0.9);
@@ -537,3 +597,18 @@ function removeFrom(list: NoteLike[], from: number, to: number) {
   }
 }
 
+/** Moves notes outside [lo, hi] by octaves into the range; notes that still don't fit are dropped. */
+export function foldIntoRange(notes: NoteLike[], lo: number, hi: number): { notes: NoteLike[]; transposed: number; dropped: number } {
+  let transposed = 0, dropped = 0;
+  const out: NoteLike[] = [];
+  for (const n of notes) {
+    if (n.midi >= lo && n.midi <= hi) { out.push(n); continue; }
+    let m = n.midi;
+    while (m > hi) m -= 12;
+    while (m < lo) m += 12;
+    if (m > hi) { dropped++; continue; }
+    transposed++;
+    out.push({ ...n, midi: m });
+  }
+  return { notes: out, transposed, dropped };
+}

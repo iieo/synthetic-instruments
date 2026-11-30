@@ -1,9 +1,14 @@
 import { applyMasteringChain, MASTERING_MARK, MASTERING_STYLES, type MasteringStyle } from '../../audio/fx/presets';
 import { getFx, listFx, resolveFxParams, type FxDefinition } from '../../audio/fx/registry';
+import { getInstrument, isPadInstrument } from '../../engine/manifest';
+import { emptyStep } from '../../model/defaults';
 import { patternLengthTicks, ticksPerBar } from '../../model/time';
-import { MASTER_ID, type MixerTrack, type Project } from '../../model/types';
+import { MASTER_ID, MAX_PATTERN_STEPS, TICKS_PER_STEP, type Channel, type MixerTrack, type Note, type Pattern, type Project, type Step } from '../../model/types';
+import { drumRole, type DrumRole } from '../../music/rhythm';
+import type { NoteInput } from '../../store/slices/patterns';
 import { getProject, useStudio } from '../../store';
-import { findChannel, findMixerTrack, findPattern, MAX_ARRANGE_ACTIONS, MAX_SONG_BARS, mixerLabel, round, toDb, trackName } from '../notation';
+import { ensureInserts } from './inserts';
+import { findChannel, findMixerTrack, findPattern, MAX_ARRANGE_ACTIONS, MAX_NOTE_BARS, MAX_SONG_BARS, mixerLabel, round, toDb, trackName } from '../notation';
 import { arr, bool, int, nullable, num, obj, oneOf, str } from '../schema';
 import { defineTool } from './types';
 
@@ -11,8 +16,114 @@ import { defineTool } from './types';
 
 type ArrangeAction = {
   action: 'place' | 'remove' | 'clear';
-  pattern: string | null; clip_id: string | null; track: number | null; start_bar: number | null; bars: number | null;
+  pattern: string | null; clip_id: string | null; track: number | null; start_bar: number | null; bars: number | null; vary_last: boolean | null;
 };
+
+const isDrumChannel = (ch: Channel) => {
+  const inst = getInstrument(ch.instrumentId);
+  return (!!inst && isPadInstrument(inst)) || drumRole(ch.pad, ch.name) !== null;
+};
+
+interface OneShots { crash: string[]; fill: string[] }
+
+/** Drum hits that only belong once per section: a crash in the first bar, a fill (toms, crash or a dense last bar) in the last. */
+function oneShots(p: Project, pat: Pattern): OneShots {
+  const bar = ticksPerBar(p.timeSig);
+  const len = patternLengthTicks(pat, p.timeSig);
+  const bars = Math.round(len / bar);
+  const hits: { tick: number; role: DrumRole | null; ch: string }[] = [];
+  for (const ch of p.channels) {
+    const d = pat.data[ch.id];
+    if (!d || !isDrumChannel(ch)) continue;
+    d.steps.forEach((st, i) => { if (st.on) hits.push({ tick: i * TICKS_PER_STEP, role: drumRole(ch.pad, ch.name), ch: ch.name }); });
+    for (const n of d.notes) if (!n.mute) hits.push({ tick: n.start, role: drumRole(n.pad ?? ch.pad, n.pad ? '' : ch.name), ch: ch.name });
+  }
+  const names = (list: typeof hits) => [...new Set(list.map((h) => h.ch))];
+  const crash = names(hits.filter((h) => h.role === 'crash' && h.tick < bar));
+  if (bars < 2) return { crash, fill: [] };
+  const last = hits.filter((h) => h.tick >= len - bar);
+  const rest = hits.filter((h) => h.tick < len - bar);
+  const avg = rest.length / (bars - 1);
+  const toms = (l: typeof hits) => l.filter((h) => h.role === 'tom').length;
+  const fill = toms(last) > toms(rest) / (bars - 1) || last.some((h) => h.role === 'crash') || (last.length >= avg + 3 && last.length >= 1.4 * avg);
+  return { crash, fill: fill ? names(last.filter((h) => h.role !== 'kick' && h.role !== 'hat')) : [] };
+}
+
+function repeatWarning(p: Project, pat: Pattern, start: number, length: number): string | null {
+  const bar = ticksPerBar(p.timeSig);
+  const patLen = patternLengthTicks(pat, p.timeSig);
+  if (length <= patLen) return null;
+  const reps = Math.ceil(length / patLen);
+  const { crash, fill } = oneShots(p, pat);
+  const head = `"${pat.name}" ist ${round(patLen / bar, 2)} Takte lang, der Clip ${round(length / bar, 2)}: das Pattern läuft ${reps}-mal hintereinander.`;
+  if (!crash.length && !fill.length) return `Hinweis: ${head}`;
+  const at = (offset: number, from: number, to: number) => Array.from({ length: reps }, (_, k) => k)
+    .filter((k) => k >= from && k < to && k * patLen + offset < length).map((k) => round((start + k * patLen + offset) / bar + 1, 2));
+  const parts = [
+    crash.length && `der Crash aus Takt 1 (${crash.join(', ')}) auch in Song-Takt ${at(0, 1, reps).join(', ')}`,
+    fill.length && `der Fill im letzten Takt (${fill.join(', ')}) auch in Song-Takt ${at(patLen - bar, 0, reps - 1).join(', ')}`,
+  ].filter(Boolean);
+  return `Achtung: ${head} Dadurch klingt ${parts.join(' und ')}, also mitten im Teil. Abhilfe: place mit vary_last true (Crash nur am Anfang, Fill nur am Ende) oder das Pattern so lang wie den Teil schreiben (Steps bis ${MAX_PATTERN_STEPS}, Noten bis ${MAX_NOTE_BARS} Takte).`;
+}
+
+/**
+ * Writes "<Pattern> (<n> Takte)": the pattern repeated over `length`, with the drum crash of bar 1 only in the
+ * first pass and the drum fill of the last bar only in the last pass (earlier passes repeat the bar before).
+ */
+function variedPattern(p: Project, pat: Pattern, length: number): { pattern: Pattern; note: string } {
+  const bar = ticksPerBar(p.timeSig);
+  const patLen = patternLengthTicks(pat, p.timeSig);
+  const steps = Math.ceil(length / TICKS_PER_STEP);
+  if (steps > MAX_PATTERN_STEPS) throw new Error(`vary_last geht bis ${MAX_PATTERN_STEPS} Steps (${round((MAX_PATTERN_STEPS * TICKS_PER_STEP) / bar, 2)} Takte). Setz den Teil in zwei Clips, jeden mit vary_last`);
+  const reps = Math.ceil(length / patLen);
+  const patBars = Math.round(patLen / bar);
+  const { crash, fill } = oneShots(p, pat);
+  const dropFill = fill.length > 0 && patBars >= 2;
+  const isCrash = (ch: Channel, pad?: string) => drumRole(pad ?? ch.pad, pad ? '' : ch.name) === 'crash';
+  const lastBar = patLen - bar;
+  const name = `${pat.name} (${round(length / bar, 2)} Takte)`;
+  const a = useStudio.getState();
+  const existing = getProject().patterns.find((x) => x.name === name);
+  const id = existing?.id ?? a.addPattern(name);
+  a.setPatternStepCount(id, steps);
+  for (const ch of p.channels) {
+    const d = pat.data[ch.id];
+    const drum = isDrumChannel(ch);
+    if (!d || (!d.notes.length && !d.steps.some((x) => x.on))) { a.clearChannelInPattern(id, ch.id); continue; }
+    const out: Step[] = Array.from({ length: steps }, emptyStep);
+    const notes: NoteInput[] = [];
+    for (let k = 0; k < reps; k++) {
+      const offset = k * patLen;
+      const noFill = drum && dropFill && k < reps - 1;
+      // In a pass without fill the last bar plays the bar before it.
+      const srcTick = (t: number) => (noFill && t >= lastBar ? t - bar : t);
+      for (let t = 0; t < patLen; t += TICKS_PER_STEP) {
+        const i = (offset + t) / TICKS_PER_STEP;
+        if (i >= steps) break;
+        const st = d.steps[srcTick(t) / TICKS_PER_STEP];
+        if (!st?.on) continue;
+        if (drum && isCrash(ch) && ((k > 0 && t < bar) || (noFill && t >= lastBar))) continue;
+        out[i] = { ...st };
+      }
+      const src: Note[] = noFill ? [...d.notes.filter((n) => n.start < lastBar), ...d.notes.filter((n) => n.start >= lastBar - bar && n.start < lastBar).map((n) => ({ ...n, start: n.start + bar }))] : d.notes;
+      for (const n of src) {
+        if (drum && isCrash(ch, n.pad) && ((k > 0 && n.start < bar) || (noFill && n.start >= lastBar))) continue;
+        const start = offset + n.start;
+        if (start >= length) continue;
+        const { id: _id, ...rest } = n;
+        notes.push({ ...rest, start, length: Math.min(n.length, length - start) });
+      }
+    }
+    a.setSteps(id, ch.id, out);
+    a.setNotes(id, ch.id, notes);
+  }
+  const done = [
+    crash.length && reps > 1 && `Crash (${crash.join(', ')}) nur im ersten Durchlauf`,
+    dropFill && `Fill (${fill.join(', ')}) nur im letzten Takt`,
+  ].filter(Boolean);
+  const note = `vary_last: "${name}" geschrieben, ${reps} Durchläufe von "${pat.name}"${done.length ? `, ${done.join(', ')}` : ', keine Crashes oder Fills gefunden'}. Spätere Änderungen an "${pat.name}" erreichen es nicht; danach erneut mit vary_last setzen.`;
+  return { pattern: getProject().patterns.find((x) => x.id === id)!, note };
+}
 
 function freeTrack(p: Project, start: number, end: number): number {
   const i = p.playlist.tracks.findIndex((t) => !p.playlist.clips.some((c) => c.trackId === t.id && c.start < end && c.start + c.length > start));
@@ -21,7 +132,7 @@ function freeTrack(p: Project, start: number, end: number): number {
 
 const arrange = defineTool<{ actions: ArrangeAction[] }>({
   name: 'arrange',
-  description: 'Bearbeitet die Playlist (Song-Modus) in Takten. place setzt ein Pattern (start_bar 1-basiert, null: hinter den letzten Clip; bars null: Patternlänge; ist der Clip länger als das Pattern, wiederholt es sich; jeder Clip endet bis Takt 1000). Jedes Instrument des Patterns landet dabei automatisch auf seiner eigenen Spur, benannt wie der Channel, als Pattern "<Pattern> · <Channel>" mit nur diesem Channel; der Klang bleibt gleich. track gilt nur für leere Patterns (1-basiert, null: erste freie Spur). remove entfernt einen Clip per clip_id. clear entfernt alle Clips, oder nur die eines Patterns samt seiner Instrument-Clips, wenn pattern gesetzt ist. Aktionen laufen der Reihe nach.',
+  description: 'Bearbeitet die Playlist (Song-Modus) in Takten. place setzt ein Pattern (start_bar 1-basiert, null: hinter den letzten Clip; bars null: Patternlänge; ist der Clip länger als das Pattern, wiederholt es sich, und das Ergebnis warnt, wenn dadurch ein Crash aus Takt 1 oder ein Fill aus dem letzten Takt mitten im Teil erklingt; jeder Clip endet bis Takt 1000). vary_last true schreibt dafür ein Pattern "<Pattern> (<n> Takte)" über die ganze Clip-Länge, in dem der Crash nur am Anfang und der Fill nur am Ende spielt (bis 256 Steps). Besser ist meist, den Teil gleich so lang zu schreiben, wie er im Song steht. Jedes Instrument des Patterns landet automatisch auf seiner eigenen Spur, benannt wie der Channel, als Pattern "<Pattern> · <Channel>" mit nur diesem Channel; der Klang bleibt gleich. Diese Instrument-Patterns bleiben mit dem Quell-Pattern synchron: Änderungen an "Chorus" (write_notes, set_steps, humanize, drum_fill …) landen auch im Song, neue Channels in "Chorus" bekommen eigene Clips. track gilt nur für leere Patterns (1-basiert, null: erste freie Spur). remove entfernt einen Clip per clip_id. clear entfernt alle Clips, oder nur die eines Patterns samt seiner Instrument-Clips, wenn pattern gesetzt ist. Aktionen laufen der Reihe nach.',
   mutating: true,
   schema: obj({
     actions: arr(obj({
@@ -31,10 +142,11 @@ const arrange = defineTool<{ actions: ArrangeAction[] }>({
       track: nullable(int('Playlist-Spur, 1-basiert, nur für leere Patterns; sonst null')),
       start_bar: nullable(num('Starttakt, 1-basiert')),
       bars: nullable(num('Länge in Takten')),
+      vary_last: nullable(bool('nur bei place: Crash nur im ersten, Fill nur im letzten Durchlauf, wenn der Clip länger als das Pattern ist; null: false')),
     })),
   }),
   describe: (i) => i.actions.map((a) => (a.action === 'place'
-    ? `Setze ${a.pattern ?? '?'} ab Takt ${a.start_bar ?? 'Ende'}${a.bars !== null ? `, ${a.bars} Takte` : ''}${a.track !== null ? `, Spur ${a.track}` : ''}`
+    ? `Setze ${a.pattern ?? '?'} ab Takt ${a.start_bar ?? 'Ende'}${a.bars !== null ? `, ${a.bars} Takte` : ''}${a.track !== null ? `, Spur ${a.track}` : ''}${a.vary_last ? ', Fill nur am Ende' : ''}`
     : a.action === 'remove' ? `Entferne Clip ${a.clip_id}` : `Leere Playlist${a.pattern ? ` (nur ${a.pattern})` : ''}`)),
   run: ({ actions }) => {
     if (actions.length > MAX_ARRANGE_ACTIONS) throw new Error(`Höchstens ${MAX_ARRANGE_ACTIONS} Aktionen pro Aufruf`);
@@ -45,7 +157,7 @@ const arrange = defineTool<{ actions: ArrangeAction[] }>({
       const bar = ticksPerBar(p.timeSig);
       if (act.action === 'place') {
         if (!act.pattern) throw new Error('place braucht pattern');
-        const pat = findPattern(p, act.pattern);
+        let pat = findPattern(p, act.pattern);
         if (act.start_bar !== null && act.start_bar < 1) throw new Error('start_bar beginnt bei 1');
         if (act.bars !== null && act.bars <= 0) throw new Error('bars muss größer als 0 sein');
         const songEnd = p.playlist.clips.reduce((m, c) => Math.max(m, c.start + c.length), 0);
@@ -55,7 +167,13 @@ const arrange = defineTool<{ actions: ArrangeAction[] }>({
         if (start + length > MAX_SONG_BARS * bar) {
           throw new Error(`Der Clip reicht bis Takt ${round((start + length) / bar, 2)}. Der Song darf höchstens ${MAX_SONG_BARS} Takte lang sein`);
         }
-        let ti = act.track !== null ? act.track - 1 : freeTrack(p, start, start + length);
+        let warning = repeatWarning(p, pat, start, length);
+        if (act.vary_last && length > patternLengthTicks(pat, p.timeSig)) {
+          const v = variedPattern(p, pat, length);
+          pat = v.pattern;
+          warning = v.note;
+        }
+        let ti = act.track !== null ? act.track - 1 : freeTrack(getProject(), start, start + length);
         if (ti < 0 || ti > 63) throw new Error('track liegt zwischen 1 und 64');
         while (ti >= getProject().playlist.tracks.length) a.addPlaylistTrack();
         const trackId = getProject().playlist.tracks[ti].id;
@@ -72,6 +190,7 @@ const arrange = defineTool<{ actions: ArrangeAction[] }>({
           return `Clip ${c.clipId} ${ch?.name ?? '?'} Spur ${np.playlist.tracks.findIndex((t) => t.id === c.trackId) + 1}`;
         });
         out.push(`"${pat.name}" ${range}: ${parts.join('; ')}`);
+        if (warning) out.push(`  ${warning}`);
       } else if (act.action === 'remove') {
         const c = p.playlist.clips.find((x) => x.id === act.clip_id);
         if (!c) throw new Error(`Clip "${act.clip_id}" gibt es nicht`);
@@ -89,7 +208,7 @@ const arrange = defineTool<{ actions: ArrangeAction[] }>({
   },
   summary: (_i, r) => {
     const lines = r.split('\n');
-    const placed = lines.filter((l) => !l.endsWith('entfernt')).reduce((n, l) => n + (l.match(/Clip \S+ /g)?.length ?? 0), 0);
+    const placed = lines.filter((l) => !l.startsWith('  ') && !l.endsWith('entfernt')).reduce((n, l) => n + (l.match(/Clip \S+ /g)?.length ?? 0), 0);
     const removed = lines.filter((l) => l.endsWith(' entfernt') && l.startsWith('Clip ')).length
       + lines.reduce((n, l) => n + Number(/^(\d+) Clips entfernt/.exec(l)?.[1] ?? 0), 0);
     return `Playlist: ${[placed && `${placed} ${placed === 1 ? 'Clip' : 'Clips'} gesetzt`, removed && `${removed} entfernt`].filter(Boolean).join(', ') || 'bearbeitet'}`;
@@ -158,6 +277,7 @@ const mixer = defineTool<MixerIn>({
     ...i.sends.map((s) => `Send ${s.from} → ${s.to}: ${s.amount}`),
   ],
   run: ({ track_changes, routes, sends }) => {
+    ensureInserts([...track_changes.flatMap((c) => [c.track, c.output]), ...routes.map((r) => r.track), ...sends.flatMap((x) => [x.from, x.to])]);
     const p = getProject();
     const a = useStudio.getState();
     // Resolve everything first, so a bad reference changes nothing.
@@ -239,28 +359,42 @@ function requireFx(type: string): FxDefinition {
 const fxParamsArg = (d: string) => arr(obj({ id: str('Parameter-ID'), value: num() }), d);
 const fmtParams = (ps: ParamPair[] | null) => (ps?.length ? ps.map((x) => `${x.id}=${x.value}`).join(', ') : '');
 
-type AddFxIn = { track: string; type: string; params: ParamPair[] | null; mix: number | null; position: number | null };
+type AddFxIn = { track: string; type: string; preset: string | null; params: ParamPair[] | null; mix: number | null; position: number | null };
 
 const addEffect = defineTool<AddFxIn>({
   name: 'add_effect',
-  description: 'Fügt einer Mixer-Spur einen Effekt hinzu. Typen und Parameter mit list_effects nachsehen; Werte außerhalb des Bereichs werden begrenzt. mix ist Dry/Wet 0 bis 1. position 0-basiert in der Effektkette, null hängt hinten an. Liefert die Slot-ID.',
+  description: [
+    'Fügt einer Mixer-Spur einen Effekt hinzu. Parameter-IDs und Bereiche stehen in list_effects (einmal pro Effekttyp reicht, für ein Preset allein brauchst du es nicht); Werte außerhalb des Bereichs werden begrenzt. mix ist Dry/Wet 0 bis 1. position 0-basiert in der Effektkette, null hängt hinten an. preset lädt ein benanntes Preset des Effekts, params überschreiben einzelne Werte daraus. Liefert die Slot-ID.',
+    `Presets je Typ: ${listFx().filter((d) => d.presets?.length).map((d) => `${d.type}: ${d.presets!.map((pr) => pr.name).join(', ')}`).join('; ')}.`,
+    'Typen: eq, filter, compressor (sidechain), limiter, noise-gate (Gate und Expander, sidechain), deesser, transient, distortion, amp (Gitarrenverstärker mit Box), bitcrusher, tape (Tape und Vinyl: Sättigung, Wow, Flutter, Rauschen, Knistern), chorus, flanger, phaser, tremolo (Tremolo und Auto-Pan, tempo-synchron), pitch (Pitch-Shifter für Vocal Chops), stereo-imager (Breite, Haas), delay, reverb, gate-shaper, pumper, autotune, gain.',
+    'amp: model 1 Amerikanisch (Fender Hot Rod/Deluxe, gläsern, leicht ausgehöhlt), 2 Britisch (EL84, AC30/Orange, Biss in den oberen Mitten, frühes Anzerren), 3 Britisch High Gain; cab 1 1x12 offen, 2 2x12 offen, 3 2x12 Alnico, 4 4x12 geschlossen, 5 Kleiner Lautsprecher, 6 Telefon. Startwerte: Fender clean gain 4 bass -1 treble 3 cab 2; Fender crunch gain 17 mid 3 treble 3 presence 2 cab 2; Britisch chime model 2 gain 6 treble 3 presence 2 cab 3; Britisch crunch model 2 gain 15 mid 2 treble 2 cab 3. amp steht auf der Gitarrenspur vor EQ und Kompressor, slot mix 1.',
+    'Klangrezepte: Strokes-Gitarre amp "Strokes Rhythmus" (Fender, gain 15, mid 4, treble 4, cab 1), optional chorus "Gitarre dezent", kein Hall. Strokes-Gesang amp "Kleiner Verstärker Gesang" oder eq "Telefonstimme" plus distortion, compressor "Gesang modern", kein Hall. Trockene dichte Drums: compressor "Drums trocken und dicht", noise-gate "Drums trocken". Großer Pop-Gesang (BERQ, Levin Liam): deesser, compressor "Gesang modern", eq "Gesang Luft", auf Sends reverb "Nur Platte" und delay "Gesang Throw 1/4"; Dopplung mit chorus "Dopplung" oder stereo-imager haas 10 bis 18 ms. Electropop (Tove Lo): compressor "Sidechain Pumpen hart" mit Send von der Kick oder pumper, filter "Pad dunkel atmend", bitcrusher "Lo-Fi Hauch", pitch "Vocal Chop hoch" plus gate-shaper. Akustik-Poprock: eq "Akustikgitarre hell", compressor "Akustikgitarre", reverb "Drum Room" für Stomps und Claps, compressor "Bus Glue" auf dem Bus. Boom-Bap und Cro: tape "Boom-Bap Drums" auf den Drums, tape "Vinyl" oder "Lo-Fi Hip-Hop" auf Keys und Gitarre, eq "Klavier warm". Filter-Sweeps und Riser: filter mit Automation der frequency.',
+  ].join(' '),
   mutating: true,
   schema: obj({
     track: str('master oder Insert-Nummer'),
     type: str('Effekttyp aus list_effects'),
-    params: nullable(fxParamsArg('Startwerte, null: Standardwerte')),
+    preset: nullable(str('Name eines Presets des Effekts, null: keins')),
+    params: nullable(fxParamsArg('Startwerte, null: Standardwerte bzw. Preset')),
     mix: nullable(num()),
     position: nullable(int()),
   }),
-  describe: (i) => [`Effekt ${i.type} auf Spur ${i.track}`, fmtParams(i.params) && `Parameter: ${fmtParams(i.params)}`, i.mix !== null && `Mix ${i.mix}`].filter((x): x is string => !!x),
+  describe: (i) => [`Effekt ${i.type} auf Spur ${i.track}`, i.preset && `Preset ${i.preset}`, fmtParams(i.params) && `Parameter: ${fmtParams(i.params)}`, i.mix !== null && `Mix ${i.mix}`].filter((x): x is string => !!x),
   run: (i) => {
+    ensureInserts([i.track]);
     const p = getProject();
     const t = findMixerTrack(p, i.track);
     const def = requireFx(i.type);
+    let base: Record<string, number> = {};
+    if (i.preset) {
+      const preset = def.presets?.find((pr) => pr.name.toLowerCase() === i.preset!.trim().toLowerCase());
+      if (!preset) throw new Error(`${def.type} hat kein Preset "${i.preset}". Presets: ${def.presets?.map((pr) => pr.name).join(', ') || 'keine'}. Für die Grundeinstellung preset null setzen.`);
+      base = { ...preset.params };
+    }
     const { values, notes } = checkParams(def, i.params ?? []);
     if (i.mix !== null && (i.mix < 0 || i.mix > 1)) throw new Error('mix liegt zwischen 0 und 1');
     const a = useStudio.getState();
-    const slot = a.addFx(t.id, def.type, values, i.position ?? undefined);
+    const slot = a.addFx(t.id, def.type, { ...base, ...values }, i.position ?? undefined);
     if (!slot) throw new Error(`Effekt ${def.type} konnte nicht angelegt werden`);
     if (i.mix !== null) a.updateFx(t.id, slot, { mix: i.mix });
     const s = getProject().mixer.tracks.find((x) => x.id === t.id)!.fx.find((f) => f.id === slot)!;
@@ -321,7 +455,7 @@ type MasterIn = { style: MasteringStyle; track: string | null };
 
 const master = defineTool<MasterIn>({
   name: 'master',
-  description: `Legt eine Mastering-Kette an das Ende der Effekte einer Spur, standardmäßig des Master-Tracks: EQ mit Low-Cut, Glue-Kompressor, leichte Sättigung und Limiter auf -1 dB. Nimm es, wenn der Mix fertig ist oder der Nutzer den Song lauter oder fertig klingen lassen will. Stile: ${MASTERING_STYLES.map((m) => `${m.id} (${m.name})`).join(', ')}; loud macht am meisten Pegel. Ein erneuter Aufruf ersetzt nur die Slots der eigenen Kette, andere Effekte bleiben. track null: master. Liefert die angelegten Slots.`,
+  description: `Legt eine Mastering-Kette an das Ende der Effekte einer Spur, standardmäßig des Master-Tracks: EQ mit Low-Cut, Glue-Kompressor, je nach Stil Sättigung und ein Limiter auf -1 dB. Nimm es, wenn der Mix fertig ist oder der Nutzer den Song lauter oder fertig klingen lassen will. Stile: ${MASTERING_STYLES.map((m) => `${m.id} (${m.name})`).join(', ')}. dynamic: keine Sättigung, sanfter Kompressor, der Limiter fängt nur Spitzen; für Balladen, Akustik, Singer-Songwriter, Jazz, Klassik, Filmmusik und große Pop-Balladen mit Dynamik (BERQ). bright: wenig Sättigung, Höhen und Präsenz; für trockenen Indie- und Garage-Rock (The Strokes, Arctic Monkeys) und Gitarrenpop. clean: leichte Sättigung, neutral; für Pop, Poprock und Deutschpop. warm: sanfte Röhren- und Bandsättigung, weichere Höhen; für Lo-Fi, Boom-Bap, Soul, R&B und Neo-Soul. loud: am meisten Pegel und Sättigung; für EDM, House, Trap, Hip-Hop, Electropop und Metal. Ein erneuter Aufruf ersetzt nur die Slots der eigenen Kette, andere Effekte bleiben. track null: master. Liefert die angelegten Slots.`,
   mutating: true,
   schema: obj({
     style: oneOf(MASTERING_STYLES.map((m) => m.id)),

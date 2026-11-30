@@ -2,7 +2,7 @@
 
 Dieses Repository enthält Aufnahmen aus freien Sample-Bibliotheken (Ordner `samples/`). Der Code selbst steht unter MIT, siehe
 [LICENSE](LICENSE). Hier steht jede Bibliothek mit Titel, Urheber, Quelle, Lizenz und den Änderungen, gruppiert nach Lizenz.
-Erzeugt mit `node scripts/build-samples.mjs` am 2026-11-28, Einzelheiten in [samples/SOURCES.md](samples/SOURCES.md).
+Erzeugt mit `node scripts/build-samples.mjs` am 2026-11-29, Einzelheiten in [samples/SOURCES.md](samples/SOURCES.md).
 
 Alle Aufnahmen wurden verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
 
@@ -19,6 +19,16 @@ Lizenz: https://creativecommons.org/licenses/by/4.0/. Namensnennung ist Pflicht.
 - Ohne Gewähr: Der Lizenzgeber stellt das Material so bereit, wie es ist, ohne Zusicherungen oder Gewährleistung (siehe Lizenz).
 - Hinweis: Ältere Fassung des DRSKit für SFZ-Player, die aktuelle gibt es auf https://drumgizmo.org. Die Readme bittet, diese Fassung nicht mit der Software DrumGizmo zu verwenden und die ursprünglichen Autoren deswegen nicht zu kontaktieren.
 - Instrumente: `drs-drums`
+
+### Headroom Piano
+
+- Namensnennung: „Headroom Piano“ von Bengt Nilsson (SFZ-Umsetzung: kinwie), https://github.com/sfzinstruments/BengtNilsson.HeadroomPiano, lizenziert unter CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
+- Urheber: Bengt Nilsson (SFZ-Umsetzung: kinwie)
+- Quelle: https://github.com/sfzinstruments/BengtNilsson.HeadroomPiano
+- Repository: https://github.com/sfzinstruments/BengtNilsson.HeadroomPiano (Commit 2a7df3f7252227a3484202c1d61bc1bfe352a971)
+- Ohne Gewähr: Der Lizenzgeber stellt das Material so bereit, wie es ist, ohne Zusicherungen oder Gewährleistung (siehe Lizenz).
+- Hinweis: Ein Yamaha-C3-Flügel, ursprünglich für Kontakt aufgenommen, mit zwei Mikrofonpositionen (nah und Decca-Tree) und fünf Anschlagstärken. Laut Readme mit Erlaubnis des Autors als SFZ veröffentlicht, solange der Name des Instruments erhalten bleibt.
+- Instrumente: `headroom-piano`, `felt-piano`
 
 ### jRhodes3d
 
@@ -43,6 +53,16 @@ Lizenz: https://creativecommons.org/licenses/by/4.0/. Namensnennung ist Pflicht.
 ## CC BY 3.0: Creative Commons Namensnennung 3.0 Unported
 
 Lizenz: https://creativecommons.org/licenses/by/3.0/. Namensnennung ist Pflicht.
+
+### Acoustic Guitar for sfz or soundfont
+
+- Namensnennung: „Acoustic Guitar for sfz or soundfont“ von jon_s, https://freesound.org/people/jon_s/packs/33427/, lizenziert unter CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
+- Urheber: jon_s (Freesound)
+- Quelle: https://freesound.org/people/jon_s/packs/33427/
+- Einzeldownloads: 9 Einzeldateien von cdn.freesound.org, jede Datei per SHA-256 geprüft (Adressen und Prüfsummen in ui/libraries)
+- Ohne Gewähr: Der Lizenzgeber stellt das Material so bereit, wie es ist, ohne Zusicherungen oder Gewährleistung (siehe Lizenz).
+- Hinweis: Geschlagene Akkorde einer Stahlsaiten-Akustikgitarre ohne Terz (Grundton, Quinte, Oktave) auf D, A und F, abwärts kräftig und leise sowie aufwärts. Verwendet sind die öffentlichen HQ-Vorschauen (MP3) von Freesound, die Originaldateien gibt es dort nach Anmeldung. Jede Aufnahme steht laut ihrer Seite unter CC BY 3.0.
+- Instrumente: `strum-guitar`
 
 ### Greg Sullivan's E-Pianos
 
@@ -241,6 +261,15 @@ Lizenz: https://creativecommons.org/publicdomain/zero/1.0/. Namensnennung ist ni
 - Quelle: https://github.com/sfzinstruments/body_percussion
 - Repository: https://github.com/sfzinstruments/body_percussion (Commit 4ac9d8966679c648b62fa10a188179e186b97f24)
 - Instrumente: `body-percussion`
+
+### Cassette Tape Noise - Maxell UR90
+
+- Namensnennung: „Cassette Tape Noise - Maxell UR90“ von remsky (Renoise-Community), https://files.renoise.com/forum/downloads/Instruments/Remsky-Cassette_Tape_Noise_-_Maxell_UR90/, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
+- Urheber: remsky (Renoise-Community)
+- Quelle: https://files.renoise.com/forum/downloads/Instruments/Remsky-Cassette_Tape_Noise_-_Maxell_UR90/
+- Download: https://files.renoise.com/forum/downloads/Instruments/Remsky-Cassette_Tape_Noise_-_Maxell_UR90/NOISE-Cassette-Maxell-UR-90-IEC-TYPE-I-NORMAL-EQ-120u-Renoise.xrni (SHA-256 a919910b0e7dd36e8f37b2b8e17ab1bc695ed1e028ba9c376ed8985aa2009d47)
+- Hinweis: Reines Bandrauschen einer leeren Maxell-UR90-Kassette, aufgenommen auf einem Yamaha-MT100II-Vierspurgerät in 96 kHz, Stereo. Lizenz laut LICENSE.txt und description.html im Ordner: „CC0, Public Domain“. Die Marken gehören ihren Inhabern, es besteht keine Verbindung zu ihnen.
+- Instrumente: `tape-hiss`
 
 ### Cithara Barbarica
 
@@ -523,6 +552,15 @@ Lizenz: https://creativecommons.org/publicdomain/zero/1.0/. Namensnennung ist ni
 - Repository: https://github.com/freepats/world-percussion (Commit e54eb2912a0d6d4444ab205d52f778e27da0fc96)
 - Instrumente: `fp-world-percussion`
 
+### Freesound CC0-Auswahl (Stimmen, Crowd, Foley, Vinyl)
+
+- Namensnennung: „Freesound CC0-Auswahl (Stimmen, Crowd, Foley, Vinyl)“ von Freesound-Nutzer Artmasterrich, leonschi13, ecfike, DrFortyseven, Reitanna, Rocotilos, e.noodle, WelvynZPorterSamples, khenshom, Jace, letztergeist, ShangusBurger (GameSoundCon 2024 Walla, Leitung Shane Vincent), jacksonacademyashmore, guitarguy1985, LilMati, AlaskaRobotics, Lunardrive, Lightnessko, Ayavaron, razrox, KenRT, 110110010, twohoursago, TheMikirog, hullum, Zott820, SoundCollectah, veezay, hello_flowers, https://freesound.org/, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
+- Urheber: Freesound-Nutzer Artmasterrich, leonschi13, ecfike, DrFortyseven, Reitanna, Rocotilos, e.noodle, WelvynZPorterSamples, khenshom, Jace, letztergeist, ShangusBurger (GameSoundCon 2024 Walla, Leitung Shane Vincent), jacksonacademyashmore, guitarguy1985, LilMati, AlaskaRobotics, Lunardrive, Lightnessko, Ayavaron, razrox, KenRT, 110110010, twohoursago, TheMikirog, hullum, Zott820, SoundCollectah, veezay, hello_flowers
+- Quelle: https://freesound.org/
+- Einzeldownloads: 40 Einzeldateien von cdn.freesound.org, jede Datei per SHA-256 geprüft (Adressen und Prüfsummen in ui/libraries)
+- Hinweis: Einzelne Aufnahmen von Freesound, jede laut ihrer Seite unter CC0 (beim Bauen erneut geprüft). Verwendet sind die öffentlichen HQ-Vorschauen (MP3). Die Seite jeder Aufnahme steht in ui/libraries/pop.mjs und in docs/<id>.md. Die gesungenen Vokale und die Crowd-Rufe stammen aus den Walla-Aufnahmen der GameSoundCon 2024 (Regie und Aufnahme Shane Vincent, rund 40 Sprecherinnen und Sprecher).
+- Instrumente: `crowd-choir-ah`, `crowd-choir-oh`, `vocal-chops`, `crowd-shouts`, `foley-kit`, `vinyl-crackle`
+
 ### Ganjo
 
 - Namensnennung: „Ganjo“ von itsclipping, https://github.com/sfzinstruments/ganjo, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
@@ -765,6 +803,15 @@ Lizenz: https://creativecommons.org/publicdomain/zero/1.0/. Namensnennung ist ni
 - Repository: https://github.com/sfzinstruments/Osiris_Piano (Commit 18c6afccb60cff458edbf7c394571783e074e1e9)
 - Instrumente: `osiris-piano`
 
+### Power Chords Std DI
+
+- Namensnennung: „Power Chords Std DI“ von Carbonthief (Renoise-Community), https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Power_Chords_Std_DI/, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
+- Urheber: Carbonthief (Renoise-Community)
+- Quelle: https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Power_Chords_Std_DI/
+- Download: https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Power_Chords_Std_DI/Power%20Chords%20Std%20DI.xrni (SHA-256 c67d5e586e9129c4da38ea9549a6c570a6c0594752068125675583779512b862)
+- Hinweis: Powerchords einer E-Gitarre in Standardstimmung, direkt aufgenommen (DI), gedämpft und ausklingend, jeder Akkord zweimal eingespielt für links und rechts. Lizenz laut LICENSE.txt und description.html im Ordner: „CC0, Public Domain“.
+- Instrumente: `power-chords-di`
+
 ### Sonic Pi Samples (etc/samples)
 
 - Namensnennung: „Sonic Pi Samples (etc/samples)“ von Sonic Pi (Sam Aaron und Mitwirkende), Aufnahmen von Freesound-Nutzern, https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
@@ -772,7 +819,25 @@ Lizenz: https://creativecommons.org/publicdomain/zero/1.0/. Namensnennung ist ni
 - Quelle: https://github.com/sonic-pi-net/sonic-pi/tree/dev/etc/samples
 - Repository: https://github.com/sonic-pi-net/sonic-pi (Commit 00fc99940801b957c3b416fb77fb127f21046a49)
 - Hinweis: Der Code von Sonic Pi steht unter MIT, die Samples unter etc/samples laut der README dort unter CC0. Verwendet sind nur Dateien, die diese README mit ihrer Freesound-Quelle aufführt, keine Loops.
-- Instrumente: `techno-kicks-hats`, `glitch-perc`
+- Instrumente: `techno-kicks-hats`, `glitch-perc`, `boom-bap-kit`
+
+### strat major chords, variable strum
+
+- Namensnennung: „strat major chords, variable strum“ von robohymn (Renoise-Community), https://files.renoise.com/forum/downloads/Instruments/Robohymn-strat_major_chords,_variable_strum/, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
+- Urheber: robohymn (Renoise-Community)
+- Quelle: https://files.renoise.com/forum/downloads/Instruments/Robohymn-strat_major_chords,_variable_strum/
+- Download: https://files.renoise.com/forum/downloads/Instruments/Robohymn-strat_major_chords%2C_variable_strum/quiet%20strat%20chords%20%28maj%29.xrni (SHA-256 efe22d3ba1b7208769082222e1cb5b50b81fd9858a52d0eff8bee42265e2cdfd)
+- Hinweis: Dur-Akkorde einer Stratocaster-artigen E-Gitarre mit Single-Coil-Tonabnehmern, direkt ins Pult aufgenommen (DI, ohne Verstärker), zwölf Grundtöne in drei Anschlagsgeschwindigkeiten und als kurzer Schlag. Lizenz laut LICENSE.txt und description.html im Ordner: „CC0, Public Domain“.
+- Instrumente: `strat-chords-major`
+
+### strat minor chords, variable strum
+
+- Namensnennung: „strat minor chords, variable strum“ von robohymn (Renoise-Community), https://files.renoise.com/forum/downloads/Instruments/Robohymn-strat_minor_chords,_variable_strum/, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
+- Urheber: robohymn (Renoise-Community)
+- Quelle: https://files.renoise.com/forum/downloads/Instruments/Robohymn-strat_minor_chords,_variable_strum/
+- Download: https://files.renoise.com/forum/downloads/Instruments/Robohymn-strat_minor_chords%2C_variable_strum/quiet%20strat%20chords%20%28min%29.xrni (SHA-256 9ed5dcbee95561757a163463e97ee7098fbf345c25d7e2b4907342d03d8398c2)
+- Hinweis: Moll-Akkorde derselben DI-aufgenommenen Single-Coil-Gitarre wie die Dur-Akkorde. Lizenz laut LICENSE.txt und description.html im Ordner: „CC0, Public Domain“.
+- Instrumente: `strat-chords-minor`
 
 ### Versilian Community Sample Library
 

@@ -8,7 +8,7 @@ import { parseRoman, pcName } from './harmony';
 export const DIMENSIONS = [
   'genre', 'key', 'mode', 'timeSig', 'tempo', 'swing', 'progression', 'harmonicRhythm', 'colorChords',
   'form', 'phraseStructure', 'hookArchetype', 'melodicDevice', 'bassApproach', 'texture',
-  'drumVariant', 'instruments', 'humanize', 'transitions', 'signatureMoves',
+  'drumVariant', 'instruments', 'humanize', 'transitions', 'signatureMoves', 'lyrics',
 ] as const;
 export type Dimension = (typeof DIMENSIONS)[number];
 
@@ -68,6 +68,8 @@ interface GenreCard {
   sketchForms?: W<string>;
   signature: string[];
   instruments: Partial<Record<Role, string[]>>;
+  /** Roll only the listed instruments, without matching extras from the catalog. */
+  strictInstruments?: boolean;
   humanize: W<[number, number]>;
   /** Idiomatic groove: drum grids, bass and chord rhythm with tool parameters (printed in the brief). */
   groove?: string;
@@ -76,6 +78,8 @@ interface GenreCard {
   /** Genre pools; missing = the shared tables, which hold options that sound wrong in some genres. */
   bass?: W<string>;
   harmonicRhythms?: W<string>;
+  /** Section transitions; missing = the shared pools (which include snare rolls and tom runs). */
+  transitions?: { big: W<string>; small: W<string> };
 }
 
 type Role = 'drums' | 'bass' | 'keys' | 'pad' | 'lead' | 'fx';
@@ -130,15 +134,16 @@ const CARDS: Record<string, GenreCard> = {
     instruments: {
       drums: ['drums', 'drum-machine'],
       bass: ['moog-bass', 'bass', 'sub808', 'fm-synth'],
-      keys: ['piano', 'cp80', 'wurlitzer', 'dx-epiano', 'epiano', 'chord-stab'],
+      keys: ['piano', 'strum-guitar', 'cp80', 'felt-piano', 'wurlitzer', 'headroom-piano', 'dx-epiano', 'epiano', 'chord-stab'],
       lead: ['pluck', 'supersaw', 'vox', 'prophet-brass', 'karplus-synth'],
-      pad: ['juno-pad', 'string-machine', 'granular-pad', 'mellotron'],
+      pad: ['juno-pad', 'string-machine', 'crowd-choir-oh', 'granular-pad', 'crowd-choir-ah', 'mellotron'],
+      fx: ['vocal-chops', 'crowd-shouts'],
     },
     humanize: HUM_TIGHT,
   },
   rock: {
     name: 'Rock', category: 'pop-rock', description: 'Treibende Gitarren, organische Drums und kraftvolle Refrains',
-    beatGenre: 'pop', tempo: [100, 152], timeSigs: [['4/4', 7], ['6/8', 1.5], ['3/4', 0.8], ['5/4', 0.5]], swing: [[50, 6], [54, 1]],
+    beatGenre: 'rock', tempo: [100, 152], timeSigs: [['4/4', 7], ['6/8', 1.5], ['3/4', 0.8], ['5/4', 0.5]], swing: [[50, 6], [54, 1]],
     modes: [['major', 3], ['mixolydian', 3], ['minor', 3], ['dorian', 1.2], ['blues', 1]],
     major: [['I bVII IV', 3], ['I IV V', 3], ['I V IV', 1.5], ['I7 bVII IV I7', 1.5], ['I bIII IV', 1.5], ['I vi bVII IV', 1.5]],
     minor: [['i VII VI', 3], ['i VI VII', 2], ['i iv VII i', 1.5], ['i bIII IV i', 1.5], ['i bVI bVII i', 1.5]],
@@ -148,19 +153,57 @@ const CARDS: Record<string, GenreCard> = {
     ],
     sketchForms: SONG_SKETCH,
     signature: [
-      'Powerchords (Grundton und Quinte) im Chorus, offene Akkorde oder Arpeggios in der Strophe',
-      'Tom-Fill in jeden Chorus',
+      'Powerchords (Grundton und Quinte) im Chorus; die Strophe trägt ein Riff, gedämpfte Achtel oder offene Akkorde (Arpeggio nur als eine Möglichkeit unter mehreren)',
+      'Tom-Fill nur vor dem letzten Chorus, sonst kurze Snare- oder Crash-Akzente',
       'Riff in der Strophe, das im Solo-Teil rhythmisch versetzt wiederkommt',
       'Halftime-Breakdown in der Bridge vor dem letzten Chorus',
+      'Zwei Gitarren mit getrennten Aufgaben: eine schlägt Achtel, die andere spielt Riff oder Licks',
     ],
     instruments: {
-      drums: ['drums', 'virtuosity-drums'],
-      bass: ['bass', 'meatbass'],
-      keys: ['electric-guitar', 'wurlitzer', 'cp80', 'tonewheel-organ', 'piano'],
-      lead: ['electric-guitar', 'green-guitar', 'dobro', 'harmonica'],
+      drums: ['drs-drums', 'big-rusty-drums', 'unruly-drums', 'gm-drums', 'drums'],
+      bass: ['babyblue-bass', 'growlybass', 'bass'],
+      keys: ['gm-overdrive-guitar', 'power-chords-di', 'fp-eguitar-clean', 'strat-chords-major', 'green-guitar', 'gm-muted-guitar', 'electric-guitar', 'wurlitzer', 'tonewheel-organ', 'piano'],
+      lead: ['gm-overdrive-guitar', 'fp-eguitar-dist', 'green-guitar', 'electric-guitar', 'dobro', 'harmonica'],
       pad: ['tonewheel-organ', 'mellotron', 'string-ensemble'],
     },
+    strictInstruments: true,
     humanize: HUM_LOOSE,
+  },
+  indie: {
+    name: 'Indie / Garage Rock', category: 'pop-rock', description: 'Verzahnte Gitarren, gedämpfte Achtel, staccato Riffs und maschinentighte Drums',
+    beatGenre: 'indie', tempo: [108, 172], timeSigs: [['4/4', 10]], swing: [[50, 8], [52, 1]],
+    modes: [['major', 4], ['minor', 2], ['mixolydian', 1.5]],
+    major: [
+      ['I vi I vi I vi V V', 3], ['ii V I IV', 2.5], ['I IV V', 2], ['I bVII IV', 2], ['vi IV I V', 2],
+      ['I iii IV IV', 1.5], ['IV V I vi', 1.5], ['ii7 V7 I IV7 vii°', 1],
+    ],
+    minor: [['i bVI bIII bVII', 3], ['i iv bVII bIII', 1.5], ['i bVII bVI V', 1.5], ['i bIII bVII IV', 1.5]],
+    forms: [
+      ['Intro 8, Verse 16, Chorus 8, Verse 16, Chorus 8, Bridge 8, Solo 8, Chorus 8, Hook-Vamp 16', 3],
+      ['Intro 4, Verse 16, Pre 4, Chorus 8, Verse 16, Pre 4, Chorus 8, Solo 8, Chorus 8, Outro 4', 2],
+      ['Intro 8, Verse 8, Chorus 8, Verse 8, Chorus 8, Bridge 8, Chorus 16, Hook-Vamp 8', 1.5],
+    ],
+    sketchForms: [['Intro 4, Verse 8, Chorus 8, Hook-Vamp 4', 3], ['Intro 4, Verse 8, Chorus 8, Outro 4', 1.5]],
+    signature: [
+      'Zwei Gitarren verzahnt, hart links und rechts, nie gedoppelt: die Rhythmusgitarre spielt Teilakkorde (2 bis 3 Töne, hohe enge Lage) in gedämpften Abschlag-Achteln, die Lead-Gitarre ein eigenes Riff',
+      'Lead-Riff staccato und synkopiert, Einzeltöne um G3 bis Bb3, pendelnde Terzen mit Tonwiederholungen, klingt wie ein Sequencer',
+      'Drums maschinentight: quantisiert, fast keine Fills, Crash nur auf Chorus- und Vamp-Anfang',
+      'Genau ein überraschender Akkord (verminderter Akkord oder geborgte Dominante, z. B. in der Bridge)',
+      'Chorus-Lead hoch und glockig (etwa C5 bis G5), schrittweise Linie als Antwort auf den Gesang',
+      'Langer Hook-Vamp als Coda auf den Chorus-Akkorden, Lead und Gesang variieren darüber',
+      'Kurzes komponiertes Solo wie eine zweite Gesangsstimme, nah an der Gesangsmelodie',
+      'Beweglicher, melodischer Bass mit Durchgangstönen als eigene Gegenstimme',
+      'Gesang: Strophe tief und erzählend, Chorus eine Oktave höher (Falsett)',
+    ],
+    instruments: {
+      drums: ['drs-drums', 'kit-707', 'unruly-drums', 'gm-drums', 'big-rusty-drums'],
+      bass: ['babyblue-bass', 'growlybass'],
+      keys: ['gm-muted-guitar', 'strat-chords-major', 'fp-eguitar-clean', 'gm-overdrive-guitar', 'green-guitar', 'power-chords-di', 'electric-guitar'],
+      lead: ['gm-overdrive-guitar', 'green-guitar', 'fp-eguitar-clean', 'electric-guitar'],
+      pad: ['tonewheel-organ', 'string-machine', 'juno-pad'],
+    },
+    strictInstruments: true,
+    humanize: [[[0.03, 0], 3], [[0.05, 0], 2], [[0.06, 2], 1]],
   },
   funk: {
     name: 'Funk / Disco', category: 'pop-rock', description: 'Synkopierte Pocket-Grooves, Clavinet, Bläser-Stabs und treibender Bass',
@@ -263,6 +306,7 @@ const CARDS: Record<string, GenreCard> = {
       keys: ['piano', 'bells', 'music-box', 'harpsichord', 'cp80'],
       lead: ['bells', 'pluck', 'flute', 'vsco-flute', 'duduk', 'pipa', 'guzheng'],
       pad: ['string-ensemble', 'vox', 'granular-pad', 'vsco-cellos', 'mellotron'],
+      fx: ['vocal-chops', 'crowd-shouts'],
     },
     humanize: HUM_TIGHT,
   },
@@ -284,11 +328,12 @@ const CARDS: Record<string, GenreCard> = {
       '1 Takt Drum-Dropout vor Teil B',
     ],
     instruments: {
-      drums: ['breakbeat', 'drums', 'cabasa'],
+      drums: ['boom-bap-kit', 'breakbeat', 'drums', 'cabasa'],
       bass: ['bass', 'meatbass', 'contrabass', 'marimbula'],
-      keys: ['wurlitzer', 'epiano', 'dx-epiano', 'piano', 'upright-piano-kw', 'vcsl-vibraphone'],
+      keys: ['felt-piano', 'wurlitzer', 'epiano', 'dx-epiano', 'piano', 'upright-piano-kw', 'vcsl-vibraphone'],
       lead: ['vsco-flute', 'soprano-sax', 'weresax', 'guitar', 'vibraphone', 'kalimba', 'melodica'],
       pad: ['juno-pad', 'mellotron', 'string-machine', 'vsco-cellos'],
+      fx: ['vinyl-crackle', 'tape-hiss'],
     },
     humanize: HUM_LOOSE,
   },
@@ -306,11 +351,12 @@ const CARDS: Record<string, GenreCard> = {
       'Bläser- oder Vibraphon-Stab als Akzent am Phrasenende',
     ],
     instruments: {
-      drums: ['breakbeat', 'drums'],
+      drums: ['boom-bap-kit', 'breakbeat', 'drums'],
       bass: ['bass', 'meatbass', 'contrabass'],
-      keys: ['piano', 'wurlitzer', 'epiano', 'honky-tonk'],
+      keys: ['piano', 'felt-piano', 'wurlitzer', 'epiano', 'honky-tonk'],
       lead: ['weresax', 'baritone-sax', 'cornet', 'vsco-trumpet', 'vibraphone'],
       pad: ['string-ensemble', 'mellotron', 'vsco-violins'],
+      fx: ['vinyl-crackle', 'tape-hiss', 'crowd-shouts'],
     },
     humanize: HUM_LOOSE,
   },
@@ -358,6 +404,7 @@ const CARDS: Record<string, GenreCard> = {
       keys: ['chord-stab', 'dx-epiano', 'wurlitzer', 'epiano', 'tonewheel-organ'],
       lead: ['pluck', 'vox', 'vocoder-synth', 'prophet-brass', 'rave'],
       pad: ['juno-pad', 'string-machine', 'supersaw'],
+      fx: ['vocal-chops', 'crowd-shouts'],
     },
     humanize: HUM_TIGHT,
   },
@@ -407,6 +454,7 @@ const CARDS: Record<string, GenreCard> = {
       keys: ['chord-stab', 'rave', 'prophet-brass'],
       lead: ['acid', 'west-coast', 'rave', 'vocoder-synth'],
       pad: ['granular-pad', 'sub-drone', 'string-machine'],
+      fx: ['crowd-shouts', 'vocal-chops', 'techno-fx'],
     },
     humanize: HUM_TIGHT,
   },
@@ -417,7 +465,7 @@ const CARDS: Record<string, GenreCard> = {
     forms: [['Intro 16, Groove 32, Break 16, Build 8, Peak 32, Outro 16', 3]],
     sketchForms: EDM_SKETCH,
     signature: ['Rumble-Kick mit verzerrtem Nachhall statt Bass', 'Metallische Percussion auf E(5,16)', 'Ein Takt komplett ohne Kick vor dem Peak'],
-    instruments: { drums: ['techno-kick', 'drum-machine', 'metal', 'zap-perc'], bass: ['techno-kick', 'reese', 'sub-drone'], keys: ['rave'], lead: ['rave', 'acid'], pad: ['sub-drone', 'string-machine'] },
+    instruments: { drums: ['techno-kick', 'drum-machine', 'metal', 'zap-perc'], bass: ['techno-kick', 'reese', 'sub-drone'], keys: ['rave'], lead: ['rave', 'acid'], pad: ['sub-drone', 'string-machine'], fx: ['crowd-shouts', 'vocal-chops'] },
     humanize: HUM_TIGHT,
   },
   synthwave: {
@@ -594,9 +642,10 @@ const CARDS: Record<string, GenreCard> = {
     instruments: {
       drums: ['timpani', 'taiko', 'drums', 'gong'],
       bass: ['contrabass', 'cello', 'tuba', 'sub-drone', 'bass-clarinet'],
-      keys: ['piano', 'harp', 'celesta', 'santoor'],
+      keys: ['piano', 'felt-piano', 'harp', 'celesta', 'santoor'],
       lead: ['french-horn', 'cello', 'violin', 'duduk', 'oboe', 'baritone-horn', 'flute'],
-      pad: ['string-ensemble', 'vsco-cellos', 'vsco-violins', 'granular-pad', 'vox'],
+      pad: ['string-ensemble', 'vsco-cellos', 'vsco-violins', 'crowd-choir-ah', 'granular-pad', 'vox'],
+      fx: ['foley-kit'],
     },
     humanize: HUM_LOOSE,
   },
@@ -619,7 +668,7 @@ const CARDS: Record<string, GenreCard> = {
     instruments: {
       drums: ['bodhran', 'frame-drum', 'tambourine'],
       bass: ['cello', 'contrabass', 'hurdy-gurdy'],
-      keys: ['bouzouki', 'guitar', 'harp', 'concertina', 'accordion', 'charango', 'mandolin'],
+      keys: ['bouzouki', 'strum-guitar', 'guitar', 'harp', 'concertina', 'accordion', 'charango', 'mandolin'],
       lead: ['tin-whistle', 'irish-flute', 'nyckelharpa', 'violin', 'fujara', 'dobro'],
       pad: ['hurdy-gurdy', 'harmonium', 'string-ensemble'],
     },
@@ -669,7 +718,7 @@ const CARDS: Record<string, GenreCard> = {
     instruments: {
       drums: [],
       bass: ['cello', 'contrabass', 'bassoon', 'bass-clarinet'],
-      keys: ['piano', 'harp', 'celesta', 'harpsichord'],
+      keys: ['piano', 'felt-piano', 'headroom-piano', 'harp', 'celesta', 'harpsichord'],
       lead: ['violin', 'viola', 'cello', 'oboe', 'clarinet', 'flute'],
       pad: ['string-ensemble', 'vsco-cellos', 'vsco-violins', 'mellotron'],
     },
@@ -735,28 +784,53 @@ for (const g of ['breakbeat', 'reggaeton', 'afrobeats', 'hardstyle', 'chiptune',
       breakbeat: { drums: ['breakbeat', 'drums'], bass: ['reese', 'acid', 'moog-bass', 'bass'], keys: ['rave', 'chord-stab', 'dx-epiano'], lead: ['rave', 'vox', 'vocoder-synth'], pad: ['juno-pad', 'string-machine'] },
       reggaeton: { drums: ['drums', 'drum-machine', 'bongos', 'timbales'], bass: ['sub808', 'bass'], keys: ['piano', 'pluck', 'marimba', 'charango'], lead: ['pluck', 'vox', 'guitar'], pad: ['juno-pad', 'string-machine'] },
       afrobeats: { drums: ['drums', 'congas', 'udu', 'agogo', 'cabasa', 'vcsl-percussion'], bass: ['bass', 'sub808', 'marimbula'], keys: ['epiano', 'wurlitzer', 'marimba', 'kalimba', 'mbira'], lead: ['guitar', 'pluck', 'kalimba', 'soprano-sax'], pad: ['juno-pad', 'string-machine'] },
-      hardstyle: { drums: ['hardstyle-kick', 'drum-machine'], bass: ['hardstyle-kick', 'reese'], keys: ['supersaw', 'prophet-brass'], lead: ['supersaw'], pad: ['supersaw'] },
+      hardstyle: { drums: ['hardstyle-kick', 'drum-machine'], bass: ['hardstyle-kick', 'reese'], keys: ['supersaw', 'prophet-brass'], lead: ['supersaw'], pad: ['supersaw'], fx: ['crowd-shouts', 'vocal-chops'] },
       chiptune: { drums: ['delta-drums', 'chiptune', 'zap-perc'], bass: ['chiptune', 'square-chip'], keys: ['chiptune', 'wavetable-chip'], lead: ['square-chip', 'chiptune'], pad: ['wavetable-chip'] },
-      eurodance: { drums: ['drums', 'drum-machine'], bass: ['moog-bass', 'bass', 'fm-synth'], keys: ['rave', 'piano', 'cp80', 'chord-stab'], lead: ['supersaw', 'prophet-brass', 'rave'], pad: ['juno-pad', 'string-machine'] },
+      eurodance: { drums: ['drums', 'drum-machine'], bass: ['moog-bass', 'bass', 'fm-synth'], keys: ['rave', 'piano', 'cp80', 'chord-stab'], lead: ['supersaw', 'prophet-brass', 'rave'], pad: ['juno-pad', 'string-machine'], fx: ['vocal-chops', 'crowd-shouts'] },
     }[g as string] ?? {},
     humanize: HUM_TIGHT,
   };
 }
 
 // Grids: one character per 16th in 4/4 (K kick, S snare/clap, H closed hat, OH open hat; x hit, o ghost).
-type Style = Pick<GenreCard, 'groove' | 'mix' | 'bass' | 'harmonicRhythms'>;
+type Style = Pick<GenreCard, 'groove' | 'mix' | 'bass' | 'harmonicRhythms' | 'transitions'>;
 const HR_LOOP: W<string> = [['1 Akkord pro Takt (2- bis 4-Takt-Loop)', 3], ['2 Takte pro Akkord (weit, Platz für Melodie)', 2.5]];
 const HR_STATIC: W<string> = [['Kein Akkordwechsel: ein Ton oder ein Akkord, Spannung über Filter und Layer', 4], ['2 Takte pro Akkord, zwei Akkorde im Wechsel', 1.5]];
 const STYLE: Record<string, Style> = {
   pop: {
     groove: 'K x.......x.x..... S ....x.......x... (Clap oder Snap dazu) H x.x.x.x.x.x.x.x., OH auf der Und von 4 nur im Chorus. Strophe ausgedünnt (Kick, Snap, Shaker), Chorus voll. Akkorde: Strophe whole oder broken, Chorus pump8 oder syncopated, voicing open.',
-    mix: 'Lead/Gesang besitzt 2 bis 5 kHz, Keys und Pads dort leicht absenken. Bass per Sidechain an der Kick (2 bis 4 dB). Hochpass auf allem außer Kick und Bass, Pads ab etwa 150 Hz. master bright oder loud.',
+    mix: 'Lead/Gesang besitzt 2 bis 5 kHz, Keys und Pads dort leicht absenken. Bass per Sidechain an der Kick (2 bis 4 dB, compressor "Sidechain Ducking"). Hochpass auf allem außer Kick und Bass, Pads ab etwa 150 Hz. Gesang: deesser vor compressor "Gesang modern", reverb "Großer Hall Pop" oder "Platte hell" auf Send, delay "Gesang Throw 1/4" auf das letzte Wort. strum-guitar mit eq "Akustikgitarre hell" und compressor "Akustikgitarre"; felt-piano oder headroom-piano mit eq "Klavier warm"; Gruppenchor (crowd-choir-oh/ah) breit hinter dem Refrain. Summe oder Instrument-Bus compressor "Bus Glue". master bright oder loud.',
     bass: [['Achtel-Grundton im Chorus (eighths), lange Grundtöne in der Strophe (root)', 3], ['Synkopierte Pocket zwischen den Kicks (syncopated, avoid_kick)', 2], ['Umkehrungen mit schrittweiser Basslinie (Slash-Chords, melodic)', 1.5], ['Orgelpunkt im Pre-Chorus, volle Wechsel im Chorus (pedal)', 1.5], ['Tresillo 3-3-2 für tanzbaren Pop (tresillo)', 1]],
   },
   rock: {
-    groove: 'K x.......x.x..... S ....x.......x... H oder Ride in Achteln x.x.x.x.x.x.x.x., Crash auf jedem Teilanfang, Tom-Fill in den Chorus. Strophe Hi-Hat, Chorus Ride oder halb offene Hat. Akkorde: voicing power, Chorus pump8, Strophe whole oder arp-up.',
-    mix: 'Gitarren doppeln und hart links/rechts, Hochpass etwa 100 Hz; der Bass besitzt 60 bis 200 Hz. Snare Körper bei 200 Hz, Crack bei 5 kHz. Kurzer Raumhall statt langer Flächen. master warm oder loud.',
+    groove: 'K x.......x.x..... S ....x.......x... H oder Ride in Achteln x.x.x.x.x.x.x.x., Crash auf großen Teilanfängen, Tom-Fill nur vor dem letzten Chorus. Strophe Hi-Hat, Chorus Ride oder halb offene Hat. Akkorde: Chorus voicing power mit pump8 (gate 0.6 bis 0.8, strum down), Strophe wahlweise gedämpfte Achtel (gm-muted-guitar, pump8 mit gate 0.4), ein Riff mit write_notes, offene Akkorde whole mit strum down oder arp-up als eine Option von mehreren.',
+    mix: 'Gitarren hart links und rechts (zwei verschiedene Parts oder gedoppelt), Hochpass etwa 100 Hz, Crunch über gm-overdrive-guitar oder amp "Fender crunch" bzw. "Britisch crunch" auf clean aufgenommenen Gitarren und den DI-Akkord-Samples (power-chords-di, strat-chords-major/-minor: eine Note pro Schlag auf dem Grundton, Palm Mute über leise Velocity); der Bass besitzt 60 bis 200 Hz. Snare Körper bei 200 Hz, Crack bei 5 kHz. Kurzer Raumhall (reverb Kleiner Raum) statt langer Flächen. analyze_mix mit target rock. master loud oder bright.',
     bass: [['Achtel-Puls auf dem Grundton mit der Gitarre, Annäherung vor Wechseln (eighths)', 3.5], ['Root-Locked mit der Kick, Oktave im Chorus (root oder octaves)', 2], ['Melodische Gegenlinie in Solo oder Bridge (melodic)', 1.5]],
+  },
+  indie: {
+    groove: 'Gerade Motorik-Achtel, maschinell: Kick und Snare exakt auf dem Raster, kein Humanize auf den Drums. Strophe: K x...x...x...x... S ....x.......x... H x.x.x.x.x.x.x.x. mit X auf den Vierteln. Chorus: K x...x...x...x.x. S ....x.......x... H 16tel XxXxXxXxXxXxXxXx (Achtel laut, Zwischen-16tel leise). OH auf Step 15 (Und von 4) nur in jedem vierten Takt, der geschlossene Hat-Schlag auf der nächsten 1 würgt sie ab. Garage-Variante (frühe Strokes): K x.......x.x..... S ....x.......x... H Achtel, Kit gedämpft. Fast keine Fills, nie Snare-Rolls, Crash nur auf Chorus- und Vamp-Anfang. Arctic-Monkeys-Variante: lebendiger, Kick synkopiert x..x..x.x......., offene Hats auf den Offbeats im Chorus, ein kurzer Fill am Ende jeder 8-Takt-Phrase. Rhythmusgitarre: expand_chords voicing triad, octave 5 (max_voices 2 oder 3 für Teilakkorde), rhythm "x.x.x.x.x.x.x.x." mit gate 0.4 bis 0.5 und strum down, spread "4t" (gedämpfte Abschlag-Achtel) auf gm-muted-guitar oder electric-guitar preset muted. Keine arp-Rhythmen, kein whole, keine offen geschlagenen Akkorde. Lead-Riff: write_notes Einzeltöne, staccato (1 bis 2 Steps), synkopiert, z. B. x..x.xx..x.x.x.. über zwei Töne im Terzabstand mit Tonwiederholungen; im Chorus hohe, schrittweise Linie.',
+    mix: 'Trocken, hell und mittig. Drums schmal in der Mitte, compressor "Drums trocken und dicht", transient Trocken, kein Raumhall; noise-gate "Drums trocken" nur auf Kick und Snare (eigene Spuren), nie auf dem Drum-Bus, sonst schneidet er Crash und offene Hats ab. Rhythmusgitarre pan -1 mit amp "Strokes Rhythmus", Lead pan +1 mit amp "Strokes Lead" und delay Slapback, nie doppeln, kein großer Chorus-Effekt (höchstens chorus "Gitarre dezent"); Gitarren Hochpass 120 bis 150 Hz (eq "Gitarre mittig hell"). Clean aufgenommene Gitarren (fp-eguitar-clean, green-guitar, gm-muted-guitar) und die DI-Akkord-Samples (strat-chords-major/-minor, power-chords-di; eine Note pro Schlag auf dem Grundton, Dur und Moll als zwei Channels auf einer Spur) erst durch den amp schicken; gm-overdrive-guitar braucht ihn nicht. Bass Hochpass etwa 45 Hz, Präsenz um 1 kHz, wenig Sub. Gesang trocken und vorne, früher Strokes-Klang mit amp "Kleiner Verstärker Gesang", später clean. Höchstens reverb Kleiner Raum mit wenig Wet. Arctic-Monkeys-Variante: amp "Britisch chime" oder "Britisch crunch", etwas mehr Raum (reverb Drum Room auf den Drums, Studio auf Send) und hellere Becken. analyze_mix mit target indie. master bright oder loud, nie warm.',
+    bass: [
+      ['Treibende Grundton-Achtel an der Kick, Durchgangstöne vor Wechseln (eighths), mittlere Lage um G2 bis C3, mit Plektrum', 4],
+      ['Beweglicher melodischer Bass in Achteln mit Durchgangstönen und eigenen Gegenmelodien (melodic, Arctic-Monkeys-Stil)', 2],
+      ['Achtel-Grundton, nur am Phrasenende eine Oktave oder ein Lauf (eighths, Lauf mit write_notes)', 1.5],
+    ],
+    harmonicRhythms: [['1 Akkord pro Takt', 4], ['Antizipierter Wechsel: die ganze Band wechselt eine Achtel vor der 1 (Push)', 2], ['2 Akkorde pro Takt im Chorus, 1 pro Takt in der Strophe', 1.5]],
+    transitions: {
+      big: [
+        ['Ein einzelner Snare-Schlag auf der Und von 4 (kein Roll), Crash auf der 1', 3],
+        ['Stop-Time: die Band setzt eine Achtel vor dem Teil aus, dann alle zusammen auf der 1', 2.5],
+        ['Lead-Pickup: 2 bis 3 Achtel vor dem Taktstrich, Drums laufen durch', 2.5],
+        ['1 Takt nur Gitarren, dann alle zusammen', 1.5],
+        ['Kurzer Tom-Fill über die letzten 2 Achtel (nur vor dem letzten Chorus)', 1],
+      ],
+      small: [
+        ['Kein Fill: der Teil wechselt nur über die Instrumentierung', 3],
+        ['Offene Hat auf der Und von 4, abgewürgt auf der 1', 2.5],
+        ['Bass 1 Takt stumm', 1.5],
+        ['Delay-Throw auf der letzten Lead-Note', 1],
+      ],
+    },
   },
   funk: {
     groove: 'Funk: K x..x......x..... S ....x..o.o..x..o (Ghosts etwa ein Drittel so laut) H 16tel x.xxx.xxx.xxx.xx mit Akzent auf den Achteln. Disco: K x...x...x...x... OH ..x...x...x...x., Clap auf 2 und 4. Akkorde: kurze Clavinet/Gitarren-Chops im Raster x..x..x...x.x..., Bläser-Stabs in die Lücken der Melodie.',
@@ -778,19 +852,19 @@ const STYLE: Record<string, Style> = {
   },
   trap: {
     groove: 'Halftime: K x.........x..... und in Takt 2 und 4 eine Kick auf der Und von 2 (x.....x...x.....), Snare und Clap geschichtet ........x....... (nur Schlag 3), H Achtel x.x.x.x.x.x.x.x. mit Akzent auf den Schlägen, am Phrasenende eine 16tel-Triolen- oder 32stel-Rolle als Noten (write_notes) in die Snare, OH ..............x. am Phrasenende. Akkorde whole, Melodie kurz und oft wiederholt.',
-    mix: '808 ist Kick und Bass zugleich: auf die Tonart gestimmt, lang, nie eine zweite Sub-Quelle. Kurze, knackige Kick darüber oder die 808 startet mit der Kick. Hats und Melodie hell, Pads unter 200 Hz leer. master loud.',
+    mix: '808 ist Kick und Bass zugleich: auf die Tonart gestimmt, lang, nie eine zweite Sub-Quelle. Kurze, knackige Kick darüber oder die 808 startet mit der Kick. Hats und Melodie hell, Pads unter 200 Hz leer. Ad-libs (vocal-chops) und Rufe als One-Shots in Hook-Lücken. master loud.',
     bass: [['808-Glide auf den Kicks, am Phrasenende Slide eine Quarte oder Oktave (808-glide)', 4], ['Sparsame 808 nur auf den Hauptakzenten, dazwischen Stille (808-glide)', 2], ['808 hält den Grundton, nur die Melodie wechselt (pedal)', 1.5]],
     harmonicRhythms: [['2 Takte pro Akkord (4- oder 8-Takt-Loop)', 3], ['1 Akkord pro Takt im 4-Takt-Loop', 2.5], ['Ein-Akkord-Riff, Spannung nur über Melodie und 808', 1.5]],
   },
   lofi: {
     groove: 'K x.....x...x..... S ....x.......x... etwas spät (humanize oder Noten 5 bis 15 ms nach hinten), Ghost-Snares o, H Achtel mit wechselnder Velocity. Achtel-Hats als Noten mit apply_swing grid 8 (56 bis 62), Sechzehntel-Hats über den Projekt-Swing. Akkorde whole oder half, voicing rootless, oberste Stimme fast liegend.',
-    mix: 'Tiefpass auf Keys und Drums (Höhen ab etwa 8 bis 10 kHz weg), Wärme statt Lautheit, Kick und Bass weich. master warm.',
+    mix: 'Tiefpass auf Keys und Drums (Höhen ab etwa 8 bis 10 kHz weg), Wärme statt Lautheit, Kick und Bass weich. tape "Lo-Fi Hip-Hop" oder "Kassette" auf Keys oder Bus, bitcrusher "Lo-Fi Hauch" auf den Drums, felt-piano mit eq "Klavier warm". vinyl-crackle oder tape-hiss als eine lange leise Note C4 über den ganzen Teil (Volume 0.15 bis 0.3). master warm.',
     bass: [['Lange, weiche Grundtöne mit Annäherung auf der letzten Achtel (root)', 3], ['Melodische Linie mit Umkehrungen (melodic)', 2], ['Synkopierte Pocket mit der Kick (syncopated)', 1.5]],
     harmonicRhythms: [...HR_LOOP, ['Antizipierter Wechsel: neuer Akkord eine Achtel vor der 1', 1.5]],
   },
   'boom-bap': {
     groove: 'K x.........x..... oder x......x..x....., S ....x.......x... hart und trocken, H Achtel mit apply_swing grid 8 (56 bis 62), offene Hat auf der Und von 4 im vierten Takt. Akkorde: Sample-artiger 1- oder 2-Takt-Loop, stabs oder whole.',
-    mix: 'Kick und Snare vorne und trocken, Bass weich unter der Kick, Keys und Samples Tiefpass etwa 10 kHz und Hochpass 150 Hz, die Mitte bleibt frei für Rap. master warm.',
+    mix: 'Kick und Snare vorne und trocken, Bass weich unter der Kick, Keys und Samples Tiefpass etwa 10 kHz und Hochpass 150 Hz, die Mitte bleibt frei für Rap. tape "Boom-Bap Drums" auf den Drums (boom-bap-kit ist schon staubig, dort sparsam), bitcrusher "12 Bit Sampler" auf Keys-Samples, vinyl-crackle als leise lange Note darunter. Crowd-Rufe (crowd-shouts heyGroup) nur auf Hook-Akzenten. master warm.',
     bass: [['Lange Grundtöne mit der Kick, gelegentliche Oktave (root)', 3], ['Synkopierte Pocket zwischen den Kicks (syncopated)', 2], ['Melodische Jazz-Linie im Hook (melodic)', 1.5]],
     harmonicRhythms: [['1 Akkord pro Takt (2-Takt-Loop wie ein Sample)', 3], ['2 Takte pro Akkord', 2], ['Ein Akkord über 4 Takte, Wechsel nur im Hook', 1.5]],
   },
@@ -801,7 +875,7 @@ const STYLE: Record<string, Style> = {
   },
   house: {
     groove: 'K x...x...x...x... Clap ....x.......x... OH ..x...x...x...x., geschlossene 16tel-Hats leise mit Swing 54 bis 56, Shaker durchgehend, Ride erst im zweiten Drop. Akkorde stabs oder ..x..x....x..x.. mit Filter-Automation über 16 Takte.',
-    mix: 'Kick besitzt 50 bis 100 Hz, Bass per Sidechain an der Kick (4 bis 8 dB, schnelles Release), Akkorde Hochpass 200 Hz, Hall nur auf Send und ebenfalls gesidechaint. master loud.',
+    mix: 'Kick besitzt 50 bis 100 Hz, Bass per Sidechain an der Kick (4 bis 8 dB, schnelles Release, compressor "Sidechain Pumpen hart" oder pumper "House-Pumpen"), Akkorde Hochpass 200 Hz, Hall nur auf Send und ebenfalls gesidechaint. Vocal-Shots (vocal-chops) als One-Shots in die Lücken, delay "Ping-Pong 1/8 punktiert". master loud.',
     bass: [['Offbeat-Bass zwischen den Kicks (offbeat, avoid_kick)', 3.5], ['Synkopierte 16tel-Pocket (syncopated, avoid_kick)', 3], ['Oktav-Achtel mit Sidechain (octaves)', 1.5]],
     harmonicRhythms: [...HR_LOOP, ['Ein Akkord über 8 Takte, Bewegung nur durch Filter', 1.5]],
   },
@@ -813,13 +887,13 @@ const STYLE: Record<string, Style> = {
   },
   techno: {
     groove: 'K x...x...x...x... (lauteste Spur), Clap oder Rim auf 2 und 4 oder sparsam, OH ..x...x...x...x., 16tel-Hats, Percussion euclid E(3,8), E(5,16), E(7,16) gegeneinander rotiert. Ein Riff von 1 bis 2 Takten; alle 8 bis 16 Takte ändert sich nur Filter, Notenlänge oder eine Schicht.',
-    mix: 'Kick dominiert, Bass oder Rumble per Sidechain dahinter, alles andere Hochpass ab 150 bis 200 Hz, unter 150 Hz mono. Lange Cutoff-Automation. master loud.',
+    mix: 'Kick dominiert, Bass oder Rumble per Sidechain dahinter (compressor "Sidechain Pumpen hart"), alles andere Hochpass ab 150 bis 200 Hz, unter 150 Hz mono. Lange Cutoff-Automation. Crowd-Rufe und Air Horn (crowd-shouts) nur als One-Shots auf Peak-Anfängen, mit delay "Dub-Echo". master loud.',
     bass: [['Rollender Bass auf den 16teln zwischen den Kicks (offbeat oder syncopated, avoid_kick)', 3], ['Rumble: tiefer Drone nur hinter der Kick, per Sidechain (pedal)', 2.5], ['Acid-Linie mit Akzenten und Slides (melodic)', 2]],
     harmonicRhythms: HR_STATIC,
   },
   hardtechno: {
     groove: 'K x...x...x...x... verzerrt mit Rumble-Tail, Clap ....x.......x..., OH ..x...x...x...x., Metal-Percussion als euclid E(5,16). Vor dem Peak ein Takt ohne Kick.',
-    mix: 'Kick verzerrt und am lautesten, Rumble per Sidechain, unter 150 Hz mono, Hats hell. master loud.',
+    mix: 'Kick verzerrt und am lautesten, Rumble per Sidechain (compressor "Sidechain Pumpen hart"), unter 150 Hz mono, Hats hell. Rufe (crowd-shouts) nur als One-Shots. master loud.',
     bass: [['Rumble: Drone hinter der Kick, per Sidechain (pedal)', 3], ['Rollender Bass zwischen den Kicks (offbeat, avoid_kick)', 2.5]],
     harmonicRhythms: HR_STATIC,
   },
@@ -859,7 +933,7 @@ const STYLE: Record<string, Style> = {
   },
   cinematic: {
     groove: 'Keine Drum-Loops: Pauken-Wirbel und Crescendi, Taiko- oder Hit-Akzente auf Phrasenanfängen, ein Ostinato (Spiccato-Streicher in Achteln oder 16teln) trägt den Puls.',
-    mix: 'Großer Hall auf Send, Panorama nach Orchestersitz (Violinen links, Celli und Bässe rechts), große Dynamik lassen. master clean.',
+    mix: 'Großer Hall auf Send (reverb "Halle" oder "Kathedrale"), Panorama nach Orchestersitz (Violinen links, Celli und Bässe rechts), große Dynamik lassen. felt-piano mit eq "Klavier warm" für intime Teile, Gruppenchor (crowd-choir-ah) als Fläche ab etwa 150 Hz, foley-kit als leise Percussion (heartbeat als Puls). master clean.',
     bass: [['Orgelpunkt in Kontrabass, Cello oder Tuba unter wechselnden Akkorden (pedal)', 3], ['Melodische Gegenlinie in Gegenbewegung (melodic)', 2.5], ['Lange Grundtöne (root)', 1.5]],
     harmonicRhythms: [['2 Takte pro Akkord', 3], ['1 Akkord pro Takt über einem Orgelpunkt', 2], ['Asymmetrisch 3+1 Takte', 1]],
   },
@@ -957,8 +1031,9 @@ export function matchGenre(text: string | null | undefined): string | null {
   const t = text.toLowerCase().replace(/[^a-z0-9&'äöüß -]/g, '');
   if (CARDS[t]) return t;
   const alias: [RegExp, string][] = [
+    [/tech.?rap|tekk/, 'techno'], [/singer.?songwriter/, 'pop'],
     [/drum.?n.?bass|dnb|d&b|jungle|liquid/, 'dnb'], [/deep/, 'deep-house'], [/hard ?techno|industrial/, 'hardtechno'], [/techno/, 'techno'],
-    [/house/, 'house'], [/drill|trap/, 'trap'], [/lo.?fi|chillhop|jazz.?hop/, 'lofi'], [/boom.?bap|hip.?hop/, 'boom-bap'],
+    [/house/, 'house'], [/drill|trap/, 'trap'], [/lo.?fi|chillhop|jazz.?hop/, 'lofi'], [/boom.?bap|hip.?hop|deutsch.?rap|\brap\b/, 'boom-bap'],
     [/synth.?wave|outrun|retro|80s/, 'synthwave'], [/r.?n.?b|r&b|neo.?soul/, 'rnb'],
     [/funk|disco|nu.?disco|boogie/, 'funk'], [/blues|soul|gospel/, 'blues'], [/metal|prog|djent/, 'metal'],
     [/jazz|swing|bebop|fusion/, 'jazz'], [/bossa|latin|samba|salsa|cuban/, 'bossa'],
@@ -969,12 +1044,383 @@ export function matchGenre(text: string | null | undefined): string | null {
     [/reggae|dub|ska|dancehall/, 'reggae'],
     [/idm|experimental|glitch|electronica|ambient ?techno/, 'idm'],
     [/ambient|drone|meditat/, 'ambient'],
-    [/rock|punk|indie|grunge/, 'rock'], [/pop/, 'pop'], [/break/, 'breakbeat'], [/reggaeton|dembow/, 'reggaeton'], [/afro|amapiano/, 'afrobeats'],
+    [/indie|(?<!uk )garage|post.?punk|new.?wave|strokes|arctic monkeys|libertines|interpol/, 'indie'], [/rock|punk|grunge/, 'rock'], [/pop/, 'pop'], [/break/, 'breakbeat'], [/reggaeton|dembow/, 'reggaeton'], [/afro|amapiano/, 'afrobeats'],
     [/hardstyle/, 'hardstyle'], [/chip|8.?bit/, 'chiptune'], [/euro|trance|rave/, 'eurodance'],
   ];
   for (const [re, id] of alias) if (re.test(t)) return id;
-  return null;
+  return referenceStyle(t)?.genre ?? null;
 }
+
+/** Hard facts of a reference song, checked against locks. key is a pitch class name like "Eb". */
+interface ReferenceFacts { tempo?: [number, number]; key?: string; mode?: BriefMode; modes?: BriefMode[] }
+interface ReferenceSong extends ReferenceFacts { re: RegExp; label: string; progressions?: SongBrief['progressions'] }
+type SectionProgs = { verse: W<string>; chorus: W<string>; bridge: W<string> };
+interface ReferenceStyle extends ReferenceFacts {
+  re: RegExp;
+  genre: string;
+  label?: string;
+  fingerprint?: string;
+  /** What each part plays per section and in which register. */
+  parts?: string;
+  /** Song-specific facts that override the artist's. */
+  songs?: ReferenceSong[];
+  // Everything below replaces the genre card's pool while the reference matches the brief's genre.
+  /** Per mode family (major also covers mixolydian and lydian; minor covers dorian, phrygian, harmonic minor). */
+  progressions?: { major?: SectionProgs; minor?: SectionProgs };
+  forms?: W<string>;
+  sketchForms?: W<string>;
+  groove?: string;
+  swing?: W<number>;
+  instruments?: Partial<Record<Role, string[]>>;
+  bass?: W<string>;
+  signature?: string[];
+  /** The reference's music has vocals: lyrics with melody by default. rap = rapped verses, sung or chanted hooks. */
+  vocals?: 'sung' | 'rap';
+  lyrics?: { topics: W<string>; settings: W<string>; tones: W<string> };
+}
+const REFERENCES: ReferenceStyle[] = [
+  {
+    re: /strokes|casablancas|adults are talking|last nite|reptilia/, genre: 'indie', label: 'The Strokes', tempo: [120, 170], modes: ['major', 'mixolydian', 'minor'],
+    songs: [{ re: /adults are talking/, label: 'The Adults Are Talking', key: 'F', mode: 'major', tempo: [160, 170], progressions: { verse: 'I vi I vi I vi V V', chorus: 'ii V I IV', bridge: 'ii7 V7 I IV7 vii°' } }],
+    vocals: 'sung',
+    progressions: {
+      major: {
+        verse: [['I vi I vi I vi V V', 3], ['I IV V', 2], ['I iii IV IV', 1.5], ['vi IV I V', 1.5]],
+        chorus: [['ii V I IV', 3], ['IV V I vi', 2], ['I bVII IV', 1.5]],
+        bridge: [['ii7 V7 I IV7 vii°', 2.5], ['vi IV I V', 1.5], ['IV V iii vi', 1.5]],
+      },
+      minor: {
+        verse: [['i bVI bIII bVII', 3], ['i iv bVII bIII', 1.5]],
+        chorus: [['bVI bVII i i', 2.5], ['i bVII bVI V', 2]],
+        bridge: [['iv bVII bIII bVI', 2], ['bVI bIII bVII V', 1.5]],
+      },
+    },
+    forms: [
+      ['Intro 8, Verse 16, Chorus 16, Verse 16, Chorus 16, Bridge 8, Solo 8, Chorus 16, Hook-Vamp 24', 3],
+      ['Intro 4, Verse 16, Pre 8, Chorus 16, Verse 16, Pre 8, Chorus 16, Solo 16, Chorus 16, Outro 8', 2],
+    ],
+    groove: 'Gerade Motorik-Achtel, maschinell: Kick und Snare exakt auf dem Raster, kein Humanize auf den Drums. Strophe: K x...x...x...x... S ....x.......x... H x.x.x.x.x.x.x.x. mit X auf den Vierteln. Chorus: K x...x...x...x.x. S ....x.......x... H 16tel XxXxXxXxXxXxXxXx (Achtel laut, Zwischen-16tel leise). OH auf Step 15 nur in jedem vierten Takt, der geschlossene Hat-Schlag auf der nächsten 1 würgt sie ab. Garage-Variante (frühe Strokes): K x.......x.x..... S ....x.......x... H Achtel, Kit gedämpft. Fast keine Fills, nie Snare-Rolls, Crash nur auf Chorus- und Vamp-Anfang. Rhythmusgitarre: expand_chords voicing triad, octave 5 (max_voices 2 oder 3), rhythm "x.x.x.x.x.x.x.x." mit gate 0.4 bis 0.5, strum down, spread "4t" auf gm-muted-guitar. Keine arp-Rhythmen, kein whole. Lead-Riff: write_notes Einzeltöne, staccato (1 bis 2 Steps), synkopiert, z. B. x..x.xx..x.x.x.. über zwei Töne im Terzabstand mit Tonwiederholungen; im Chorus hohe, schrittweise Linie.',
+    instruments: {
+      drums: ['drs-drums', 'gm-drums', 'unruly-drums'],
+      bass: ['babyblue-bass', 'fp-electric-bass'],
+      keys: ['gm-muted-guitar', 'strat-chords-major', 'fp-eguitar-clean', 'green-guitar'],
+      lead: ['gm-overdrive-guitar', 'fp-eguitar-clean', 'green-guitar'],
+    },
+    lyrics: {
+      topics: [['gelangweilt cool in einer Stadt voller Möglichkeiten', 1], ['eine Beziehung, die man mit Ironie auf Abstand hält', 1], ['Leute, die nur reden und nie etwas tun', 1], ['zu spät zu allem und trotzdem lässig', 1], ['jemand will erwachsen wirken und scheitert charmant', 0.8]],
+      settings: [['Bar mit zu lauter Jukebox', 1], ['Hinterhof eines Clubs', 1], ['U-Bahn-Treppe', 1], ['Dachparty in der Innenstadt', 1], ['Plattenladen am Samstag', 0.8]],
+      tones: [['cool und distanziert', 1.5], ['lakonisch', 1.2], ['ironisch, mit Augenzwinkern', 1]],
+    },
+    parts: 'Strophe: Lead staccato Achtel-Sequencer-Linie G3 bis Bb3 mit Tonwiederholungen und Terzpendeln, Rhythmus gedämpfte Abschlag-Achtel auf hohen Teilakkorden (ab C4), Bass Plektrum-Achtel G2 bis C3, Hats Achtel, Gesang tief. Chorus: Lead hohe glockige Linie (C5 bis F5) statt des Riffs, Rhythmus lauter und offener, Hats 16tel, Gesang Falsett. Bridge: Akkorde halbtaktig, Lead pausiert. Solo: komponierte Melodie wie eine zweite Gesangsstimme. Coda: Chorus-Loop, Lead variiert die Chorus-Linie, Schluss mit einem gemeinsamen Schlag auf der Eins.',
+    fingerprint: 'Gerade Motorik-Achtel, 120 bis 170 BPM (The Adults Are Talking etwa 165 BPM, F-Dur: Strophe F Dm F Dm F Dm C C, Chorus Gm C F Bb, Bridge Gm7 C7 F Bb7 E°, lange Coda auf der Chorus-Folge). Drums wie eine Maschine: Kick auf allen Vierteln, Achtel-Hats, im Chorus 16tel-Hats, offene Hat alle vier Takte, fast keine Fills, trocken und kurz. Bass Grundton-Achtel an der Kick mit Durchgangstönen (F E D), Plektrum, Lage G2 bis C3 (babyblue-bass). Zwei Gitarren hart links und rechts, nie gedoppelt: Rhythmus gedämpfte Abschlag-Achtel auf hohen Teilakkorden, Lead staccato Sequencer-Riff um G3 bis Bb3, im Chorus hohe glockige Linie. Leichter Crunch, wenig Hall, Slapback auf dem Lead. Gesang Strophe tief (D3 bis Bb3), Chorus Falsett (D4 bis A4). Mix trocken, hell, mittig, wenig Tiefbass, laut.',
+  },
+  {
+    re: /arctic monkeys|alex turner|fluorescent adolescent|brianstorm|mardy bum/, genre: 'indie', label: 'Arctic Monkeys', modes: ['major', 'mixolydian', 'minor'],
+    songs: [{ re: /fluorescent adolescent/, label: 'Fluorescent Adolescent', mode: 'major', tempo: [108, 116] }],
+    vocals: 'sung',
+    progressions: {
+      major: {
+        verse: [['I IV I V', 2], ['I iii vi IV', 2], ['I bVII IV I', 1.5], ['vi IV I V', 1.5]],
+        chorus: [['IV V I vi', 2.5], ['IV I V vi', 2], ['vi IV I V', 1.5]],
+        bridge: [['ii IV V V', 2], ['vi V IV V', 1.5], ['iii vi IV V', 1.5]],
+      },
+      minor: {
+        verse: [['i bVII bVI bVII', 2.5], ['i iv bVII bIII', 2]],
+        chorus: [['bVI bVII i i', 2.5], ['bIII bVII iv bVI', 1.5]],
+        bridge: [['iv iv bVI V', 2], ['bVI bIII bVII V', 1.5]],
+      },
+    },
+    forms: [
+      ['Intro 8, Verse 16, Chorus 16, Verse 16, Chorus 16, Bridge 8, Chorus 16, Outro 8', 3],
+      ['Intro 4, Verse 16, Pre 8, Chorus 8, Verse 16, Pre 8, Chorus 8, Bridge 16, Chorus 16, Outro 4', 2],
+    ],
+    groove: 'Lebendiger als die Strokes, aber auf dem Raster: K x..x..x.x....... (synkopiert) S ....x.......x... H Achtel in der Strophe, im Chorus offene Hats auf den Offbeats (..x...x...x...x.) und Crash auf jedem Phrasenanfang, ein kurzer Fill am Ende jeder 8-Takt-Phrase. Rhythmusgitarre in der Strophe kurze gedämpfte Achtel oder nur Zählzeiten, im Chorus offen geschlagene, ausklingende Akkorde (strum down, gate 0.8). Lead: durchgehendes Einzelton-Riff in den Gesangslücken (write_notes, Achtel mit Pausen), im Chorus die Hook eine Oktave höher.',
+    instruments: {
+      drums: ['drs-drums', 'big-rusty-drums', 'unruly-drums', 'gm-drums'],
+      bass: ['babyblue-bass', 'fp-electric-bass'],
+      keys: ['strat-chords-major', 'fp-eguitar-clean', 'gm-muted-guitar', 'green-guitar'],
+      lead: ['green-guitar', 'fp-eguitar-clean', 'gm-overdrive-guitar'],
+    },
+    lyrics: {
+      topics: [['eine scharf beobachtete Szene in der Kleinstadt', 1], ['ein Flirt, der an der eigenen Unsicherheit scheitert', 1], ['Türsteher, Taxifahrer und andere Figuren eines Wochenendes', 1], ['eine verflossene Liebe als Kurzgeschichte mit Pointe', 1], ['jemand gibt an und wird vor allen entlarvt', 0.8]],
+      settings: [['Taxischlange vor dem Club', 1], ['Pub in einer Kleinstadt', 1], ['Indie-Disco am Freitag', 1], ['Bahnhofsvorplatz am Samstag', 1], ['Hinterzimmer eines Billardcafés', 0.8]],
+      tones: [['witzig und genau', 1.5], ['ironisch, mit Augenzwinkern', 1.2], ['nüchtern und genau', 1]],
+    },
+    parts: 'Strophe: Lead spielt ein durchgehendes, verzahntes Einzelton-Riff (E3 bis E4) in den Lücken des Gesangs, Rhythmusgitarre gedämpft und sparsamer (kurze Achtel oder nur Zählzeiten), Bass melodisch mit Durchgangstönen (A1 bis D3), geschlossene Hats; die Strophe ist hörbar dünner als der Chorus. Chorus: Rhythmusgitarre offen geschlagene, ausklingende Akkorde, Lead spielt die Hook eine Oktave höher (bis A4), offene Hats und Crash, Backing Vocals. Bridge: halbe Kraft, ein Instrument fällt weg. Outro: braucht ein Ende (Schlussakkord mit Crash und Stille oder Ausblenden).',
+    fingerprint: 'Frühe Phase (2006/07): zügig und treibend, etwa 108 bis 170 BPM (Fluorescent Adolescent etwa 112), meist Dur. Zwei verzahnte Gitarren clean bis leicht angezerrt: klingelnde Akkorde in Achteln und melodische Einzelton-Linien als Hook; beweglicher, melodischer Bass mit Durchgangstönen; Drums lebendig mit mehr Fills, offenen Hats und Crashes als bei den Strokes. Gesang erzählend und britisch mit dichtem Text, Backing Vocals im Chorus. Mix heller und etwas räumiger als bei den Strokes. Spätere Phase (AM, 2013): langsamer, etwa 80 bis 100 BPM, schwerer Groove, Fuzz-Riffs, Falsett-Backings.',
+  },
+  {
+    re: /\bberq\b|rote flaggen/, genre: 'pop', label: 'BERQ', tempo: [68, 104], modes: ['minor', 'dorian', 'harmonicMinor'],
+    vocals: 'sung',
+    progressions: {
+      minor: {
+        verse: [['i bVI bIII bVII', 3], ['i i bVI bVI', 2], ['i v bVI iv', 1.5]],
+        chorus: [['bVI bVII i i', 3], ['iv bVI i bVII', 2], ['bVI bIII bVII i', 2]],
+        bridge: [['iv iv bVI bVII', 2], ['bVI bVI bVII bVII', 1.5], ['iv i bVII bVI', 1.5]],
+      },
+      major: {
+        verse: [['vi IV I V', 2], ['I iii vi IV', 1.5]],
+        chorus: [['IV V vi vi', 2], ['IV I V vi', 1.5]],
+        bridge: [['ii IV vi V', 1.5]],
+      },
+    },
+    forms: [
+      ['Intro 4, Verse 16, Chorus 8, Verse 16, Chorus 8, Bridge 8, Chorus 16, Outro 4', 3],
+      ['Intro 4, Verse 8, Pre 4, Chorus 8, Verse 8, Pre 4, Chorus 8, Bridge 8, Chorus 16, Outro 4', 2],
+    ],
+    groove: 'Kein Pop-Backbeat. Strophe: kein Beat oder nur ein Herzschlag (foley-kit heartbeat oder kit-808 kickLong) auf Step 1 und 4 (x..x............), keine Hats. Refrain halftime: K x.........x..... oder Herzschlag x..x......x....., Snare oder Clap nur auf Schlag 3 (........x.......) mit Crash geschichtet, große Toms (big-rusty-drums tomLow, tomMid) als Fills in den letzten 2 Schlägen, orchestrale Schläge (timpani oder taiko nagado-don) auf den Teilanfängen. Foley (foley-kit paper, page, thud) statt Hi-Hats, sparsam. Klavier whole oder broken, Streicher gehalten und wachsend.',
+    instruments: {
+      drums: ['big-rusty-drums', 'kit-808', 'drs-drums'],
+      bass: ['sub808'],
+      keys: ['felt-piano', 'headroom-piano', 'salamander-piano'],
+      pad: ['vsco-cellos', 'vsco-violins', 'crowd-choir-ah', 'crowd-choir-oh'],
+      lead: ['vsco-violins', 'vsco-cellos', 'felt-piano'],
+      fx: ['foley-kit', 'tape-hiss'],
+    },
+    bass: [['Strophe ohne Bass, im Refrain lange Sub-Noten auf den Grundtönen (root)', 3], ['Orgelpunkt auf dem Grundton unter dem Klavier, im Refrain Wechsel mit den Akkorden (pedal, dann root)', 1.5]],
+    signature: [
+      'Strophe fast nur Klavier und Stimme, letzter Refrain voll und laut',
+      'Ein Takt Stille oder nur Hall vor dem letzten Refrain',
+      'Streicher wachsen über den Refrain (Celli zuerst, Violinen im letzten Refrain)',
+      'Outro zurück zu Klavier allein, der letzte Akkord klingt aus',
+    ],
+    lyrics: {
+      topics: [['ein Geständnis, das man nie laut gesagt hat', 1.2], ['jemanden lieben, der einem nicht guttut, und die Warnzeichen übersehen', 1.2], ['Selbstzweifel, die sich als Stärke tarnen', 1], ['endlich um Hilfe bitten', 1], ['eine Freundschaft, die am Schweigen zerbricht', 1]],
+      settings: [['Auto auf einem leeren Parkplatz', 1], ['Badezimmerspiegel vor einer Feier', 1], ['Bahnsteig nach dem letzten Treffen', 1], ['Kinderzimmer bei den Eltern', 1], ['Krankenhausflur', 0.7]],
+      tones: [['verletzlich', 1.5], ['ehrlich, bis es weh tut', 1.2], ['zärtlich', 1]],
+    },
+    parts: 'Strophe: nur Klavier (C3 bis C5) und Stimme, Sub fast aus. Refrain: Streicher wachsen (Celli C2 bis C3, Violinen bis C6), Sub auf den Grundtönen, Crash auf der Snare, Chorfläche. Letzter Refrain voll und laut. Outro: zurück zu Klavier allein, der letzte Akkord klingt aus.',
+    fingerprint: 'Deutscher Off-Pop (Werte ungefähr): emotionale Balladen bis Midtempo, etwa 68 bis 104 BPM, meist Moll, organisch und synthetisch verschwimmen. Intimes Klavier (felt-piano oder headroom-piano) trägt die Strophe, Orchesterstreicher (vsco-violins, vsco-cellos) wachsen zum Refrain, Chorflächen als Kleber (crowd-choir-ah, crowd-choir-oh). Drums sparsam: Kick wie ein Herzschlag (kit-808 kickLong oder foley-kit heartbeat), dröhnender Sub (sub808) auf den Grundtönen, im Refrain Crash auf die Snare geschichtet, Foley-Percussion (foley-kit paper, page, thud) statt Hi-Hats, Feldaufnahmen als Textur (tape-hiss oder vinyl-crackle leise). Extreme Dynamik vom Flüstern bis zum Schrei: Strophe fast nur Klavier und Stimme, letzter Refrain voll. Gesang nah und gehaucht, im Höhepunkt gepresst bis geschrien. Mix mit großem Hall (reverb "Gesang Platte" und "Halle" auf Sends), delay "Gesang Throw 1/4" auf Zeilenenden, Sub mono, viel Luft zwischen den Elementen.',
+  },
+  {
+    re: /levin liam|mann vom fach/, genre: 'pop', label: 'Levin Liam', tempo: [78, 100], modes: ['major', 'minor', 'dorian'],
+    vocals: 'sung',
+    progressions: {
+      major: {
+        verse: [['I iii vi IV', 2.5], ['Imaj7 IVmaj7', 2], ['vi IV I V', 2], ['I V vi IV', 1.5]],
+        chorus: [['IV V iii vi', 2.5], ['IV I V vi', 2], ['I V vi IV', 1.5]],
+        bridge: [['ii IV vi V', 2], ['IVmaj7 V iii vi', 1.5]],
+      },
+      minor: {
+        verse: [['i bVI bIII bVII', 2.5], ['i iv bVI bVII', 2]],
+        chorus: [['bVI bVII i i', 2.5], ['bVI bIII bVII i', 2]],
+        bridge: [['iv bVI bVII bVII', 2]],
+      },
+    },
+    forms: [
+      ['Intro 4, Verse 16, Chorus 8, Verse 16, Chorus 8, Bridge 8, Chorus 8, Outro 4', 3],
+      ['Intro 4, Verse 8, Pre 4, Chorus 8, Verse 8, Pre 4, Chorus 8, Bridge 8, Chorus 8, Outro 4', 2],
+    ],
+    swing: [[52, 2], [54, 3], [56, 1]],
+    groove: 'Organischer Indie-Pop-Beat, kein Jazz-Swing: K x.......x..x.... oder x......x..x....., Fingerschnipsen (body-percussion bodySnap) oder Rim auf 2 und 4 statt Clap, Shaker (vcsl-percussion shaker) in Achteln, leise Ghost-Snares, Swing 52 bis 56 nur auf Hats und Shaker. Strophe: Kick, Snaps, Gitarre. Refrain: volle Drums (drs-drums Snare auf 2 und 4), offene Hat auf der Und von 4. Gitarre: kleine Arpeggios oder Licks (expand_chords rhythm arp-up nur in der Strophe), Akustikgitarre im Refrain in Achteln geschlagen. Keine Lo-fi-Septakkord-Loops.',
+    instruments: {
+      drums: ['drs-drums', 'boom-bap-kit', 'body-percussion'],
+      bass: ['fp-electric-bass', 'babyblue-bass', 'sub808'],
+      keys: ['green-guitar', 'strum-guitar', 'felt-piano', 'fp-eguitar-clean'],
+      pad: ['poly-pad', 'juno-pad'],
+      lead: ['fp-eguitar-clean', 'green-guitar', 'felt-piano'],
+      fx: ['tape-hiss', 'vinyl-crackle'],
+    },
+    bass: [['Runder E-Bass auf den Grundtönen mit Durchgangstönen, Strophe sparsam, Refrain Achtel (root, dann eighths)', 3], ['Melodische Linie mit Umkehrungen (melodic)', 2]],
+    signature: [
+      'Strophe sparsam mit Lücken für Ad-libs, Refrain öffnet mit Fläche und vollen Drums',
+      'Clean-Gitarren-Lick als Antwort am Ende jeder Gesangszeile',
+      'Outro: Gitarre allein mit dem letzten Akkord',
+    ],
+    lyrics: {
+      topics: [['zwischen Erwachsenwerden und Nicht-Wollen', 1.2], ['eine Liebe, die man nicht richtig festhalten kann', 1.2], ['Selbstzweifel, nach außen gut versteckt', 1], ['alte Freunde, die andere Wege gehen', 1], ['sich verlieben, obwohl der Zeitpunkt nicht passt', 1]],
+      settings: [['Fahrradtour über Feldwege', 1], ['Elbstrand am Sonntag', 1], ['Balkon im dritten Stock', 1], ['Kinderzimmer bei den Eltern', 1], ['Konzert in einem kleinen Club', 0.8]],
+      tones: [['sanft melancholisch', 1.5], ['ehrlich', 1.2], ['zärtlich', 1]],
+    },
+    parts: 'Strophe: Clean-Gitarre und Klavier sparsam (C3 bis C5), Drums leise, halb gesungen oder Sprechgesang tief. Refrain: Fläche und volle Drums, Gesang hoch und weich. Outro: Gitarre allein mit dem letzten Akkord.',
+    fingerprint: 'Hamburger Indie-Pop mit Rap-Einschlag, selbst produziert und organisch (Werte ungefähr): etwa 78 bis 100 BPM, nur leichter Swing (52 bis 56), Dur oder Moll mit Pop-Folgen, Septakkorde höchstens als Farbe, kein Jazz-Lo-fi. Clean E-Gitarre mit Chorus als Arpeggio oder kleine Licks (green-guitar mit amp "Fender clean" und chorus "Gitarre dezent"), Akustikgitarre geschlagen (strum-guitar, eine Note pro Schlag auf dem Grundton), weiches Klavier (felt-piano), organische Drums (drs-drums oder boom-bap-kit mit tape "Kassette"), Fingerschnipsen (body-percussion bodySnap) statt Clap, runder E-Bass (fp-electric-bass) oder Sub (sub808), warme Fläche (poly-pad), tape-hiss leise nur in Strophe und Outro. Songs wie "Mann vom Fach": Strophe halb gesungen oder gesprochen, Refrain gesungen mit hoher, weicher Stimme, Arrangement sparsam mit Lücken für Ad-libs. Mix warm, Höhen weich, Stimme nah und trocken mit etwas Platte. master warm.',
+  },
+  {
+    re: /\bpa ?69\b/, genre: 'techno', label: 'PA69', tempo: [130, 150], modes: ['minor', 'phrygian'],
+    vocals: 'rap',
+    progressions: {
+      minor: {
+        verse: [['i', 3], ['i bII', 2], ['i iv', 1.5]],
+        chorus: [['i bVI bVII i', 2.5], ['i iv bVI bVII', 2], ['i bII i bVII', 1.5]],
+        bridge: [['bVI bVII', 2], ['iv', 1.5], ['i', 1]],
+      },
+    },
+    forms: [
+      ['Intro 8, Hook 16, Verse 16, Hook 16, Verse 16, Break 4, Hook 16, Outro 8', 3],
+      ['Intro 4, Verse 16, Hook 16, Verse 16, Hook 16, Break 8, Hook 16, Outro 8', 2.5],
+      ['Intro 8, Verse 16, Hook 8, Verse 16, Hook 8, Bridge 8, Verse 8, Hook 16, Outro 8', 1.5],
+    ],
+    sketchForms: [['Intro 4, Hook 8, Verse 16, Hook 8', 3]],
+    swing: [[50, 4], [54, 1]],
+    groove: 'K x...x...x...x... (lauteste Spur), Clap ....x.......x..., OH ..x...x...x...x., 16tel-Hats leise. Verse: Kick, Clap, Hats, Acid gefiltert, Platz für Rap (nichts Dichtes zwischen 1 und 4 kHz, keine Stabs). Hook: Rave-Stabs auf den Vierteln oder ..x...x...x...x., verzerrte 808 auf den Grundtönen nur im Hook, Gang-Rufe auf der 1. Break 4 bis 8 Takte ohne Kick, Riser endet genau auf der 1 des Hooks. Acid und 808 nie gleichzeitig im selben Register: im Hook liegt die Acid eine Oktave höher (C3 bis C4) oder pausiert.',
+    instruments: {
+      drums: ['kit-909', 'techno-kick'],
+      bass: ['acid', 'sub808'],
+      keys: ['rave', 'chord-stab'],
+      lead: ['acid', 'rave', 'dub-siren'],
+      pad: ['sub-drone', 'string-machine'],
+      fx: ['crowd-shouts', 'techno-fx', 'vocal-chops'],
+    },
+    bass: [['Acid-Linie mit Akzenten und Slides in Verse und Intro (melodic), im Hook verzerrte 808 auf den Grundtönen und die Acid eine Oktave höher', 3], ['Rollender Bass zwischen den Kicks (offbeat, avoid_kick), im Hook 808 darunter', 2]],
+    signature: [
+      'Hook als Sprechchor mit Gang-Rufen, alle Stimmen gemeinsam',
+      'Break nur 4 bis 8 Takte: ohne Kick, Riser und Sirene, dann sofort der Hook',
+      'Drei Stimmen wechseln sich im Verse alle 4 oder 8 Takte ab',
+      'Ein absurder Ad-lib oder Ruf als wiederkehrender Gag',
+    ],
+    lyrics: {
+      topics: [['eine Party, die völlig aus dem Ruder läuft', 1.2], ['eine absurde Mutprobe unter Freunden', 1], ['Größenwahn auf der Tanzfläche, mit Augenzwinkern', 1.2], ['eine Hymne auf etwas völlig Banales', 1], ['Montag danach und die Lücken vom Wochenende', 1]],
+      settings: [['Rave in einer alten Lagerhalle', 1], ['Dorfdisco mit Nebelmaschine', 1], ['Partybus auf dem Weg zum Festival', 1], ['Afterhour in einer Gartenlaube', 1], ['Schlange vor dem Club', 0.8]],
+      tones: [['albern', 1.5], ['großspurig, mit Augenzwinkern', 1.5], ['euphorisch', 1]],
+    },
+    parts: 'Intro (4 bis 8 Takte): Kick und gefilterte Acid-Linie (C2 bis C3). Verse: Rap über Kick, Clap und Hats, Acid gefiltert, keine Stabs. Break (4 bis 8 Takte): ohne Kick, Riser und Sirene. Hook: alles mit Rave-Stabs (C4 bis C5), verzerrter 808 (Acid dann eine Oktave höher) und Rufen, Hook als Sprechchor. Outro: Kick und Hats dünnen aus, letzter Schlag mit Air Horn.',
+    fingerprint: 'Berliner Tech-Rap-Trio, Rap über Techno und Rave (Werte ungefähr): etwa 130 bis 150 BPM, gerade, Moll oder Phrygisch, ein Akkord oder ein Riff. Four-on-the-floor Kick (kit-909 kick oder techno-kick) als lauteste Spur, Clap auf 2 und 4, offene Hats auf den Offbeats, 16tel-Hats. Acid-Linie (acid) mit Akzenten und Slides, Rave-Stabs oder Hoover-artige Akkorde (rave, chord-stab), Dub-Sirene (dub-siren) und Riser (techno-fx riser, fx riser) vor den Drops, verzerrte 808 (sub808 mit distortion "Crunch") als zweite Bassschicht im Drop. Gang-Rufe und Air Horn (crowd-shouts heyGroup, bigHey, airhorn) auf Drop-Anfängen und Hook-Zählzeiten, Vocal-Shots (vocal-chops hey, ha). Drei Stimmen wechseln sich ab, Hook als Sprechchor. Party-Energie: Breaks kurz (4 bis 8 Takte), der Drop kommt sofort. Mix: Bass per compressor "Sidechain Pumpen hart" an der Kick, Rap trocken und laut vorne, master loud.',
+  },
+  {
+    re: /tove lo\b|stay high|\bhabits\b/, genre: 'pop', label: 'Tove Lo', tempo: [104, 116], modes: ['minor', 'dorian', 'phrygian'],
+    songs: [{ re: /stay high|\bhabits\b/, label: 'Habits (Stay High)', key: 'D', mode: 'minor', tempo: [104, 116] }],
+    vocals: 'sung',
+    progressions: {
+      minor: {
+        verse: [['i bVI bIII bVII', 3], ['i i bVI bVII', 2]],
+        chorus: [['bVI bIII bVII i', 3], ['bVI bVII i i', 2]],
+        bridge: [['iv bVI bIII bVII', 2], ['bVI bVI bVII bVII', 1.5]],
+      },
+    },
+    forms: [
+      ['Intro 4, Verse 16, Pre 4, Chorus 16, Verse 16, Pre 4, Chorus 16, Bridge 8, Chorus 16, Outro 4', 3],
+      ['Intro 4, Verse 16, Chorus 16, Post 8, Verse 16, Chorus 16, Bridge 8, Chorus 16, Outro 4', 2],
+    ],
+    groove: 'Strophe sparsamer Elektropop: K x.........x..... oder nur x..............., Snaps oder Clap auf 2 und 4 (kit-808 clap, body-percussion bodySnap), kaum Hats. Refrain Four-on-the-floor: K x...x...x...x..., Clap auf 2 und 4, OH ..x...x...x...x. leise, Sub-Drop (sub808 mit Slide nach unten) im Takt vor dem Refrain. Nicht K x.......x.x..... (Standard-Pop-Kick). Flächen gehalten (whole oder taktlange Akkorde) und per Sidechain an der Kick gepumpt, nie in Achteln neu angeschlagen. Bass im Refrain Achtel oder Offbeats zwischen den Kicks.',
+    instruments: {
+      drums: ['kit-808', 'kit-909', 'drum-machine'],
+      bass: ['mono-boo-bass', 'poly-saw-bass', 'sub808'],
+      keys: ['poly-pluck', 'pluck'],
+      pad: ['poly-pad', 'juno-pad', 'vsco-violins'],
+      lead: ['poly-pluck', 'vsco-violins', 'pluck'],
+      fx: ['vocal-chops', 'crowd-choir-oh'],
+    },
+    bass: [['Strophe lange Sub-Noten auf den Grundtönen (root), Refrain Achtel oder Offbeats zwischen den Kicks (eighths oder offbeat, avoid_kick), per Sidechain gepumpt', 3], ['Synthbass auf den Grundtönen, Sub-Drop vor dem Refrain (root)', 2]],
+    signature: [
+      'Strophe dunkel und leer, Refrain viel breiter (Flächen, Streicher, Four-on-the-floor)',
+      'Wiederholter "oh oh"-Hook im Refrain, gedoppelt',
+      'Sub-Drop im Takt vor dem Refrain',
+      'Flächen pumpen hörbar per Sidechain',
+    ],
+    lyrics: {
+      topics: [['sich auf Partys betäuben, um jemanden zu vergessen', 1.2], ['Ablenkung um jeden Preis nach einer Trennung', 1.2], ['ein Absturz, der von außen wie Spaß aussieht', 1], ['nüchtern werden und die Leere spüren', 1]],
+      settings: [['Club-Toilette mit beschlagenem Spiegel', 1], ['fremde Wohnung auf einer Afterhour', 1], ['Taxi im ersten Morgenlicht', 1], ['Hotelbar', 0.8]],
+      tones: [['rau und ehrlich', 1.5], ['bittersüß', 1.2], ['trotzig', 1]],
+    },
+    parts: 'Strophe: Snaps, Sub-Bass mit langen Noten (D1 bis D2), Pad leise, Pluck sparsam um D4, sonst Platz für die Stimme. Refrain: Pad und Streicher breit (D3 bis A4), Bass in Achteln, Clap auf 2 und 4, "oh oh"-Hook auf D4 bis F4. Outro: Hook allein, ausblenden.',
+    fingerprint: '"Habits (Stay High)" von Tove Lo: d-Moll, etwa 110 BPM, minimaler dunkler Elektropop. Programmierte Drums (kit-808 oder kit-909): Kick sparsam, Clap und Snaps auf 2 und 4, wenige Hats. Synthbass (mono-boo-bass oder poly-saw-bass) auf den Grundtönen, Flächen (poly-pad oder juno-pad), Plucks (poly-pluck), Streicher (vsco-violins, vsco-cellos) im Refrain, Sub-Drop (sub808) vor dem Refrain. Strophe dunkel und leer, fast nur Stimme, Bass und Snaps; Refrain breit und hymnisch mit dem wiederholten "oh oh"-Hook (vocal-chops oh, crowd-choir-oh oder eigener Gesang). Gesang nah und leicht rau, im Refrain gedoppelt. Starkes Pumpen per compressor "Sidechain Pumpen hart" auf Flächen und Bass, reverb "Großer Hall Pop" auf Send, der Refrain viel breiter als die Strophe. master loud.',
+  },
+  {
+    re: /one direction|story of my life/, genre: 'pop', label: 'One Direction', tempo: [116, 124], modes: ['major'],
+    songs: [{ re: /story of my life/, label: 'Story of My Life', key: 'Eb', mode: 'major', tempo: [116, 124] }],
+    vocals: 'sung',
+    progressions: {
+      major: {
+        verse: [['I V vi IV', 2.5], ['I iii IV I', 1.5], ['vi IV I V', 1.5]],
+        chorus: [['IV I V vi', 2.5], ['vi IV I V', 2], ['IV V I I', 1.5]],
+        bridge: [['ii IV I V', 2], ['vi V IV IV', 1.5]],
+      },
+    },
+    forms: [
+      ['Intro 8, Verse 16, Pre 8, Chorus 16, Verse 16, Pre 8, Chorus 16, Bridge 8, Chorus 16, Outro 4', 3],
+      ['Intro 4, Verse 16, Chorus 16, Verse 16, Chorus 16, Bridge 8, Chorus 16, Outro 4', 2],
+    ],
+    groove: 'Strophe: Floor-Tom auf allen Vierteln (x...x...x...x...), Stomps und Claps (body-percussion bodyStomp, bodyClap) auf 2 und 4, keine Snare, keine Hats. Refrain: K x...x...x...x... oder x.......x......., Snare und Claps auf 2 und 4, H Achtel, Crash alle 4 Takte. strum-guitar durchgehend in Achteln (Ab- und Aufschläge über die Velocity), Klavier in Vierteln.',
+    instruments: {
+      drums: ['drs-drums', 'big-rusty-drums', 'body-percussion'],
+      bass: ['fp-electric-bass', 'babyblue-bass'],
+      keys: ['strum-guitar', 'salamander-piano'],
+      pad: ['vsco-violins', 'vsco-cellos', 'crowd-choir-oh'],
+      lead: ['salamander-piano', 'vsco-violins'],
+      fx: ['crowd-choir-oh'],
+    },
+    bass: [['Strophe lange Grundtöne, Refrain Grundton-Achtel (root, dann eighths)', 3], ['Achtel-Grundton mit diatonischen Durchgangstönen vor Wechseln (eighths)', 2]],
+    signature: [
+      'Strophe nur Gitarre, Toms und Stomps, Refrain voller Beat mit Crash',
+      'Gang-"Whoa" als Mitsing-Hook nach dem Refrain',
+      'Streicher wachsen zur Bridge',
+      'Schluss: Gitarre allein mit dem letzten Akkord',
+    ],
+    lyrics: {
+      topics: [['die Geschichte einer Liebe von Anfang bis heute', 1.2], ['Erinnerungen an einen gemeinsamen Sommer', 1.2], ['Liebe trotz aller Fehler', 1], ['alte Fotos ansehen und wissen, dass es richtig war', 1]],
+      settings: [['Wohnzimmer der Eltern, Fotoalben auf dem Tisch', 1], ['Abschlussball in der Aula', 1], ['Strand am letzten Ferientag', 1], ['Konzert in der ersten Reihe', 0.8]],
+      tones: [['sehnsüchtig', 1.5], ['zärtlich', 1.2], ['hymnisch', 1]],
+    },
+    parts: 'Strophe: strum-guitar leise in Achteln, Toms und Stomps statt Snare, Klavier in Vierteln (Bb3 bis Bb4). Refrain: voller Beat mit Crash, Bass in Achteln (Eb2 bis Bb2), Whoa-Chor. Bridge: Streicher wachsen. Schluss: Gitarre allein mit dem letzten Akkord.',
+    fingerprint: '"Story of My Life" von One Direction: Es-Dur, etwa 120 BPM (ungefähr), akustischer Folk-Pop. strum-guitar treibt in Achteln (eine Note pro Schlag auf dem Grundton, Ab- und Aufschläge über die Velocity), Klavier (salamander-piano) in Vierteln. Große, tom-lastige Drums (drs-drums oder big-rusty-drums): Strophe Toms und Stomps, Refrain voller Beat mit Crash; Stomps und Claps (body-percussion bodyStomp, bodyClap) auf 2 und 4. Bass (fp-electric-bass oder babyblue-bass) Grundton-Achtel im Refrain. Streicher (vsco-violins, vsco-cellos) wachsen zur Bridge. Gang-"Whoa" (crowd-choir-oh) als Mitsing-Hook. Mehrere Leadstimmen wechseln sich ab, Refrain mehrstimmig. Mix hell: eq "Akustikgitarre hell" auf der Gitarre, reverb "Drum Room" auf den Drums, Bus mit compressor "Bus Glue". master bright.',
+  },
+  {
+    re: /\bcro\b|\braop\b|einmal um die welt/, genre: 'pop', label: 'Cro', tempo: [88, 124], modes: ['major', 'mixolydian', 'dorian', 'minor'],
+    songs: [{ re: /\btraum\b/, label: 'Traum', key: 'C', mode: 'major', tempo: [116, 124], progressions: { verse: 'vi I V IV', chorus: 'vi I V IV', bridge: 'IV V vi vi' } }],
+    vocals: 'rap',
+    progressions: {
+      major: {
+        verse: [['I vi IV V', 2], ['vi I V IV', 2], ['I iii IV V', 1.5], ['Imaj7 IV7', 1.5]],
+        chorus: [['IV V iii vi', 2], ['I V vi IV', 2], ['vi IV I V', 1.5]],
+        bridge: [['ii V I I', 1.5], ['IV iv I I', 1.5]],
+      },
+      minor: {
+        verse: [['i bVII bVI bVII', 2], ['i iv bVII bIII', 1.5]],
+        chorus: [['bVI bVII i i', 2], ['bIII bVII iv i', 1.5]],
+        bridge: [['iv bVII bIII bVI', 1.5]],
+      },
+    },
+    forms: [
+      ['Intro 4, Verse 16, Chorus 16, Verse 16, Chorus 16, Bridge 8, Chorus 16, Outro 4', 3],
+      ['Intro 4, Chorus 8, Verse 16, Chorus 8, Verse 16, Chorus 8, Bridge 8, Chorus 16, Outro 4', 2],
+    ],
+    swing: [[54, 2], [56, 2], [58, 1]],
+    groove: 'K x.....x...x..... oder x......x..x....., Snare oder Snap ....x.......x..., H Achtel als Noten mit apply_swing grid 8 auf 54 bis 58, Shaker (vcsl-percussion shaker) leise in 16teln. Strophe nur Kick, Snaps, Shaker und Gitarre oder Ukulele; Refrain volle Drums, Bläser antworten in den Lücken. Kein Trap-Halftime, keine 16tel-Hat-Rolls.',
+    instruments: {
+      drums: ['boom-bap-kit', 'drs-drums', 'body-percussion'],
+      bass: ['fp-electric-bass', 'babyblue-bass'],
+      keys: ['green-guitar', 'fp-ukulele', 'salamander-piano', 'jrhodes-epiano', 'vcsl-upright-piano'],
+      pad: ['jrhodes-epiano', 'vsco-trombone'],
+      lead: ['vsco-trumpet', 'green-guitar', 'fp-eguitar-clean'],
+      fx: ['vinyl-crackle'],
+    },
+    bass: [['Melodischer E-Bass mit Durchgangstönen (melodic), Strophe sparsamer', 3], ['Grundton mit der Kick, Oktave am Phrasenende (root)', 2]],
+    signature: [
+      'Pfeif- oder Gitarren-Hook im Refrain, im Intro schon angedeutet',
+      'Bläser antworten auf die Hook (Call and Response)',
+      'Strophe locker gerappt, Refrain gesungen und eingängig',
+      'Outro: Hook-Instrument allein, Schlussakkord',
+    ],
+    lyrics: {
+      topics: [['ein unbeschwerter Sommer mit den Jungs', 1.2], ['verliebt und zu lässig, es zuzugeben', 1.2], ['sich selbst nicht so ernst nehmen', 1], ['Tagträume vom großen Leben, während man nichts tut', 1], ['eine Sommerliebe, die nicht halten muss', 1]],
+      settings: [['Roadtrip im alten Kombi', 1], ['Badesee mit Steg', 1], ['Dachterrasse mit Freunden', 1], ['Festivalzelt am dritten Tag', 1], ['Hängematte im Park', 0.8]],
+      tones: [['lässig', 1.5], ['selbstironisch', 1.2], ['verspielt', 1]],
+    },
+    parts: 'Strophe: Gitarre oder Ukulele und Snaps, Bass sparsam, Rap locker. Refrain: volle Drums, Bläser antworten (C4 bis C5), Pfeif- oder Gitarren-Hook um C5. Outro: Hook-Instrument allein, Schlussakkord.',
+    fingerprint: 'Cro, "Raop" aus Rap und Pop (Werte ungefähr): etwa 88 bis 124 BPM, leichter Swing, sonnige Dur-Tonarten, Band- oder Sample-Gefühl. Gitarrenriff (green-guitar oder fp-eguitar-clean mit amp "Fender clean"), Ukulele (fp-ukulele), Klavier (salamander-piano oder vcsl-upright-piano), E-Piano (jrhodes-epiano), staubige Drums (boom-bap-kit oder drs-drums mit tape "Boom-Bap Drums"), vinyl-crackle leise darunter, melodischer Bass (fp-electric-bass), Bläser (vsco-trumpet, vsco-trombone) als Antwort, Shaker (vcsl-percussion shaker oder fp-world-percussion eggShaker) und Snaps (body-percussion bodySnap). Beispiel "Traum": C-Dur, etwa 120 BPM, vi I V IV (Am C G F). Strophe locker gerappt, Refrain gesungen und eingängig, Pfeif- oder Gitarren-Hook. Mix warm und luftig, Stimme vorne, tape "Lo-Fi Hip-Hop" auf den Keys. master warm oder bright.',
+  },
+  { re: /libertines|interpol|franz ferdinand|bloc party|yeah yeah yeahs|white stripes|kaiser chiefs|vampire weekend|the killers|phoenix|editors|the vaccines|parquet courts/, genre: 'indie', vocals: 'sung' },
+  { re: /foo fighters|nirvana|pearl jam|ac ?dc|queens of the stone age|green day|oasis|the who|rolling stones/, genre: 'rock', vocals: 'sung' },
+];
+
+function referenceStyle(text: string | null | undefined): ReferenceStyle | null {
+  if (!text) return null;
+  const t = text.toLowerCase();
+  return REFERENCES.find((r) => r.re.test(t)) ?? null;
+}
+
+/** Facts of a reference: the artist's, overridden by a named song's. */
+function referenceFacts(text: string | null | undefined): (ReferenceFacts & { label: string; progressions?: SongBrief['progressions'] }) | null {
+  const ref = referenceStyle(text);
+  if (!ref) return null;
+  const t = (text ?? '').toLowerCase();
+  const song = ref.songs?.find((x) => x.re.test(t));
+  const pick = <K extends keyof ReferenceFacts>(k: K) => song?.[k] ?? ref[k];
+  return { tempo: pick('tempo'), key: pick('key'), mode: pick('mode'), modes: pick('modes'), label: song?.label ?? ref.label ?? text ?? '', progressions: song?.progressions };
+}
+
+/** Genre card a reference artist or song points to ("The Strokes" -> indie), or null. */
+export const matchReference = (text: string | null | undefined): string | null => referenceStyle(text)?.genre ?? null;
 
 // ---------- shared music-theory tables ----------
 
@@ -1094,6 +1540,80 @@ const SMALL_TRANSITIONS: W<string> = [
   ['kurzer Fill (drop-out oder ghost-build) auf der letzten Zählzeit', 2],
 ];
 
+// ---------- lyric ideas ----------
+// Concrete, unusual starting points across many themes. Stock images (kitchen, fridge, moving boxes, night, rain, neon)
+// and the workplace nostalgia earlier pools drifted into (till, kiosk, shift, early bakery, counting) are left out on purpose.
+const LYRIC_TOPICS: W<string> = [
+  // love and relationships
+  ['frisch verliebt und zu stolz, es zuerst zu sagen', 1], ['eine Beziehung, in der beide auf den anderen warten', 1],
+  ['Schluss machen per Sprachnachricht und es sofort bereuen', 1], ['verliebt in jemanden, den man nur vom Sehen kennt', 1],
+  ['die erste Liebe zufällig wiedersehen, beide sind andere geworden', 0.9], ['eine Fernbeziehung, die an Kleinigkeiten scheitert', 0.9],
+  ['einer will mehr als eine Affäre, der andere nicht', 0.9], ['getrennt und trotzdem zusammen in den Urlaub', 0.7],
+  // friendship and family
+  ['eine Freundschaft, die nur noch aus Geburtstagsgrüßen besteht', 1], ['Eifersucht auf den neuen Freund der besten Freundin', 0.9],
+  ['die alte Clique trifft sich wieder und keiner sagt, was los ist', 1], ['der Moment, in dem man die Eltern zum ersten Mal schwach sieht', 0.8],
+  ['Stolz auf die kleine Schwester, die es besser macht', 0.9], ['ein Vater, der nur über Fußball reden kann', 0.8],
+  ['jemand gibt nach Jahren etwas Geliehenes zurück', 0.8], ['Dankbarkeit für jemanden, der nie Danke hört', 0.8],
+  // self-doubt and growing up
+  ['Hochstapler-Gefühl beim ersten großen Erfolg', 1], ['sich mit allen vergleichen und dabei verschwinden', 1],
+  ['jemand traut sich endlich, Nein zu sagen', 1], ['mit vierzig zum ersten Mal etwas Neues lernen', 0.6],
+  // party and city
+  ['eine WG-Party, auf der plötzlich der Ex steht', 1], ['das beste Wochenende seit Jahren, an das sich keiner erinnert', 1],
+  ['tanzen, um jemanden zu vergessen', 0.9], ['Liebeserklärung an eine Stadt mit all ihren Fehlern', 0.9], ['Heimweh nach einer Stadt, die man nie mochte', 0.9],
+  // ambition and conflict
+  ['alles auf eine Karte setzen, obwohl alle abraten', 1], ['den ersten Traum aufgeben und einen besseren finden', 0.9],
+  ['ein Streit, bei dem beide recht haben', 1], ['eine Lüge, die größer geworden ist als geplant', 1], ['Rache, die sich schlechter anfühlt als gedacht', 0.8],
+  ['ein Geheimnis, das man für einen anderen trägt', 0.8],
+  // humour
+  ['eine verlorene Wette und ihre peinlichen Folgen', 0.9], ['ein Date, bei dem wirklich alles schiefgeht', 1],
+  ['ein Liebeslied an etwas völlig Unwichtiges, etwa das eigene Sofa', 0.8], ['sich für viel cooler halten, als man ist', 0.9],
+  // society
+  ['zwischen zwei Kulturen aufwachsen und in keiner ganz daheim sein', 0.9], ['Leute, die immer zuschauen und nie helfen', 0.8],
+  ['die Lieblingsgegend wird unbezahlbar', 0.7], ['Zukunftsangst und trotzdem Pläne für den Sommer', 0.8],
+  // fantasy and metaphor
+  ['eine Liebe, erzählt als Banküberfall', 0.7], ['ein Geist auf der eigenen Geburtstagsfeier', 0.7],
+  ['zwei Menschen als verfeindete Königreiche', 0.6], ['Abschied von einem alten Hund', 0.5],
+];
+const LYRIC_TOPICS_BY: Partial<Record<BriefGenreCategory, W<string>>> = {
+  'pop-rock': [['die Band vor dem ersten Auftritt', 1], ['Trotz gegen die Kleinstadt und ihre Regeln', 1.2], ['ein Mixtape für jemanden, der es nie hört', 1]],
+  hiphop: [['woher man kommt und wer davon noch da ist', 1.4], ['die Crew lebt sich auseinander', 1.2], ['das erste eigene Geld und was es mit einem macht', 1.2], ['der Vater, der nie zu einem Auftritt kam', 1], ['Hunger nach mehr, obwohl alles da ist', 1]],
+  electronic: [['tanzen, bis man sich selbst vergisst', 1.4], ['eine Begegnung auf der Tanzfläche ohne ein einziges Wort', 1.2], ['Freiheit am Morgen danach', 1], ['ein Körper, der schneller ist als der Kopf', 1]],
+  'jazz-world-film': [['eine Reise, die anders endet als geplant', 1.2], ['ein Ort, den es nicht mehr gibt', 1.2], ['ein altes Foto und die Geschichte dahinter', 1.2]],
+};
+const LYRIC_SETTINGS: W<string> = [
+  ['Freibad im September, schon fast leer', 1], ['Hochzeit eines Freundes, Tisch ganz hinten', 1], ['Schrebergarten der Großeltern', 0.8],
+  ['Kreisliga-Sportplatz am Sonntag', 0.9], ['Zugabteil mit kaputter Klimaanlage', 0.9], ['Dachterrasse in der Mittagshitze', 0.9],
+  ['Gepäckband am Flughafen', 0.8], ['Gondel einer Bergbahn', 0.7], ['Klassentreffen in der alten Turnhalle', 0.9],
+  ['Strandbar außerhalb der Saison', 0.8], ['Probenraum im Keller', 0.8], ['Eisdiele im Frühling', 0.8],
+  ['WG-Party, Schlange vor dem Bad', 1], ['Festivalzelt am dritten Tag', 1], ['Rummelplatz am Autoscooter', 1],
+  ['Fahrradtour über Feldwege', 0.9], ['Konzert in der ersten Reihe', 0.9], ['Silvester auf einem fremden Balkon', 0.9],
+  ['Hörsaal in der letzten Reihe', 0.8], ['Stadion beim Auswärtsspiel', 0.9], ['Badesee mit Steg', 0.9], ['Skatepark am Stadtrand', 0.8],
+  ['Familienfeier mit zu vielen Fragen', 1], ['Roadtrip im alten Kombi', 1], ['Hotelzimmer auf Klassenfahrt', 0.8], ['Flohmarkt am Sonntag', 0.8],
+  ['Bushaltestelle am Dorfrand', 0.8], ['Kletterhalle', 0.6], ['Hinterhof mit Wäscheleinen', 0.7], ['Karaokebar', 0.9],
+  ['Wartezimmer beim Zahnarzt', 0.5], ['Fahrschulauto in der ersten Stunde', 0.6],
+  ['eine Insel, die auf keiner Karte steht', 0.5], ['ein Raumschiff mit genau zwei Passagieren', 0.4],
+];
+const LYRIC_SETTINGS_BY: Partial<Record<BriefGenreCategory, W<string>>> = {
+  hiphop: [['Treppenhaus im Block', 1.2], ['Basketballplatz hinter der Schule', 1.2], ['Parkbank vor dem Jugendzentrum', 1], ['Rückbank im Auto eines Freundes', 1]],
+  electronic: [['Warteschlange vor dem Club im ersten Licht', 1.2], ['Balkon einer Afterhour in der Mittagssonne', 1.2], ['S-Bahn zurück am Sonntagmorgen', 1]],
+  'jazz-world-film': [['Bahnhof einer fremden Stadt', 1.2], ['Markthalle am Vormittag', 1]],
+};
+const LYRIC_POV: W<string> = [
+  ['Ich an Du (direkte Anrede)', 3], ['Ich erzähle von ihr oder ihm (dritte Person, wie eine Kurzgeschichte)', 1.4],
+  ['Wir (Gruppe, zum Mitsingen)', 1.2], ['Du an dich selbst (Selbstgespräch)', 1], ['Rollenlied aus Sicht einer anderen Figur (z. B. Türsteherin, Nachbar, Hund)', 0.7],
+  ['Sprachnachricht an jemanden, der Refrain ist die Antwort', 0.6], ['Dialog: die Strophen wechseln zwischen zwei Stimmen', 0.6],
+  ['Ich erzähle aus meinem eigenen Leben (Ich-Erzähler ohne Gegenüber)', 1],
+];
+const LYRIC_POV_BY: Partial<Record<BriefGenreCategory, Record<string, number>>> = {
+  hiphop: { 'Ich erzähle aus meinem eigenen Leben (Ich-Erzähler ohne Gegenüber)': 3, 'Wir (Gruppe, zum Mitsingen)': 1.5 },
+  electronic: { 'Wir (Gruppe, zum Mitsingen)': 2.5 },
+};
+const LYRIC_TONES: W<string> = [
+  ['zärtlich', 1], ['trotzig', 1], ['ironisch, mit Augenzwinkern', 1], ['euphorisch', 1], ['nüchtern und genau', 1],
+  ['wütend', 0.7], ['bittersüß', 1], ['albern', 0.6], ['staunend', 0.7], ['selbstironisch', 0.9], ['verletzlich', 0.8],
+  ['großspurig', 0.6], ['verspielt', 0.8],
+];
+
 const ROLE_RE: Record<Exclude<Role, 'drums' | 'fx'>, RegExp> = {
   bass: /bass|808|reese|sub|cello|kontrabass|tuba|marimbula/i,
   keys: /piano|klavier|e-piano|rhodes|wurlitzer|cp80|orgel|organ|clav|stab|guitar|gitarre|vibra|marimba|harp|harfe|celesta|santoor|guzheng|bouzouki|charango|concertina|accordion/i,
@@ -1141,6 +1661,12 @@ export interface SongBrief {
   humanize: { velocity: number; timingMs: number };
   transitions: { into: string; atBar: number; type: string }[];
   signatureMoves: string[];
+  /** Lyric direction rolled from the seed, so songs do not converge on the same story. */
+  lyricIdea?: { topic: string; setting: string; pov: string; tone: string };
+  /** Values taken from the named reference (key, mode, tempo) because nothing was locked. */
+  fromReference?: string[];
+  /** Locks or genre that contradict the named reference. */
+  conflicts?: string[];
   /** Sub-seeds for the generative tools (generate_beat uses drums). */
   seeds: { drums: number; bass: number; chords: number; melody: number; humanize: number; fills: number };
 }
@@ -1168,6 +1694,8 @@ export interface RollOptions {
 }
 
 const SURPRISE_EXP: Record<Surprise, number> = { low: 1.6, medium: 1, high: 0.35 };
+/** Chance that an instrument idea comes from the open catalogue instead of the genre's curated list. */
+const EXTRA_SHARE: Record<Surprise, number> = { low: 0.1, medium: 0.18, high: 0.25 };
 
 function streamFor(seed: number, dim: Dimension, salt = 0): Rng {
   return mulberry32(deriveSeed(seed, salt ? `${dim}#${salt}` : dim));
@@ -1280,6 +1808,16 @@ export function rollBrief(seed: number, opts: RollOptions = {}): SongBrief {
 
   let genre = matchGenre(opts.genre ?? null);
   if (opts.genre && !genre) throw new Error(`Genre "${opts.genre}" kenne ich nicht. Möglich: ${BRIEF_GENRES.join(', ')}`);
+  // A named reference beats a missing or broader genre ("Rock wie The Strokes" -> indie).
+  const ref = referenceStyle(opts.reference);
+  const broad = genre === 'rock' || genre === 'pop' || /\brap\b|hip.?hop|deutsch.?rap/i.test(opts.genre ?? '');
+  if (ref && (!genre || (genre !== ref.genre && broad))) genre = ref.genre;
+  const facts = ref && ref.genre === genre ? referenceFacts(opts.reference) : null;
+  // The reference's own pools replace the card's only when it decides the genre.
+  const own = facts ? ref : null;
+  const fromReference: string[] = [];
+  const conflicts: string[] = [];
+  if (ref && genre && genre !== ref.genre) conflicts.push(`Genre ${CARDS[genre]?.name ?? genre} statt ${CARDS[ref.genre].name}`);
   if (genre) locked.push('genre');
   else genre = pickW(R('genre'), BRIEF_GENRES.map((g) => [g, 1] as [string, number]), 'medium');
   const card = CARDS[genre];
@@ -1290,13 +1828,25 @@ export function rollBrief(seed: number, opts: RollOptions = {}): SongBrief {
 
   // mode
   let mode: BriefMode;
-  if (locks.mode) { mode = locks.mode; locked.push('mode'); } else {
+  if (locks.mode) {
+    mode = locks.mode;
+    locked.push('mode');
+    if (facts?.mode && facts.mode !== mode) conflicts.push(`${MODE_NAMES[mode]} statt ${MODE_NAMES[facts.mode]}`);
+    else if (!facts?.mode && facts?.modes && !facts.modes.includes(mode)) conflicts.push(`${MODE_NAMES[mode]}, die Referenz ist ${facts.modes.map((m) => MODE_NAMES[m]).join(' oder ')}`);
+  } else if (facts?.mode) { mode = facts.mode; fromReference.push('mode'); } else if (facts?.modes) {
+    const ws: W<BriefMode> = facts.modes.map((m, i) => [m, moodRules.reduce((x, [, mul]) => x * (mul[m] ?? 1), (card.modes.find(([x]) => x === m)?.[1] ?? 1) * (i === 0 ? 2 : 1))]);
+    mode = pickW(R('mode'), ws, surprise);
+  } else {
     const ws: W<BriefMode> = card.modes.map(([m, w]) => [m, moodRules.reduce((x, [, mul]) => x * (mul[m] ?? 1), w)]);
     mode = pickW(R('mode'), ws, surprise);
   }
   // key
   let root: number;
-  if (locks.key !== undefined && locks.key !== null && locks.key !== '') { root = keyFromLock(locks.key); locked.push('key'); } else {
+  if (locks.key !== undefined && locks.key !== null && locks.key !== '') {
+    root = keyFromLock(locks.key);
+    locked.push('key');
+    if (facts?.key && keyFromLock(facts.key) !== root) conflicts.push(`Grundton ${KEY_NAMES[root]} statt ${facts.key}`);
+  } else if (facts?.key) { root = keyFromLock(facts.key); fromReference.push('key'); } else {
     const kw = card.keys ?? DEFAULT_KEY_W;
     root = pickW(R('key'), KEY_NAMES.map((_, i) => [i, kw[i] ?? 0.7] as [number, number]), surprise);
   }
@@ -1311,7 +1861,11 @@ export function rollBrief(seed: number, opts: RollOptions = {}): SongBrief {
   }
   // tempo: triangular around the middle, flatter with more surprise, pushed by the mood
   let tempo: number;
-  if (locks.tempo) { tempo = Math.max(20, Math.min(400, Math.round(locks.tempo))); locked.push('tempo'); } else {
+  if (locks.tempo) {
+    tempo = Math.max(20, Math.min(400, Math.round(locks.tempo)));
+    locked.push('tempo');
+    if (facts?.tempo && (tempo < facts.tempo[0] - 3 || tempo > facts.tempo[1] + 3)) conflicts.push(`${tempo} BPM statt ${facts.tempo[0]} bis ${facts.tempo[1]} BPM`);
+  } else {
     const r = R('tempo');
     const n = surprise === 'low' ? 3 : surprise === 'medium' ? 2 : 1;
     let u = 0;
@@ -1319,20 +1873,40 @@ export function rollBrief(seed: number, opts: RollOptions = {}): SongBrief {
     u /= n;
     const bias = moodRules.reduce((b, [, , t]) => b + t, 0);
     u = Math.max(0, Math.min(1, u + bias * 0.5));
-    tempo = Math.round(card.tempo[0] + u * (card.tempo[1] - card.tempo[0]));
+    const range = facts?.tempo ?? card.tempo;
+    if (facts?.tempo) fromReference.push('tempo');
+    tempo = Math.round(range[0] + u * (range[1] - range[0]));
   }
   // swing
   let swing: number;
-  if (locks.swing) { swing = Math.max(50, Math.min(75, Math.round(locks.swing))); locked.push('swing'); } else swing = pickW(R('swing'), card.swing, surprise);
+  if (locks.swing) { swing = Math.max(50, Math.min(75, Math.round(locks.swing))); locked.push('swing'); } else swing = pickW(R('swing'), own?.swing ?? card.swing, surprise);
   // progressions
   // Blues mode sits over dominant chords too (I7 IV7 V7), so it draws from both pools.
   const pool = mode === 'blues' ? [...card.major, ...card.minor] : isMinorMode(mode) ? card.minor : card.major;
+  const refProgs = mode === 'blues' ? undefined : own?.progressions?.[isMinorMode(mode) ? 'minor' : 'major'];
   const pr = R('progression');
   let progressions: SongBrief['progressions'];
+  // A numeral string from a pool other than the excluded ones, else the fallback.
+  const pickFrom = (list: W<string>, not: string[], fallback: string) => {
+    const rest = list.filter(([p]) => !not.includes(p));
+    return rest.length ? pickW(pr, rest, surprise) : fallback;
+  };
   if (locks.progression) {
     const parts = locks.progression.split(';').map((x) => x.trim()).filter(Boolean);
-    progressions = { verse: parts[0], chorus: parts[1] ?? parts[0], bridge: parts[2] ?? parts[1] ?? parts[0] };
+    // A single locked progression is the verse; chorus and bridge still get their own, so sections contrast.
+    const chorus = parts[1] ?? pickFrom(refProgs?.chorus ?? pool, [parts[0]], parts[0]);
+    const bridge = parts[2] ?? pickFrom(refProgs?.bridge ?? pool, [parts[0], chorus], chorus);
+    progressions = { verse: parts[0], chorus, bridge };
     locked.push('progression');
+  } else if (facts?.progressions && (!facts.mode || mode === facts.mode)) {
+    progressions = { ...facts.progressions };
+    fromReference.push('progression');
+  } else if (refProgs) {
+    const verse = pickW(pr, refProgs.verse, surprise);
+    const chorus = pickFrom(refProgs.chorus, [verse], verse);
+    const bridge = pickFrom(refProgs.bridge, [verse, chorus], chorus);
+    progressions = { verse, chorus, bridge };
+    fromReference.push('progression');
   } else {
     const verse = pickW(pr, pool, surprise);
     const rest = pool.filter(([p]) => p !== verse);
@@ -1346,11 +1920,11 @@ export function rollBrief(seed: number, opts: RollOptions = {}): SongBrief {
   // colour moves: 0 to 2, more with more surprise
   const cr = R('colorChords');
   const nColor = pickW(cr, surprise === 'high' ? [[1, 1], [2, 2.5]] : surprise === 'low' ? [[0, 2], [1, 2]] : [[0, 1], [1, 3], [2, 2]], 'medium');
-  const colorMoves = genre === 'techno' || genre === 'hardtechno' ? [] : pickSome(cr, COLOR_MOVES, nColor, surprise);
+  const colorMoves = genre === 'techno' || genre === 'hardtechno' ? [] : pickSome(cr, COLOR_MOVES.filter(([m]) => (isMinorMode(mode) ? !/in Dur\b/.test(m) : !/in Moll|Moll-Stück/.test(m))), nColor, surprise);
   // form (respects length: sketch / standard / epic)
   let formText: string;
   if (locks.form) {
-    formText = card.forms.find(([f]) => f.toLowerCase().startsWith(locks.form!.toLowerCase()))?.[0] ?? locks.form;
+    formText = [...(own?.forms ?? []), ...card.forms].find(([f]) => f.toLowerCase().startsWith(locks.form!.toLowerCase()))?.[0] ?? locks.form;
     locked.push('form');
   } else {
     // A 12-bar progression needs 12-bar sections and an 8-bar one needs sections without 12, else the chart breaks off.
@@ -1358,7 +1932,8 @@ export function rollBrief(seed: number, opts: RollOptions = {}): SongBrief {
     const fits = ([f]: [string, number]) => parseForm(f)
       .filter((pt) => !/intro|outro/i.test(pt.name))
       .every((pt) => (pt.bars % 12 === 0) === twelve);
-    const all = length === 'sketch' ? card.sketchForms ?? SONG_SKETCH : card.forms;
+    const all = length === 'sketch' ? own?.sketchForms ?? card.sketchForms ?? SONG_SKETCH : own?.forms ?? card.forms;
+    if (own?.forms) fromReference.push('form');
     const fitting = all.filter(fits);
     formText = pickW(R('form'), fitting.length ? fitting : all, surprise);
   }
@@ -1378,7 +1953,7 @@ export function rollBrief(seed: number, opts: RollOptions = {}): SongBrief {
   const hr = R('hookArchetype');
   const hook = { rhythm: pickW(hr, HOOK_RHYTHMS, surprise), contour: pickW(hr, HOOK_CONTOURS, surprise) };
   const melodicDevice = pickW(R('melodicDevice'), MELODIC_DEVICES, surprise);
-  const bassApproach = pickW(R('bassApproach'), card.bass ?? BASS_APPROACHES, surprise);
+  const bassApproach = pickW(R('bassApproach'), own?.bass ?? card.bass ?? BASS_APPROACHES, surprise);
   const texture = pickW(R('texture'), TEXTURES, surprise);
   // drums
   const dr = R('drumVariant');
@@ -1390,23 +1965,29 @@ export function rollBrief(seed: number, opts: RollOptions = {}): SongBrief {
   const entryOf = (id: string) => catalog?.find((c) => c.id === id);
   const have = (id: string) => !catalog || !!entryOf(id);
   const nameOf = (id: string) => entryOf(id)?.name ?? id;
-  for (const role of ['drums', 'bass', 'keys', 'pad', 'lead'] as Role[]) {
-    const pref = (card.instruments[role] ?? []).filter(have);
+  // fx comes last so adding it never shifts the picks of the other roles.
+  const pools = own?.instruments ?? card.instruments;
+  if (own?.instruments) fromReference.push('instruments');
+  for (const role of ['drums', 'bass', 'keys', 'pad', 'lead', 'fx'] as Role[]) {
+    const pref = (pools[role] ?? []).filter(have);
     const cand: W<string> = pref.map((id, i) => {
       const e = entryOf(id);
       const baseW = Math.max(0.5, 3 - i * 0.35);
       return [id, e ? baseW * paletteWeight(e, soundPalette) : baseW];
     });
-    if (catalog && role !== 'drums') {
+    // Extras from the whole catalogue are a small side door: a reference fingerprint names its own sounds.
+    const extras: W<string> = [];
+    if (catalog && role !== 'drums' && role !== 'fx' && !(card.strictInstruments && pref.length) && !ref?.fingerprint) {
       const re = ROLE_RE[role as keyof typeof ROLE_RE];
       for (const c of catalog) {
         if (cand.some(([id]) => id === c.id) || c.pads?.length || c.pitched === false) continue;
         const text = `${c.id} ${c.name} ${c.category ?? ''} ${c.description ?? ''}`;
-        if (re.test(text)) cand.push([c.id, 0.55 * paletteWeight(c, soundPalette)]);
+        if (re.test(text)) extras.push([c.id, paletteWeight(c, soundPalette)]);
       }
     }
-    if (!cand.length) continue;
-    const id = pickW(ir, cand, surprise);
+    if (!cand.length && !extras.length) continue;
+    const useExtra = extras.length > 0 && (!cand.length || ir() < EXTRA_SHARE[surprise]);
+    const id = pickW(ir, useExtra ? extras : cand, surprise);
     instruments.push({ role, id, name: nameOf(id) });
   }
   // humanize
@@ -1418,14 +1999,31 @@ export function rollBrief(seed: number, opts: RollOptions = {}): SongBrief {
   sections.forEach((sec, i) => {
     if (i > 0) {
       const up = sec.energy > sections[i - 1].energy;
-      transitions.push({ into: sec.name, atBar: bar, type: pickW(tr, up ? BIG_TRANSITIONS : SMALL_TRANSITIONS, surprise) });
+      transitions.push({ into: sec.name, atBar: bar, type: pickW(tr, up ? card.transitions?.big ?? BIG_TRANSITIONS : card.transitions?.small ?? SMALL_TRANSITIONS, surprise) });
     }
     bar += sec.bars;
   });
   // signature moves: 2 or 3 from the genre list and the generic list
   const sr = R('signatureMoves');
-  const sigPool: W<string> = [...card.signature.map((x) => [x, 2] as [string, number]), ...GENERIC_SIGNATURES.map((x) => [x, 1] as [string, number])];
+  const sigPool: W<string> = [...(own?.signature ?? card.signature).map((x) => [x, own?.signature ? 5 : 2] as [string, number]), ...GENERIC_SIGNATURES.map((x) => [x, 1] as [string, number])];
   const signatureMoves = pickSome(sr, sigPool, surprise === 'high' ? 3 : sr() < 0.5 ? 2 : 3, surprise);
+
+  const lr = R('lyrics');
+  const cat = card.category;
+  // A named artist's themes win about two times in three; the broad pools keep it from repeating itself.
+  const refLyrics = ref?.lyrics;
+  const mix = (base: W<string>, mine?: W<string>): W<string> => {
+    if (!mine) return base;
+    const sum = (l: W<string>) => l.reduce((a, [, w]) => a + w, 0);
+    const k = sum(mine) / sum(base) / 2;
+    return [...base.map(([v, w]) => [v, w * k] as [string, number]), ...mine];
+  };
+  const lyricIdea = {
+    topic: pickW(lr, mix([...LYRIC_TOPICS, ...(LYRIC_TOPICS_BY[cat] ?? [])], refLyrics?.topics), surprise),
+    setting: pickW(lr, mix([...LYRIC_SETTINGS, ...(LYRIC_SETTINGS_BY[cat] ?? [])], refLyrics?.settings), surprise),
+    pov: pickW(lr, LYRIC_POV.map(([v, w]) => [v, w * (LYRIC_POV_BY[cat]?.[v] ?? 1)] as [string, number]), surprise),
+    tone: pickW(lr, mix(LYRIC_TONES, refLyrics?.tones), surprise),
+  };
 
   const sub = (label: string) => deriveSeed(s, label);
   return {
@@ -1435,7 +2033,8 @@ export function rollBrief(seed: number, opts: RollOptions = {}): SongBrief {
     key: { root, name: KEY_NAMES[root] }, mode, timeSig, tempo, swing, progressions, harmonicRhythm, colorMoves,
     form: { name: sections.map((sec) => `${sec.name} ${sec.bars}`).join(', '), sections },
     phraseStructure, hook, melodicDevice, bassApproach, texture, drums, instruments,
-    humanize: { velocity: hv, timingMs: ht }, transitions, signatureMoves,
+    humanize: { velocity: hv, timingMs: ht }, transitions, signatureMoves, lyricIdea,
+    ...(fromReference.length ? { fromReference } : {}), ...(conflicts.length ? { conflicts } : {}),
     seeds: { drums: sub('drums'), bass: sub('bass'), chords: sub('chords'), melody: sub('melody'), humanize: sub('humanize'), fills: sub('fills') },
   };
 }
@@ -1447,6 +2046,9 @@ const swingWord = (p: number) => (p <= 50 ? 'gerade' : p <= 54 ? 'leicht gelocke
 
 /** The brief as text for Claude (German, with chord names and bar numbers). */
 export function formatBrief(b: SongBrief): string {
+  const ref = referenceStyle(b.reference);
+  const own = ref && ref.genre === b.genre ? ref : null;
+  const groove = own?.groove ? { label: own.label ?? b.reference, text: own.groove } : CARDS[b.genre]?.groove ? { label: b.genreName, text: CARDS[b.genre].groove } : null;
   const keyName = `${pcName(b.key.root, [5, 10, 3, 8, 1].includes(b.key.root))} ${MODE_NAMES[b.mode]}`;
   const prog = (p: string) => `${p} (${romanToNames(p, b.key.root, b.mode)})`;
   let bar = 1;
@@ -1468,11 +2070,20 @@ export function formatBrief(b: SongBrief): string {
     `Instrumente: ${b.instruments.map((i) => `${i.role} ${i.id}${i.name !== i.id ? ` (${i.name})` : ''}`).join(', ') || 'frei wählen'}`,
     `Übergänge: ${b.transitions.map((t) => `Takt ${t.atBar} in ${t.into}: ${t.type}`).join('; ') || 'keine'}`,
     `Signature Moves: ${b.signatureMoves.join('; ')}`,
-    ...(CARDS[b.genre]?.groove ? [`Groove ${b.genreName}: ${CARDS[b.genre].groove}`] : []),
+    ...(b.form.sections.length > 1 ? [`Schluss: ${b.form.sections[b.form.sections.length - 1].name} endet bewusst, mit einem Schlussakkord und Crash auf der Eins und danach Stille oder mit Ausblenden, nicht mitten im Loop.`] : []),
+    ...(b.reference ? [ref?.vocals === 'rap'
+      ? `Gesang (Referenz ${b.reference}): Der Song bekommt Text mit Gesangsmelodie, außer der Nutzer will ausdrücklich ein Instrumental. Strophen gerappt (write_lyrics style "Gesang + Rap", delivery je Teil, Melodie nahe der Sprechstimme), Hook gesungen oder als Sprechchor. write_lyrics mit melody_track true, lange Texte in Etappen (mode "replace" für die ersten Teile, dann "update_section"), danach review_lyrics und setup_vocals.`
+      : `Gesang (Referenz ${b.reference}): Der Song bekommt Text mit Gesangsmelodie, außer der Nutzer will ausdrücklich ein Instrumental. write_lyrics mit melody_track true, lange Texte in Etappen (mode "replace" für die ersten Teile, dann "update_section"), danach review_lyrics und setup_vocals.`] : []),
+    ...(b.lyricIdea ? [`Text-Idee (wenn der Nutzer kein Thema nennt): Thema „${b.lyricIdea.topic}“; Ort „${b.lyricIdea.setting}“; Perspektive ${b.lyricIdea.pov}; Haltung ${b.lyricIdea.tone}. Keine Standardbilder wie Küche, Kühlschrank, Kartons, Nacht, Regen, Neonlicht, Kasse, Kiosk, Schicht, Zählen, Uhrzeiten wie sechs Uhr oder nach Haus, außer der Nutzer will sie; Details aus genau diesem Ort.`] : []),
+    ...(groove ? [`Groove ${groove.label}: ${groove.text}`] : []),
     ...(b.timeSig.num !== 4 || b.timeSig.den !== 4
       ? [`Taktart-Raster: ${METER_GROOVES[`${b.timeSig.num}/${b.timeSig.den}`] ?? `${b.timeSig.num}/${b.timeSig.den} in klare 2er- und 3er-Gruppen teilen, Akzent auf jeden Gruppenanfang`} Die 4/4-Raster der Groove-Zeile sinngemäß darauf übertragen.`]
       : []),
     ...(CARDS[b.genre]?.mix ? [`Mix ${b.genreName}: ${CARDS[b.genre].mix}`] : []),
+    ...(b.reference ? [`Referenz ${b.reference}: ${ref?.fingerprint ?? 'Schreib vor dem ersten Ton ihren Fingerabdruck auf (Tempo, Groove-Raster, Bass-Rhythmus, jede Gitarren- oder Keys-Stimme, Klänge, Effekte, Gesang, Mix).'} Wo der Brief der Referenz widerspricht, gewinnt die Referenz.`] : []),
+    ...(b.reference && ref?.parts ? [`Stimmen je Teil (${b.reference}): ${ref.parts}`] : []),
+    ...(b.fromReference?.length ? [`Aus der Referenz übernommen: ${b.fromReference.map((d) => ({ key: 'Grundton', mode: 'Modus', tempo: 'Tempobereich', progression: 'Akkordfolgen', form: 'Form', instruments: 'Instrumente' }[d] ?? d)).join(', ')}.`] : []),
+    ...(b.conflicts?.length ? [`Konflikt mit Referenz ${b.reference}: ${b.conflicts.join('; ')}. Die festgehaltenen Werte widersprechen der Referenz. Nimm die Werte der Referenz (plan_song ohne diese locks), außer der Nutzer hat es ausdrücklich so verlangt.`] : []),
     `Sub-Seeds: drums ${b.seeds.drums}, bass ${b.seeds.bass}, chords ${b.seeds.chords}, melody ${b.seeds.melody}, humanize ${b.seeds.humanize}, fills ${b.seeds.fills}`,
   ];
   return lines.join('\n');
@@ -1501,6 +2112,7 @@ export function parseSongBrief(v: unknown): SongBrief | null {
   const timeSig = ts && num(ts.num) && num(ts.den) ? { num: Math.max(1, Math.min(16, Math.round(ts.num as number))), den: [2, 4, 8, 16].includes(ts.den as number) ? (ts.den as number) : 4 } : { num: 4, den: 4 };
   const soundPalette: SoundPalette = (SOUND_PALETTES as readonly unknown[]).includes(b.soundPalette) ? (b.soundPalette as SoundPalette) : 'hybrid';
   const length: SongLength = (SONG_LENGTHS as readonly unknown[]).includes(b.length) ? (b.length as SongLength) : 'standard';
+  const lyric = b.lyricIdea && typeof b.lyricIdea === 'object' ? (b.lyricIdea as Record<string, unknown>) : null;
   return {
     version: 1,
     seed: (b.seed as number) >>> 0,
@@ -1540,6 +2152,9 @@ export function parseSongBrief(v: unknown): SongBrief | null {
     humanize: { velocity: num((b.humanize as Record<string, unknown>)?.velocity) ? (b.humanize as Record<string, number>).velocity : 0.08, timingMs: num((b.humanize as Record<string, unknown>)?.timingMs) ? (b.humanize as Record<string, number>).timingMs : 0 },
     transitions: Array.isArray(b.transitions) ? (b.transitions as unknown[]).filter((x): x is { into: string; atBar: number; type: string } => !!x && typeof (x as Record<string, unknown>).type === 'string').map((x) => ({ into: String(x.into ?? ''), atBar: Number(x.atBar) || 1, type: x.type })) : [],
     signatureMoves: strs(b.signatureMoves),
+    ...(lyric && typeof lyric.topic === 'string' && typeof lyric.setting === 'string' ? { lyricIdea: { topic: lyric.topic, setting: lyric.setting, pov: String(lyric.pov ?? ''), tone: String(lyric.tone ?? '') } } : {}),
+    ...(strs(b.fromReference).length ? { fromReference: strs(b.fromReference) } : {}),
+    ...(strs(b.conflicts).length ? { conflicts: strs(b.conflicts) } : {}),
     seeds: { drums: seedOf('drums'), bass: seedOf('bass'), chords: seedOf('chords'), melody: seedOf('melody'), humanize: seedOf('humanize'), fills: seedOf('fills') },
   };
 }

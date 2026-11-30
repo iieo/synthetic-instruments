@@ -7,7 +7,7 @@ import { useTransport } from '@/lib/audio/Transport';
 import { addInstrumentChannel, INSTRUMENT_DRAG_TYPE } from '@/lib/engine/instrumentChannel';
 import { getInstrument } from '@/lib/engine/manifest';
 import { useManifest } from '@/lib/engine/useManifest';
-import { MASTER_ID, TICKS_PER_STEP, type Channel, type Step } from '@/lib/model/types';
+import { MASTER_ID, TICKS_PER_STEP, type Channel, type Note, type Step } from '@/lib/model/types';
 import { noteName } from '@/lib/music/theory';
 import { useStudio } from '@/lib/store';
 import { useCurrentPatternId, useSession } from '@/lib/store/session';
@@ -31,9 +31,10 @@ import { CHANNEL_DRAG_TYPE, HEAD_W, ROW_PAD, STEP_GAP, STEP_W } from './layout';
 import PatternBar from './PatternBar';
 import { pitchInfo, shiftStepMidi } from './pitch';
 import StepMenu, { type StepMenuAt } from './StepMenu';
-import StepGraph, { GRAPH_PARAMS, type GraphParam } from './StepGraph';
+import NotePreview from './NotePreview';
+import StepGraph, { GRAPH_PARAMS, NoteGraph, type GraphParam } from './StepGraph';
 
-const HINT = 'Steps legen fest, wann ein Channel spielt. Die Tonhöhe eines aktiven Steps änderst du mit dem Mausrad auf dem Step (Umschalt: ganze Oktave), über sein Rechtsklick-Menü oder im Graph „Tonhöhe“. Für Melodien mit eigener Länge pro Note öffnest du die Piano Roll über den Knopf am Zeilenende oder per Doppelklick auf den Namen. Rechtsklick und Ziehen löscht Steps. Instrumente lassen sich auch aus dem Browser hierher ziehen.';
+const HINT = 'Steps legen fest, wann ein Channel spielt. Die Tonhöhe eines aktiven Steps änderst du mit dem Mausrad auf dem Step (Umschalt: ganze Oktave), über sein Rechtsklick-Menü oder im Graph „Tonhöhe“. Für Melodien mit eigener Länge pro Note öffnest du die Piano Roll über den Knopf am Zeilenende oder per Doppelklick auf den Namen. Spielt ein Channel Noten, zeigt seine Zeile sie als kleine Piano Roll, ein Klick darauf öffnet sie. Der Graph bearbeitet immer den ausgewählten Channel, bei Noten-Channels die Noten selbst. Rechtsklick und Ziehen löscht Steps. Instrumente lassen sich auch aus dem Browser hierher ziehen.';
 
 function Tip({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
@@ -61,6 +62,33 @@ export default function ChannelRack() {
   const stepCount = pattern?.stepCount ?? 16;
 
   usePlayHighlight(root, stepCount);
+
+  // Keeps the selected channel (and its graph lane) in view, e.g. after a double click on a playlist clip.
+  useEffect(() => {
+    if (!selected) return;
+    const row = root.current?.querySelector<HTMLElement>(`[data-channel-row="${CSS.escape(selected)}"]`);
+    const raf = requestAnimationFrame(() => {
+      const box = row?.closest<HTMLElement>('[data-rack-scroll]');
+      if (!row || !box) return;
+      // Vertical only: scrollIntoView would also jump sideways in a wide 64 or 128 step pattern.
+      const r = row.getBoundingClientRect(), b = box.getBoundingClientRect();
+      const header = 24;
+      if (r.top < b.top + header) box.scrollTop -= b.top + header - r.top;
+      else if (r.bottom > b.bottom) box.scrollTop += Math.min(r.bottom - b.bottom, r.top - b.top - header);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [selected, graph]);
+
+  const selectedCh = channels.find((c) => c.id === selected);
+  const setGraphMode = (v: GraphParam | null) => {
+    setGraph(v);
+    if (v && !selectedCh && pattern) {
+      // Without a selection the lane had nowhere to show; take the first channel that plays something.
+      const d = pattern.data;
+      const pick = channels.find((c) => d[c.id]?.notes.length || d[c.id]?.steps.some((st) => st.on)) ?? channels[0];
+      if (pick) useSession.getState().selectChannel(pick.id);
+    }
+  };
 
   const onDrop = (e: React.DragEvent, index?: number) => {
     setDropIndex(null);
@@ -156,21 +184,21 @@ export default function ChannelRack() {
         <span className="shrink-0 text-muted-foreground @max-[640px]:hidden">Graph</span>
         <ToggleGroup
           type="single" size="sm" variant="outline" spacing={0} className="shrink-0"
-          value={graph ?? 'off'} onValueChange={(v) => { if (v) setGraph(v === 'off' ? null : (v as GraphParam)); }}
+          value={graph ?? 'off'} onValueChange={(v) => { if (v) setGraphMode(v === 'off' ? null : (v as GraphParam)); }}
           aria-label="Graph-Editor"
         >
           {[{ id: 'off', label: 'Aus' }, ...GRAPH_PARAMS].map((g) => (
             <ToggleGroupItem
               key={g.id} value={g.id} className="h-7 px-2 text-xs data-[state=on]:bg-primary/15 data-[state=on]:text-primary"
-              title={g.id === 'off' ? 'Graph-Editor ausblenden' : g.id === 'midi'
-                ? 'Graph-Editor: Tonhöhe pro Step für den ausgewählten Channel. Höher ziehen spielt den Step höher.'
-                : `Graph-Editor: ${g.label} pro Step für den ausgewählten Channel`}
+              title={graphTitle(g.id, g.label, selectedCh, pattern?.data[selectedCh?.id ?? '']?.notes.length ?? 0)}
             >
               {g.label}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <PitchHint channel={channels.find((c) => c.id === selected)} />
+        {graph && selectedCh
+          ? <span className="min-w-0 truncate text-2xs text-muted-foreground">Graph für <span className="font-medium text-foreground">{selectedCh.name}</span></span>
+          : <PitchHint channel={selectedCh} />}
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <Tip label={HINT}>
             <Button variant="ghost" size="icon-sm" aria-label="Hinweise zum Channel Rack"><Info /></Button>
@@ -189,21 +217,21 @@ export default function ChannelRack() {
           }}
         >
           <div
-            className="min-h-0 flex-1 overflow-auto pb-2" style={{ paddingLeft: ROW_PAD }}
+            data-rack-scroll className="min-h-0 flex-1 overflow-auto pb-2" style={{ paddingLeft: ROW_PAD }}
             onDragOver={(e) => onDragOver(e, channels.length)} onDrop={(e) => onDrop(e, dropIndex ?? undefined)}
           >
             {channels.length > 0 && <ColumnHeader stepCount={pattern.stepCount} />}
             {channels.map((ch, i) => {
               const d = pattern.data[ch.id];
               return (
-                <div key={ch.id} data-channel-row onDragOver={(e) => { e.stopPropagation(); onDragOver(e, i); }} onDrop={(e) => { e.stopPropagation(); onDrop(e, i); }}>
+                <div key={ch.id} data-channel-row={ch.id} onDragOver={(e) => { e.stopPropagation(); onDragOver(e, i); }} onDrop={(e) => { e.stopPropagation(); onDrop(e, i); }}>
                   {dropIndex === i && <div className="h-0.5 rounded bg-primary" />}
                   <ChannelRow
                     channel={ch}
                     steps={d?.steps}
                     stepCount={pattern.stepCount}
                     patternId={pattern.id}
-                    noteCount={d?.notes.length ?? 0}
+                    notes={d?.notes}
                     selected={selected === ch.id}
                     renaming={renaming === ch.id}
                     optionsOpen={expanded === ch.id}
@@ -211,7 +239,9 @@ export default function ChannelRack() {
                     onOptions={(open) => setExpanded(open ? ch.id : null)}
                     onRename={(id) => setRenaming(id)}
                   />
-                  {graph && selected === ch.id && (
+                  {graph && selected === ch.id && (d?.notes.length ? (
+                    <NoteGraph channel={ch} patternId={pattern.id} notes={d.notes} stepCount={pattern.stepCount} param={graph} offsetLeft={HEAD_W} />
+                  ) : (
                     <StepGraph
                       channel={ch}
                       patternId={pattern.id}
@@ -219,7 +249,7 @@ export default function ChannelRack() {
                       param={graph}
                       offsetLeft={HEAD_W}
                     />
-                  )}
+                  ))}
                 </div>
               );
             })}
@@ -244,6 +274,19 @@ export default function ChannelRack() {
       </ContextMenu>
     </div>
   );
+}
+
+function graphTitle(id: string, label: string, ch: Channel | undefined, noteCount: number): string {
+  if (id === 'off') return 'Graph-Editor ausblenden';
+  const who = ch ? `„${ch.name}“` : 'den ausgewählten Channel (Klick auf einen Namen wählt ihn)';
+  if (noteCount > 0) {
+    return id === 'midi'
+      ? `Graph-Editor für ${who}: der Channel spielt Noten, ihre Tonhöhe änderst du in der Piano Roll.`
+      : `Graph-Editor: ${label} der ${noteCount} Noten von ${who}, ein Balken pro Note.`;
+  }
+  return id === 'midi'
+    ? `Graph-Editor: Tonhöhe pro Step für ${who}. Höher ziehen spielt den Step höher.`
+    : `Graph-Editor: ${label} pro Step für ${who}.`;
 }
 
 /** Tells where pitch lives, as long as a pitched channel is selected. */
@@ -332,7 +375,7 @@ interface RowProps {
   steps: Step[] | undefined;
   stepCount: number;
   patternId: string;
-  noteCount: number;
+  notes: Note[] | undefined;
   selected: boolean;
   renaming: boolean;
   optionsOpen: boolean;
@@ -350,7 +393,7 @@ function stepTitle(i: number, on: boolean, note: string | null): string {
 }
 
 const ChannelRow = memo(function ChannelRow(props: RowProps) {
-  const { channel: ch, steps, stepCount, patternId, noteCount, selected, renaming, optionsOpen, onRenamed, onOptions, onRename } = props;
+  const { channel: ch, steps, stepCount, patternId, notes, selected, renaming, optionsOpen, onRenamed, onOptions, onRename } = props;
   const a = useStudio.getState();
   useManifest(); // memo row: re-render once the manifest arrives
   const mixerTracks = useStudio((s) => s.project.mixer.tracks);
@@ -361,6 +404,8 @@ const ChannelRow = memo(function ChannelRow(props: RowProps) {
   const [paint, setPaint] = useState<{ value: boolean; idx: Set<number>; menu?: StepMenuAt } | null>(null);
   const [menu, setMenu] = useState<StepMenuAt | null>(null);
   const pitch = pitchInfo(ch);
+  const noteCount = notes?.length ?? 0;
+  const showNotes = noteCount > 0;
   const stepsEl = useRef<HTMLDivElement>(null);
   const latest = useRef({ ch, steps, patternId, pitched: pitch.pitched });
   useEffect(() => { latest.current = { ch, steps, patternId, pitched: pitch.pitched }; });
@@ -390,7 +435,7 @@ const ChannelRow = memo(function ChannelRow(props: RowProps) {
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => { el.removeEventListener('wheel', onWheel); clearTimeout(previewTimer); };
-  }, []);
+  }, [showNotes]);
 
   useEffect(() => {
     if (!paint) return;
@@ -544,7 +589,12 @@ const ChannelRow = memo(function ChannelRow(props: RowProps) {
         </ChannelOptions>
         <span className="w-1" />
       </div>
-      <div ref={stepsEl} data-steps className="flex items-center" style={{ gap: STEP_GAP }}>
+      {showNotes ? (
+        <NotePreview
+          notes={notes!} steps={steps} stepCount={stepCount} color={ch.color} name={ch.name}
+          onOpen={() => openInPianoRoll(ch.id)}
+        />
+      ) : <div ref={stepsEl} data-steps className="flex items-center" style={{ gap: STEP_GAP }}>
         {Array.from({ length: stepCount }, (_, i) => {
           const on = stepOn(i);
           const dark = Math.floor(i / 4) % 2 === 1;
@@ -571,7 +621,7 @@ const ChannelRow = memo(function ChannelRow(props: RowProps) {
             </button>
           );
         })}
-      </div>
+      </div>}
       <Tip label={noteCount > 0
         ? `Piano Roll öffnen: ${noteCount} ${noteCount === 1 ? 'Note' : 'Noten'} mit Tonhöhe und Länge`
         : 'Piano Roll öffnen: Noten mit eigener Tonhöhe und Länge setzen'}

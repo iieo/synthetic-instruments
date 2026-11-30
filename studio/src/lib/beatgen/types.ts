@@ -4,7 +4,7 @@ import type { NoteInput } from '../store/slices/patterns';
 
 export type GenreId =
   | 'trap' | 'boom-bap' | 'lofi' | 'house' | 'deep-house' | 'techno' | 'hardtechno' | 'dnb'
-  | 'breakbeat' | 'reggaeton' | 'afrobeats' | 'hardstyle' | 'synthwave' | 'pop' | 'chiptune' | 'eurodance';
+  | 'breakbeat' | 'reggaeton' | 'afrobeats' | 'hardstyle' | 'synthwave' | 'pop' | 'chiptune' | 'eurodance' | 'rock' | 'indie';
 
 export type ScaleId =
   | 'major' | 'minor' | 'dorian' | 'phrygian' | 'mixolydian' | 'lydian'

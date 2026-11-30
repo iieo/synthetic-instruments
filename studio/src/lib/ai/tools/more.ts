@@ -15,7 +15,7 @@ import { defineTool } from './types';
 
 export const GENRE_IDS = [
   'trap', 'boom-bap', 'lofi', 'house', 'deep-house', 'techno', 'hardtechno', 'dnb',
-  'breakbeat', 'reggaeton', 'afrobeats', 'hardstyle', 'synthwave', 'pop', 'chiptune', 'eurodance',
+  'breakbeat', 'reggaeton', 'afrobeats', 'hardstyle', 'synthwave', 'pop', 'chiptune', 'eurodance', 'rock', 'indie',
 ] as const satisfies readonly GenreId[];
 
 const BEAT_SCALES = [
@@ -103,8 +103,8 @@ const OPS = ['quantize', 'arpeggiate', 'strum', 'flam', 'chop', 'humanize', 'tra
 
 type MusicIn = {
   pattern: string | null; channel: string; operation: (typeof OPS)[number]; note_ids: string[] | null;
-  grid: string | null; amount: number | null; semitones: number | null; direction: 'up' | 'down' | 'upDown' | 'downUp' | 'random' | null;
-  octaves: number | null; seed: number | null; key: string | null; scale: string | null;
+  grid: string | null; amount: number | null; semitones: number | null; direction: 'up' | 'down' | 'upDown' | 'downUp' | 'random' | 'alternate' | null;
+  octaves: number | null; seed: number | null; key: string | null; scale: string | null; keep_ends: boolean | null;
 };
 
 const signedTicks = (s: string, ts: Parameters<typeof parseLength>[1]) =>
@@ -112,7 +112,7 @@ const signedTicks = (s: string, ts: Parameters<typeof parseLength>[1]) =>
 
 const applyMusicTool = defineTool<MusicIn>({
   name: 'apply_music_tool',
-  description: 'Wendet ein Piano-Roll-Werkzeug auf die Noten eines Channels an (alle oder note_ids aus get_pattern). quantize: grid (z. B. "1" = Sechzehntel), amount = Stärke 0..1. arpeggiate: grid = Schrittweite, direction, octaves 1..4, amount = Gate 0..1. strum: grid = Abstand der Akkordtöne, direction up/down. flam: grid = Abstand der Vorschlagsnote, amount = deren Lautstärke 0..1. chop: grid = Stückgröße. humanize: amount 0..1 Stärke (Timing, Velocity), seed. transpose: semitones. legato: Noten bis zur nächsten verlängern. shift: grid mit Vorzeichen, z. B. "-1" oder "2b", plus semitones. snap_to_scale: key (z. B. A) und scale. reverse. scale_velocity: amount = Faktor. set_velocity: amount 0..1. Nicht benötigte Felder null.',
+  description: 'Wendet ein Piano-Roll-Werkzeug auf die Noten eines Channels an (alle oder note_ids aus get_pattern). quantize: grid (z. B. "1" = Sechzehntel), amount = Stärke 0..1. arpeggiate: grid = Schrittweite, direction, octaves 1..4, amount = Gate 0..1. strum: grid = Abstand der Akkordtöne, direction up = tiefster Ton zuerst (Gitarren-Abschlag), down = höchster zuerst (Aufschlag), alternate = abwechselnd pro Akkord, beginnt mit Abschlag; amount = Lautstärkeabfall bis zum letzten Ton 0..1 (Standard 0.15, üblich bis 0.3); keep_ends true (Standard) lässt die Notenenden stehen, false verschiebt die ganze Note. flam: grid = Abstand der Vorschlagsnote, amount = deren Lautstärke 0..1. chop: grid = Stückgröße, amount = Gate 0.05..1 (Anteil jedes Stücks, der klingt; Standard 1). humanize: amount 0..1 Stärke (Timing, Velocity), seed. transpose: semitones. legato: Noten bis zur nächsten verlängern. shift: grid mit Vorzeichen, z. B. "-1" oder "2b", plus semitones. snap_to_scale: key (z. B. A) und scale. reverse. scale_velocity: amount = Faktor. set_velocity: amount 0..1. Nicht benötigte Felder null.',
   mutating: true,
   schema: obj({
     pattern: nullable(str('Pattern-ID oder Name, null für das aktuelle')),
@@ -122,11 +122,12 @@ const applyMusicTool = defineTool<MusicIn>({
     grid: nullable(str('Länge wie bei write_notes: "1" Step, "1b" Beat, "12t" Ticks')),
     amount: nullable(num()),
     semitones: nullable(int()),
-    direction: nullable(oneOf(['up', 'down', 'upDown', 'downUp', 'random'])),
+    direction: nullable(oneOf(['up', 'down', 'upDown', 'downUp', 'random', 'alternate'])),
     octaves: nullable(int()),
     seed: nullable(int()),
     key: nullable(str('Grundton wie A, C#, Bb')),
     scale: nullable(oneOf(MUSIC_SCALES.map((s) => s.id))),
+    keep_ends: nullable(bool('Nur strum: Notenenden stehen lassen; null: true')),
   }),
   describe: (i) => [
     `${i.operation} auf ${i.channel} in ${i.pattern ?? 'aktuellem Pattern'}${i.note_ids ? ` (${i.note_ids.length} Noten)` : ''}`,
@@ -143,10 +144,21 @@ const applyMusicTool = defineTool<MusicIn>({
     let op: NoteOp;
     switch (i.operation) {
       case 'quantize': op = { type: 'quantize', grid: grid(), strength: i.amount ?? 1 }; break;
-      case 'arpeggiate': op = { type: 'arpeggiate', rate: grid(), direction: i.direction ?? 'up', octaves: Math.max(1, Math.min(4, i.octaves ?? 1)), gate: i.amount ?? 0.9, seed: i.seed ?? 1 }; break;
-      case 'strum': op = { type: 'strum', spread: grid(), direction: i.direction === 'down' ? 'down' : 'up' }; break;
+      case 'arpeggiate': op = { type: 'arpeggiate', rate: grid(), direction: i.direction === 'alternate' ? 'upDown' : (i.direction ?? 'up'), octaves: Math.max(1, Math.min(4, i.octaves ?? 1)), gate: i.amount ?? 0.9, seed: i.seed ?? 1 }; break;
+      case 'strum': {
+        if (i.amount !== null && (i.amount < 0 || i.amount > 1)) throw new Error('strum: amount (Lautstärkeabfall) liegt zwischen 0 und 1');
+        op = {
+          type: 'strum', spread: grid(), direction: i.direction === 'down' ? 'down' : i.direction === 'alternate' ? 'alternate' : 'up',
+          velocityFalloff: i.amount ?? 0.15, keepEnds: i.keep_ends ?? true,
+        };
+        break;
+      }
       case 'flam': op = { type: 'flam', offset: grid(), velocity: i.amount ?? 0.6 }; break;
-      case 'chop': op = { type: 'chop', size: grid() }; break;
+      case 'chop': {
+        if (i.amount !== null && (i.amount < 0.05 || i.amount > 1)) throw new Error('chop: amount (Gate) liegt zwischen 0.05 und 1');
+        op = { type: 'chop', size: grid(), gate: i.amount ?? 1 };
+        break;
+      }
       case 'humanize': {
         const a = Math.max(0, Math.min(1, i.amount ?? 0.3));
         op = { type: 'randomize', seed: i.seed ?? 1, velocity: 0.15 * a, timing: Math.round(6 * a), length: 0.1 * a };

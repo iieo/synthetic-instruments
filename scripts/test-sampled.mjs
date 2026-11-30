@@ -11,6 +11,7 @@ const only = [...process.argv.slice(2), ...(process.env.SAMPLED_IDS || '').split
 for (const id of only) if (!all.includes(id)) { console.error(`${id}: keine Zonenkarte in instruments/sampled/maps`); process.exit(2); }
 const ids = only.length ? all.filter((id) => only.includes(id)) : all;
 const modeOf = new Map(DEFS.map((d) => [d.id, d.mode]));
+const defOf = new Map(DEFS.map((d) => [d.id, d]));
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 const db = (x) => 20 * Math.log10(x + 1e-12);
 let failures = 0;
@@ -126,7 +127,8 @@ for (const id of ids) {
     if (peak < 10 ** (-50 / 20)) fail(`${id} ${what} v${args.velocity}: zu leise (${db(peak).toFixed(1)} dBFS)`);
     // Drum pads may be very short hits (a click, a tick); melodic zones must hold for a while.
     if (x.length < (args.voice ? 0.02 : 0.05) * SR) fail(`${id} ${what}: nur ${x.length} Samples`);
-    if (args.midi != null && args.velocity === 0.9 && id !== 'vcsl-timpani') {
+    // Noise textures have no pitch to check.
+    if (args.midi != null && args.velocity === 0.9 && id !== 'vcsl-timpani' && !defOf.get(id)?.unpitched) {
       // Organ pipes and winds speak sharp for a moment: sustained instruments are measured on the steady tone.
       const p = pitchNear(x, hz(args.midi), sustained ? 0.3 : 0.06);
       if (!p) { fail(`${id} ${what}: zu kurz für die Tonhöhenprüfung`); continue; }
@@ -141,7 +143,7 @@ for (const id of ids) {
   const spread = db(maxPeak) - db(minPeak);
   if (spread > 14) fail(`${id}: Pegel über den Tonumfang streut um ${spread.toFixed(1)} dB`);
   console.log(`${id.padEnd(18)} ${String(notes.length).padStart(3)} Noten, Spitze laut ${db(minPeak).toFixed(1)} bis ${db(maxPeak).toFixed(1)} dBFS`
-    + `${mod.meta.voices ? '' : `, Tonhöhe max. ${pitchErr.toFixed(1)} Cent${id === 'vcsl-timpani' ? ' (Pauke: nicht geprüft)' : ''}`}, ${cat.library ? cat.library : 'ohne Bibliothek!'}, ${Date.now() - t0} ms`);
+    + `${mod.meta.voices ? '' : defOf.get(id)?.unpitched ? ', ohne Tonhöhe (Textur)' : `, Tonhöhe max. ${pitchErr.toFixed(1)} Cent${id === 'vcsl-timpani' ? ' (Pauke: nicht geprüft)' : ''}`}, ${cat.library ? cat.library : 'ohne Bibliothek!'}, ${Date.now() - t0} ms`);
   if (!cat.library) fail(`${id}: Katalogeintrag ohne library`);
 }
 

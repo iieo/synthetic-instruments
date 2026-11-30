@@ -1,6 +1,6 @@
 'use client';
 
-import { Circle, Metronome, Pause, Play, Redo2, Search, Sparkles, Square, Undo2 } from 'lucide-react';
+import { Circle, Metronome, MicVocal, Pause, Play, Redo2, Search, Sparkles, Square, Undo2 } from 'lucide-react';
 import { useEffect } from 'react';
 import { Shimmer } from '@/components/ai-elements/shimmer';
 import { Badge } from '@/components/ui/badge';
@@ -17,6 +17,7 @@ import { useChat } from '@/lib/ai/chat';
 import { useAiSettings } from '@/lib/ai/settings';
 import { useAiUi } from '@/lib/ai/ui';
 import { getEngine } from '@/lib/audio/engine';
+import { setMelodyGuide, startMelodyAutoSync, useMelodyGuide } from '@/lib/audio/melody';
 import { useTransport } from '@/lib/audio/Transport';
 import { formatPosition } from '@/lib/model/time';
 import { useStudio } from '@/lib/store';
@@ -58,6 +59,7 @@ export default function TransportBar() {
         <MetronomeToggle />
         <Separator orientation="vertical" className="mx-0.5 h-4" />
         <ModeToggle />
+        <MelodyGuideToggle />
         <PatternCombobox />
       </div>
 
@@ -152,6 +154,37 @@ function ModeToggle() {
         </ToggleGroup>
       </TooltipTrigger>
       <TooltipContent side="bottom">Pattern oder Song abspielen<Kbd>{kbd('mode:toggle')}</Kbd></TooltipContent>
+    </Tooltip>
+  );
+}
+
+function MelodyGuideToggle() {
+  const guide = useMelodyGuide();
+  const mode = useTransport((s) => s.mode);
+  useEffect(() => startMelodyAutoSync(), []);
+  if (!guide.available) return null;
+  const tip = guide.on
+    ? guide.inSync
+      ? 'Gesangsmelodie spielt im Song mit. Klick schaltet sie stumm.'
+      : 'Gesangsmelodie spielt im Song mit, weicht aber vom Songtext ab (im Piano Roll bearbeitet). Klick schaltet sie stumm.'
+    : mode === 'song'
+      ? 'Gesangsmelodie im Song mitspielen'
+      : 'Gesangsmelodie im Song mitspielen. Schaltet dabei auf Song um.';
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Toggle
+          size="sm"
+          aria-label="Gesangsmelodie mitspielen"
+          pressed={guide.on}
+          onPressedChange={setMelodyGuide}
+          className="relative data-[state=on]:text-primary"
+        >
+          <MicVocal />
+          {guide.on && !guide.inSync && <span aria-hidden className="absolute top-1 right-1 size-1.5 rounded-full bg-meter-warn" />}
+        </Toggle>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{tip}</TooltipContent>
     </Tooltip>
   );
 }

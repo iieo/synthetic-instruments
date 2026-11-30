@@ -166,11 +166,17 @@ Einen Effekt registrieren:
 - `reverb` (FDN-Worklet): size, decay, predelay, damping, width, lowcut, dry, wet
 - `chorus`: rate, depth, delay, feedback, voices, spread, mix; `flanger`: rate, depth, delay, feedback, spread, mix; `phaser`: rate, depth, center, stages, resonance, spread, mix
 - `distortion` (WaveShaper 4x): mode (Soft, Hard, Röhre, Fold), drive, tone, output, mix; `bitcrusher`: bits, downsample
-- `stereo-imager`: width, pan, swap, monoBass; `transient`: attack, sustain, split, drive, output
+- `stereo-imager`: width, pan, swap, monoBass, haas (ms, rechter Kanal verzögert); `transient`: attack, sustain, split, drive, output
 - `gate-shaper` (tempo-synchron, `GATE_PATTERNS`): pattern, length, smooth, depth; `pumper`: rate, depth, shape, attack, release
 - `autotune` (Worklet, YIN + TD-PSOLA, Latenz 25 ms): key, scale (11 Skalen, `AUTOTUNE_SCALES`), n0..n11 (Skala, An, Aus), speed (ms), humanize, formant, gender, minFreq, maxFreq, ref, h1..h3 (Skalenstufen), harmonyLevel, harmonyPan, dry; probe `{ inHz, outHz, targetMidi, voiced }`
 
-Worklets in `public/worklets/`: autotune, dynamics, tempo, moddelay, reverb, bitcrusher, transient, recorder.
+- `amp` (nativ, WaveShaper 4x plus Filterbox): model (Neutral, Amerikanisch Fender, Britisch EL84, Britisch High Gain), gain, bass, mid, treble, presence, cab (Aus, 1x12 offen, 2x12 offen, 2x12 Alnico, 4x12 geschlossen, Kleiner Lautsprecher, Telefon), output
+- `tape` (Worklet `character`, feste Latenz 3 ms): drive, wow, flutter, tone, lowcut, hiss, crackle, output; Rauschen und Knistern folgen der Hüllkurve des Eingangs
+- `noise-gate` (Sidechain): threshold, ratio (ab 50 Gate, darunter Expander), range, attack, hold, release, sidechain, scHpf; probe `{ reduction }`
+- `deesser`: freq, threshold, range, mode (Nur Höhen, Breitband); probe `{ reduction }`
+- `tremolo`: mode (Tremolo, Auto-Pan), rate, sync, depth, shape, spread; `pitch`: semitones, cents, window, mix
+
+Worklets in `public/worklets/`: autotune, dynamics, tempo, moddelay, reverb, bitcrusher, transient, character (Gate, De-Esser, Tremolo, Pitch, Tape), recorder.
 
 **Mixer-UI** (`src/components/mixer/`): Kanalzüge mit audiocn `Fader` (dB, Doppelklick 0 dB), `LevelMeter` (Peak, RMS, Hold, stereo; gespeist über die `FrameSource` aus `mixer/meter.ts`, die `MixerGraph.meterStereo` liest, ohne React-State pro Frame), `PanControl` und `ChannelToggle` für Mute (rot), Solo (gelb) und Aufnahme; Rechtsklick auf den Spurkopf öffnet ein Kontextmenü mit KI, Umbenennen, Farbe, Routing und Löschen. Der Kopf zeigt nur den Mic-Knopf (Aufnahme als Popover mit Pegel im Knopf) und „Hinzufügen“ (Insert-Spur, Audio importieren); rechts liegen Routing und die FX-Leiste: jeder Slot ist eine Zeile mit Schalter, Name, Mix-Knob, Griff zum Umsortieren und ⋯ (Preset, Nach oben/unten, Entfernen), „Effekt hinzufügen“ und „Send hinzufügen“ sind Such-Popover (`CommandPicker.tsx`), Canvas-Ansichten nehmen Farben aus den chart-Tokens (`themeColor` in `frame.ts`).
 

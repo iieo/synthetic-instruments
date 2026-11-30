@@ -9,8 +9,14 @@ export const secondsToTicks = (sec: number, bpm: number) => sec / secondsPerTick
 /** Pattern length: the step grid or the last note end, rounded up to whole bars. */
 export function patternLengthTicks(pattern: Pattern, ts: TimeSignature): number {
   let end = pattern.stepCount * TICKS_PER_STEP;
-  for (const d of Object.values(pattern.data)) for (const n of d.notes) end = Math.max(end, n.start + n.length);
   const bar = ticksPerBar(ts);
+  for (const d of Object.values(pattern.data)) for (const n of d.notes) {
+    let e = n.start + n.length;
+    // A tail that pokes up to one step into the next bar (humanize, legato) must not add a whole bar to the loop.
+    const over = e % bar;
+    if (over > 0 && over <= TICKS_PER_STEP && n.start < e - over) e -= over;
+    end = Math.max(end, e);
+  }
   return Math.max(bar, Math.ceil(end / bar) * bar);
 }
 

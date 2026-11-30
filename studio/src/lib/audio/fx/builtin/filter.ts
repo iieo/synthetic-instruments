@@ -65,6 +65,8 @@ export const filterFx: FxDefinition = {
     { name: 'Wobble 1/8', params: { type: 0, frequency: 400, q: 6, slope: 24, lfoSync: 4, lfoDepth: 2.5, drive: 30 } },
     { name: 'Langsamer Sweep', params: { type: 0, frequency: 800, q: 3, slope: 24, lfoSync: 1, lfoDepth: 2, lfoShape: 1 } },
     { name: 'Auto-Wah', params: { type: 2, frequency: 400, q: 4, envDepth: 3, envAttack: 3, envRelease: 120 } },
+    { name: 'Sweep Aufbau (automatisieren)', params: { type: 1, frequency: 40, q: 1.5, slope: 24 } },
+    { name: 'Pad dunkel atmend', params: { type: 0, frequency: 900, q: 1.5, slope: 24, lfoSync: 1, lfoDepth: 1.5, lfoShape: 0 } },
     { name: 'Telefon', params: { type: 2, frequency: 1500, q: 1.2, slope: 24, drive: 40 } },
   ],
   prepare: prepareWorklet('tempo'),

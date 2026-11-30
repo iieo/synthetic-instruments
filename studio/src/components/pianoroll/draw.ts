@@ -129,12 +129,24 @@ function drawGrid(ctx: CanvasRenderingContext2D, s: RollState, notes: DNote[], g
   }
 
   if (s.showGhosts && s.ghosts.length) {
-    ctx.fillStyle = C.ghost;
     for (const g of s.ghosts) {
       if (g.row < r0 || g.row > r1) continue;
       const x0 = tickToX(s, g.start), x1 = tickToX(s, g.start + g.length);
       if (x1 < KEYS_W || x0 > s.w) continue;
-      ctx.fillRect(x0, rowToY(s, g.row) + 1, Math.max(2, x1 - x0 - 1), Math.max(2, s.rowH - 2));
+      const y = rowToY(s, g.row) + 1, w = Math.max(2, x1 - x0 - 1), h = Math.max(2, s.rowH - 2);
+      if (g.color) {
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = g.color;
+        ctx.fillRect(x0, y, w, h);
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = g.color;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x0 + 0.5, y + 0.5, w - 1, h - 1);
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.fillStyle = C.ghost;
+        ctx.fillRect(x0, y, w, h);
+      }
     }
   }
 
@@ -208,7 +220,11 @@ function drawNotes(ctx: CanvasRenderingContext2D, s: RollState, notes: DNote[], 
     ctx.strokeStyle = hot ? '#ffffff' : 'rgba(0,0,0,0.55)';
     ctx.lineWidth = hot ? 1.5 : 1;
     ctx.strokeRect(x0 + 0.5, y + 0.5, ww - 1, hh - 1);
-    if (!s.pads && hh >= 10 && ww > 24) {
+    const syllable = s.labels?.get(n.id);
+    if (syllable && hh >= 8 && ww > 8) {
+      ctx.fillStyle = n.mute ? 'rgba(214,221,228,0.6)' : 'rgba(0,0,0,0.85)';
+      ctx.fillText(syllable, x0 + 3, y + hh / 2 + 0.5, ww - 5);
+    } else if (!s.pads && hh >= 10 && ww > 24) {
       ctx.fillStyle = n.mute ? 'rgba(214,221,228,0.6)' : 'rgba(0,0,0,0.75)';
       ctx.fillText(noteName(n.midi), x0 + (slide ? 10 : 3), y + hh / 2 + 0.5, ww - 6);
     }

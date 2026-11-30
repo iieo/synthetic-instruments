@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
-  Brush, Eraser, Info, MousePointer2, Pencil, Scissors, Sparkles, VolumeX, ZoomIn, ZoomOut, type LucideIcon,
+  Brush, Eraser, Info, Layers, MousePointer2, Pencil, Scissors, Sparkles, VolumeX, ZoomIn, ZoomOut, type LucideIcon,
 } from 'lucide-react';
 import { getEngine } from '@/lib/audio/engine';
 import { noteRequest } from '@/lib/audio/events';
@@ -10,7 +10,9 @@ import { useTransport } from '@/lib/audio/Transport';
 import { getInstrument, rangeFor, resolveOptions } from '@/lib/engine/manifest';
 import { useManifest } from '@/lib/engine/useManifest';
 import { patternLengthTicks, secondsPerTick, ticksPerBar, ticksPerBeat } from '@/lib/model/time';
-import { PPQ, type Note } from '@/lib/model/types';
+import { PPQ, type Channel, type Clip, type Note, type Pattern, type PlaylistTrack, type TimeSignature } from '@/lib/model/types';
+import { MELODY_NAME } from '@/lib/audio/melody';
+import { melodyTicks, type SongLyrics } from '@/lib/music/lyrics';
 import {
   CHORDS, GRIDS, NOTE_NAMES, SCALES, detectChord, duplicate, floorTick, gridTicks, snapMidiToScale, snapTick, stampChord,
   type NoteLike, type NoteOp,
@@ -23,6 +25,7 @@ import { useCurrentPatternId, useSession } from '@/lib/store/session';
 import { AiMenu, AiMenuButton, aiKeyHint, isAiShortcut, openInlineAt, useLastPointer, type AiItem } from './AiMenu';
 import { MoreMenu, TOOLBAR_ROW, onToolbarWheel } from './Toolbar';
 import { clipboardNotes, copyToClipboard } from './clipboard';
+import { useRollContext } from './context';
 import { drawMain, drawOverlay } from './draw';
 import {
   KEYS_W, centerView, chordRoot, clamp, clampRow, clampView, gridH, hitNote, initialState, laneValue, movedNotes,
@@ -39,6 +42,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/components/ui/separator';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
+import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
@@ -89,6 +93,105 @@ function Tip({ tip, children }: { tip: React.ReactNode; children: React.ReactEle
   );
 }
 
+const GHOST_KEY = 'synth.pianoRoll.otherChannels';
+
+/** "Andere Channels anzeigen", remembered per browser. */
+function useGhostPref(): [boolean, (v: boolean) => void] {
+  const [on, setOn] = useState(() => {
+    try { return localStorage.getItem(GHOST_KEY) !== '0'; } catch { return true; }
+  });
+  const set = useCallback((v: boolean) => {
+    setOn(v);
+    try { localStorage.setItem(GHOST_KEY, v ? '1' : '0'); } catch { /* storage blocked */ }
+  }, []);
+  return [on, set];
+}
+
+function OthersTip({ on, names }: { on: boolean; names: string[] }) {
+  return (
+    <div className="max-w-72 whitespace-normal">
+      <div className="font-medium">Andere Channels {on ? 'ausblenden' : 'anzeigen'}</div>
+      <div className="mt-0.5 opacity-80">
+        Zeigt die Noten der anderen Instrumente blass in ihrer Farbe: aus diesem Pattern und aus Clips, die in der Playlist gleichzeitig laufen.
+      </div>
+      {names.length > 0 && <div className="mt-1 opacity-80">Zu sehen: {names.join(', ')}</div>}
+    </div>
+  );
+}
+
+/**
+ * Notes of the other channels as ghosts: those of the same pattern, and those of pattern clips that play in
+ * the playlist while the clip of this pattern does (the clip the roll was opened from, else its first clip).
+ * After a split into one pattern per instrument, that is where melody, bass and chords live.
+ */
+function collectGhosts(
+  ch: Channel | undefined, pattern: Pattern | undefined, channels: Channel[], patterns: Pattern[],
+  clips: Clip[], tracks: PlaylistTrack[], contextClipId: string | null,
+  pads: { id: string }[] | null, ts: TimeSignature,
+): { ghosts: Ghost[]; ghostNames: string[] } {
+  const ghosts: Ghost[] = [];
+  const names = new Set<string>();
+  if (!ch || !pattern) return { ghosts, ghostNames: [] };
+  const byId = new Map(channels.map((c) => [c.id, c]));
+  const accepts = (other: Channel) => other.id !== ch.id
+    && (pads ? other.instrumentId === ch.instrumentId : !getInstrument(other.instrumentId)?.pads?.length);
+  const push = (other: Channel, n: Note, start: number) => {
+    const row = pads ? pads.findIndex((p) => p.id === (n.pad ?? other.pad)) : 127 - n.midi;
+    if (row < 0) return;
+    ghosts.push({ start, length: n.length, row, color: other.color });
+    names.add(other.name);
+  };
+  for (const other of channels) {
+    if (!accepts(other)) continue;
+    for (const n of pattern.data[other.id]?.notes ?? []) if (!n.mute) push(other, n, n.start);
+  }
+
+  const own = (c: Clip) => c.kind === 'pattern' && c.patternId === pattern.id;
+  const anchor = clips.find((c) => c.id === contextClipId && own(c)) ?? clips.find((c) => own(c) && !c.mute);
+  if (anchor) {
+    const mutedTracks = new Set(tracks.filter((t) => t.mute).map((t) => t.id));
+    const origin = anchor.start - (anchor.kind === 'pattern' ? anchor.offset : 0);
+    const w0 = Math.max(origin, anchor.start);
+    const w1 = Math.min(origin + patternLengthTicks(pattern, ts), anchor.start + anchor.length);
+    for (const oc of clips) {
+      if (oc.kind !== 'pattern' || oc.patternId === pattern.id || oc.mute || mutedTracks.has(oc.trackId)) continue;
+      if (oc.start >= w1 || oc.start + oc.length <= w0) continue;
+      const op = patterns.find((x) => x.id === oc.patternId);
+      if (!op) continue;
+      const len = patternLengthTicks(op, ts);
+      const base = oc.start - oc.offset;
+      const k0 = Math.max(0, Math.floor((Math.max(w0, oc.start) - base) / len) - 1);
+      const k1 = Math.floor((Math.min(w1, oc.start + oc.length) - base) / len);
+      for (const [cid, d] of Object.entries(op.data)) {
+        const other = byId.get(cid);
+        if (!other || !d.notes.length || !accepts(other)) continue;
+        for (let k = k0; k <= k1; k++) {
+          for (const n of d.notes) {
+            const g = base + k * len + n.start;
+            if (n.mute || g < oc.start || g >= oc.start + oc.length || g + n.length <= w0 || g >= w1) continue;
+            push(other, n, g - origin);
+          }
+        }
+      }
+    }
+  }
+  return { ghosts, ghostNames: [...names] };
+}
+
+/** Syllables of the lyrics melody on the notes of the "Gesangsmelodie" channel (written there at the same ticks). */
+function syllableLabels(ch: Channel | undefined, notes: Note[], lyrics: SongLyrics | null | undefined, ts: TimeSignature): Map<string, string> | null {
+  if (!ch || ch.name !== MELODY_NAME || !lyrics || !notes.length) return null;
+  const text = new Map<string, string>();
+  for (const m of melodyTicks(lyrics, ticksPerBeat(ts), ts.num)) if (m.text) text.set(`${m.tick}:${m.midi}`, m.text);
+  if (!text.size) return null;
+  const out = new Map<string, string>();
+  for (const n of notes) {
+    const t = text.get(`${n.start}:${n.midi}`);
+    if (t) out.set(n.id, t);
+  }
+  return out.size ? out : null;
+}
+
 export default function PianoRoll() {
   const { manifest } = useManifest();
   const patternId = useCurrentPatternId();
@@ -96,13 +199,16 @@ export default function PianoRoll() {
   const channels = useStudio((s) => s.project.channels);
   const timeSig = useStudio((s) => s.project.timeSig);
   const selectedId = useSession((s) => s.selectedChannelId);
+  const clips = useStudio((s) => s.project.playlist.clips);
+  const tracks = useStudio((s) => s.project.playlist.tracks);
+  const contextClipId = useRollContext((s) => s.clipId);
   const pattern = patterns.find((p) => p.id === patternId) ?? patterns[0];
   const ch = channels.find((c) => c.id === selectedId) ?? channels[0];
 
   const [tool, setTool] = useState<Tool>('draw');
   const [snapId, setSnapId] = useState('1/16');
   const [slideMode, setSlideMode] = useState(false);
-  const [showGhosts, setShowGhosts] = useState(true);
+  const [showGhosts, setShowGhosts] = useGhostPref();
   const [scaleRoot, setScaleRoot] = useState(0);
   const [scaleId, setScaleId] = useState('');
   const [snapScale, setSnapScale] = useState(false);
@@ -134,27 +240,13 @@ export default function PianoRoll() {
     [inst, ch],
   );
 
-  const ghosts = useMemo(() => {
-    const out: Ghost[] = [];
-    if (!ch || !pattern) return out;
-    for (const other of channels) {
-      if (other.id === ch.id) continue;
-      const list = pattern.data[other.id]?.notes;
-      if (!list?.length) continue;
-      if (pads) {
-        if (other.instrumentId !== ch.instrumentId) continue;
-        for (const n of list) {
-          const row = pads.findIndex((p) => p.id === (n.pad ?? other.pad));
-          if (row >= 0) out.push({ start: n.start, length: n.length, row });
-        }
-      } else {
-        if (getInstrument(other.instrumentId)?.pads?.length) continue;
-        for (const n of list) out.push({ start: n.start, length: n.length, row: 127 - n.midi });
-      }
-    }
-    return out;
+  const { ghosts, ghostNames } = useMemo(
+    () => collectGhosts(ch, pattern, channels, patterns, clips, tracks, contextClipId, pads, timeSig),
     // `manifest`: getInstrument() only answers once it has loaded.
-  }, [channels, pattern, ch, pads, manifest]); // eslint-disable-line react-hooks/exhaustive-deps
+    [ch, pattern, channels, patterns, clips, tracks, contextClipId, pads, timeSig, manifest], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const lyrics = useStudio((s) => s.project.lyrics);
+  const labels = useMemo(() => syllableLabels(ch, notes, lyrics, timeSig), [ch, notes, lyrics, timeSig]);
 
   // ---------- drawing ----------
 
@@ -237,7 +329,7 @@ export default function PianoRoll() {
     // On a view change the effect below decides about the selection; publishing here would wipe one set from outside.
     if (s.pid !== (pattern?.id ?? null) || s.cid !== (ch?.id ?? null)) s.sel = new Set();
     Object.assign(s, {
-      pid: pattern?.id ?? null, cid: ch?.id ?? null, notes, ghosts, color: ch?.color ?? '#f59e0b',
+      pid: pattern?.id ?? null, cid: ch?.id ?? null, notes, ghosts, labels, color: ch?.color ?? '#f59e0b',
       pads, defaultPad: ch?.pad, range, patternLen: pattern ? patternLengthTicks(pattern, timeSig) : ticksPerBar(timeSig),
       bar: ticksPerBar(timeSig), beat: ticksPerBeat(timeSig),
       tool, snap: gridTicks(snapId), slideMode, showGhosts, scaleRoot, scaleId, snapScale, chordId, inversion, laneMode,
@@ -957,7 +1049,7 @@ export default function PianoRoll() {
         />
       </div>
       <div className={row}>
-        <Label htmlFor="pr-ghosts" className="text-xs">Ghost-Noten</Label>
+        <Label htmlFor="pr-ghosts" className="text-xs">Andere Channels anzeigen</Label>
         <Switch id="pr-ghosts" size="sm" checked={showGhosts} onCheckedChange={setShowGhosts} />
       </div>
       {!padMode && (
@@ -1055,6 +1147,16 @@ export default function PianoRoll() {
               </div>
             </Tip>
           </div>
+          <Sep />
+          <Tip tip={<OthersTip on={showGhosts} names={ghostNames} />}>
+            <Toggle
+              size="sm" variant="outline" pressed={showGhosts} aria-label="Andere Channels anzeigen"
+              className="h-7 shrink-0 px-1.5 text-xs data-[state=on]:bg-primary/15 data-[state=on]:text-primary"
+              onPressedChange={(v) => { setShowGhosts(v); refocus(); }}
+            >
+              <Layers /><span className="@max-[900px]:hidden">Andere Channels</span>
+            </Toggle>
+          </Tip>
           {selInfo.count > 0 && (
             <span className="ml-1 min-w-0 truncate text-muted-foreground" title={`${selInfo.count} Noten ausgewählt`}>
               {selInfo.count}<span className="@max-[640px]:hidden"> ausgewählt</span>
@@ -1068,7 +1170,7 @@ export default function PianoRoll() {
             items={aiItems} header={aiHeader}
             title={`KI auf die ausgewählten Noten oder den Channel ansetzen (${aiKeyHint()}, Alt+Rechtsklick im Raster)`}
           />
-          <MoreMenu title={padMode ? 'Lane und Ghost-Noten' : 'Lane, Ghosts, Slide, Skala und Akkord'} width={280}>
+          <MoreMenu title={padMode ? 'Lane und andere Channels' : 'Lane, andere Channels, Slide, Skala und Akkord'} width={280}>
             {moreCtl}
           </MoreMenu>
         </div>

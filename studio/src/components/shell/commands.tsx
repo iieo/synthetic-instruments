@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  Circle, Copy, Download, Drum, FilePlus, FileText, FolderOpen, Grid3x3, Keyboard, Library, ListMusic, MessageSquare, Metronome, PanelBottom,
+  Circle, Copy, Download, Drum, FilePlus, FileText, FolderOpen, Grid3x3, Keyboard, Library, ListMusic, MessageSquare, Metronome, MicVocal, PanelBottom,
   Pause, Pencil, Piano, Plus, Redo2, Repeat, Rows3, Save, SaveAll, Scale, Settings, SlidersVertical, Sparkles, Square, Undo2, WandSparkles,
   type LucideIcon,
 } from 'lucide-react';
@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { create } from 'zustand';
 import { Progress } from '@/components/ui/progress';
 import { getEngine } from '@/lib/audio/engine';
+import { guideState, setMelodyGuide } from '@/lib/audio/melody';
 import { applyMasteringChain, MASTERING_STYLES, type MasteringStyle } from '@/lib/audio/fx/presets';
 import { useTransport } from '@/lib/audio/Transport';
 import { useAiUi } from '@/lib/ai/ui';
@@ -113,6 +114,14 @@ export function applyMastering(style: MasteringStyle) {
   });
 }
 
+/** Switches the sung guide melody on or off in the song (on also switches to song mode). */
+export function toggleMelodyGuide() {
+  const g = guideState(useStudio.getState().project);
+  if (!g.available) { toast.info('Der Songtext hat noch keine Gesangsmelodie'); return; }
+  setMelodyGuide(!g.on);
+  toast.success(g.on ? 'Gesangsmelodie spielt im Song nicht mehr mit' : 'Gesangsmelodie spielt im Song mit');
+}
+
 /** Opens the "Neuer Beat" dialog. */
 export const openNewBeat = () => useWindows.getState().open('beatgen');
 
@@ -173,6 +182,7 @@ export function buildCommands(): Command[] {
     { id: 'mode:toggle', label: 'Pattern / Song umschalten', group: 'Wiedergabe', icon: Repeat, keywords: 'modus playlist', run: togglePlayMode },
     { id: 'mode:pattern', label: 'Pattern abspielen', group: 'Wiedergabe', keywords: 'modus', run: () => t().setMode('pattern') },
     { id: 'mode:song', label: 'Song abspielen', group: 'Wiedergabe', keywords: 'modus playlist', run: () => t().setMode('song') },
+    { id: 'melody:guide', label: 'Gesangsmelodie im Song mitspielen ein/aus', group: 'Wiedergabe', icon: MicVocal, keywords: 'melodie gesang songtext lyrics vocal singen', run: toggleMelodyGuide },
 
     { id: 'file:new', label: 'Neues Projekt', group: 'Datei', icon: FilePlus, keywords: 'leer new', run: () => void newProject(false) },
     { id: 'file:open', label: 'Projekt öffnen …', group: 'Datei', icon: FolderOpen, keywords: 'laden open', run: () => void openProject() },

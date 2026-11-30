@@ -9,7 +9,7 @@ export const KEYS_W = 64;
 export const RULER_H = 20;
 export const LANE_H = 96;
 
-export interface Ghost { start: number; length: number; row: number }
+export interface Ghost { start: number; length: number; row: number; color?: string }
 
 /** Note as drawn: a stored note, or a preview of a gesture (`hot` = highlighted like a selection). */
 export type DNote = NoteLike & { id: string; hot?: boolean };
@@ -50,6 +50,8 @@ export interface RollState {
   cid: string | null;
   notes: Note[];
   ghosts: Ghost[];
+  /** Sung syllable per note id (vocal guide channel). */
+  labels: Map<string, string> | null;
   color: string;
   pads: { id: string; label: string }[] | null;
   defaultPad: string | undefined;
@@ -94,7 +96,7 @@ export interface RollState {
 
 export function initialState(): RollState {
   return {
-    pid: null, cid: null, notes: [], ghosts: [], color: '#f59e0b', pads: null, defaultPad: undefined, range: null,
+    pid: null, cid: null, notes: [], ghosts: [], labels: null, color: '#f59e0b', pads: null, defaultPad: undefined, range: null,
     patternLen: PPQ * 4, bar: PPQ * 4, beat: PPQ,
     tool: 'draw', snap: PPQ / 4, slideMode: false, showGhosts: true, scaleRoot: 0, scaleId: '', snapScale: false,
     chordId: '', inversion: 0, laneMode: 'velocity',

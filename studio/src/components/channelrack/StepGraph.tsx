@@ -1,11 +1,14 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { Piano } from 'lucide-react';
 import { getInstrument, isPadInstrument, rangeFor, resolveOptions } from '@/lib/engine/manifest';
-import type { Channel, Step } from '@/lib/model/types';
+import { TICKS_PER_STEP, type Channel, type Note, type Step } from '@/lib/model/types';
 import { noteName } from '@/lib/music/theory';
 import { useStudio } from '@/lib/store';
+import { Button } from '@/components/ui/button';
 import { STEP_PITCH } from './layout';
+import { openInPianoRoll } from './nav';
 
 export type GraphParam = 'velocity' | 'pan' | 'midi' | 'fine';
 
@@ -17,6 +20,7 @@ export const GRAPH_PARAMS: { id: GraphParam; label: string }[] = [
 ];
 
 const HEIGHT = 72;
+const GRAPH_LABEL = Object.fromEntries(GRAPH_PARAMS.map((g) => [g.id, g.label])) as Record<GraphParam, string>;
 
 interface Spec { min: number; max: number; def: number; center: boolean; fmt: (v: number) => string; step: number }
 
@@ -119,7 +123,7 @@ export default function StepGraph({ channel: ch, patternId, steps, param, offset
   const zero = spec.center ? norm(0) : 0;
 
   return (
-    <div className="mb-1 flex items-end gap-2" style={{ marginLeft: offsetLeft }}>
+    <div className="mb-1 flex flex-col-reverse items-start gap-0.5" style={{ marginLeft: offsetLeft }}>
       <div
         className="relative cursor-crosshair rounded-sm bg-black/30"
         style={{ width: steps.length * STEP_PITCH, height: HEIGHT }}
@@ -160,12 +164,139 @@ export default function StepGraph({ channel: ch, patternId, steps, param, offset
           );
         })}
       </div>
-      <div className="w-32 pb-1 text-[11px] text-muted-foreground">
+      <div className="h-4 text-[11px] whitespace-nowrap text-muted-foreground">
         {hover
-          ? <>Step {hover.i + 1}<br /><span className="text-foreground">{spec.fmt(valueOf(shown[hover.i], param, spec))}</span></>
+          ? <>Step {hover.i + 1}: <span className="text-foreground">{spec.fmt(valueOf(shown[hover.i], param, spec))}</span></>
           : param === 'midi'
-            ? <>Höher ziehen spielt den Step höher. Alt: Grundton {noteName(ch.rootMidi)}</>
-            : 'Alt setzt zurück'}
+            ? <>{GRAPH_LABEL[param]} der Steps von „{ch.name}“. Höher ziehen spielt den Step höher, Alt: Grundton {noteName(ch.rootMidi)}</>
+            : <>{GRAPH_LABEL[param]} der Steps von „{ch.name}“. Ziehen malt, Alt setzt zurück.</>}
+      </div>
+    </div>
+  );
+}
+
+type NoteParam = Exclude<GraphParam, 'midi'>;
+
+const noteValue = (n: Note, param: NoteParam): number =>
+  param === 'velocity' ? n.velocity : param === 'pan' ? n.pan ?? 0 : n.fine ?? 0;
+
+/** Steps the notes of a channel span, at least the pattern's step count. */
+export const noteSteps = (notes: readonly Note[], stepCount: number) =>
+  notes.reduce((m, n) => Math.max(m, Math.ceil((n.start + n.length) / TICKS_PER_STEP)), stepCount);
+
+/**
+ * Graph editor for a channel that plays piano roll notes: one bar per note at its start. Dragging sets the
+ * value of every note that starts in the step under the pointer; chords move together. Alt resets.
+ */
+export function NoteGraph({ channel: ch, patternId, notes, stepCount, param, offsetLeft }: {
+  channel: Channel; patternId: string; notes: Note[]; stepCount: number; param: GraphParam; offsetLeft: number;
+}) {
+  const spec = specFor(param, ch);
+  const [draft, setDraft] = useState<Map<string, number> | null>(null);
+  const [hover, setHover] = useState<{ i: number; v: number } | null>(null);
+  const last = useRef<{ i: number; v: number } | null>(null);
+  const steps = noteSteps(notes, stepCount);
+
+  if (param === 'midi') {
+    return (
+      <div className="mb-1 flex items-center gap-2 py-1 text-xs text-muted-foreground" style={{ marginLeft: offsetLeft }}>
+        <span>„{ch.name}“ spielt Noten. Ihre Tonhöhe änderst du in der Piano Roll.</span>
+        <Button variant="outline" size="xs" onClick={() => openInPianoRoll(ch.id)}><Piano data-icon="inline-start" />Im Piano Roll bearbeiten</Button>
+      </div>
+    );
+  }
+  const p: NoteParam = param;
+  const col = (n: Note) => Math.floor(n.start / TICKS_PER_STEP);
+  const valueAt = (n: Note) => draft?.get(n.id) ?? noteValue(n, p);
+
+  const at = (e: React.PointerEvent) => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const i = Math.max(0, Math.min(steps - 1, Math.floor((e.clientX - r.left) / STEP_PITCH)));
+    const y = 1 - Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    let v = Math.round((spec.min + y * (spec.max - spec.min)) / spec.step) * spec.step;
+    if (e.altKey) v = spec.def;
+    return { i, v };
+  };
+  const writeCol = (map: Map<string, number>, i: number, v: number) => {
+    for (const n of notes) if (col(n) === i) map.set(n.id, v);
+  };
+  const paint = (e: React.PointerEvent, map: Map<string, number>) => {
+    const q = at(e);
+    const prev = last.current;
+    if (prev && prev.i !== q.i) {
+      const dir = Math.sign(q.i - prev.i);
+      for (let i = prev.i + dir; i !== q.i; i += dir) {
+        const t = (i - prev.i) / (q.i - prev.i);
+        writeCol(map, i, Math.round((prev.v + (q.v - prev.v) * t) / spec.step) * spec.step);
+      }
+    }
+    writeCol(map, q.i, q.v);
+    last.current = q;
+    setHover(q);
+  };
+  const down = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    last.current = null;
+    const map = new Map<string, number>();
+    paint(e, map);
+    setDraft(map);
+  };
+  const move = (e: React.PointerEvent) => {
+    if (!draft) { setHover(at(e)); return; }
+    const map = new Map(draft);
+    paint(e, map);
+    setDraft(map);
+  };
+  const up = () => {
+    if (draft?.size) {
+      useStudio.getState().updateNotes(patternId, ch.id, [...draft].map(([id, v]) => (
+        p === 'velocity' ? { id, velocity: v } : p === 'pan' ? { id, pan: v } : { id, fine: v === 0 ? undefined : v }
+      )));
+    }
+    setDraft(null);
+    last.current = null;
+  };
+
+  const norm = (v: number) => (v - spec.min) / (spec.max - spec.min);
+  const zero = spec.center ? norm(0) : 0;
+  const hovered = hover ? notes.filter((n) => col(n) === hover.i) : [];
+
+  return (
+    <div className="mb-1 flex flex-col-reverse items-start gap-0.5" style={{ marginLeft: offsetLeft }}>
+      <div
+        className="relative cursor-crosshair rounded-sm bg-black/30"
+        style={{ width: steps * STEP_PITCH, height: HEIGHT }}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        onPointerLeave={() => { if (!draft) setHover(null); }}
+      >
+        {spec.center && <div className="absolute inset-x-0 h-px bg-border" style={{ bottom: zero * HEIGHT }} />}
+        {Array.from({ length: Math.ceil(steps / 4) }, (_, b) => b % 2 === 1 && (
+          <div key={b} className="pointer-events-none absolute inset-y-0 bg-white/[0.03]" style={{ left: b * 4 * STEP_PITCH, width: 4 * STEP_PITCH }} />
+        ))}
+        {notes.map((n) => {
+          const nv = norm(valueAt(n));
+          const lo = Math.min(nv, zero), hi = Math.max(nv, zero);
+          const x = (n.start / TICKS_PER_STEP) * STEP_PITCH;
+          return (
+            <div key={n.id} className="pointer-events-none absolute" style={{ left: x, bottom: lo * HEIGHT, height: Math.max(2, (hi - lo) * HEIGHT), width: 3 }}>
+              <div className="absolute inset-0 rounded-[1px]" style={{ background: ch.color, opacity: n.mute ? 0.35 : 0.9 }} />
+              <div
+                className="absolute -left-[2px] size-[7px] rounded-full border border-black/50"
+                style={{ background: ch.color, [nv >= zero ? 'top' : 'bottom']: -3 }}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <div className="h-4 text-[11px] whitespace-nowrap text-muted-foreground">
+        {hover && hovered.length
+          ? <>Step {hover.i + 1}, {hovered.length === 1 ? '1 Note' : `${hovered.length} Noten`}: <span className="text-foreground">{spec.fmt(valueAt(hovered[0]))}</span></>
+          : <>{GRAPH_LABEL[param]} der {notes.length} Noten von „{ch.name}“, ein Balken pro Note. Ziehen ändert die Noten am Step, Alt setzt zurück.</>}
       </div>
     </div>
   );

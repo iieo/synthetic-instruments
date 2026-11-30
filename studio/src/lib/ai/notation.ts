@@ -129,7 +129,7 @@ export function findMixerTrack(project: Project, ref: string): MixerTrack {
   if (r === 'master' || r === 'm' || r === '0') t = tracks[0];
   else if (/^\d+$/.test(r)) t = tracks[Number(r)];
   else t = tracks.find((x) => x.id === ref) ?? unique(tracks.filter((x) => norm(x.name) === r), ref, 'Mixer-Spur');
-  if (!t) throw new Error(`Mixer-Spur "${ref}" gibt es nicht (master oder Insert 1 bis ${tracks.length - 1})`);
+  if (!t) throw new Error(`Mixer-Spur "${ref}" gibt es nicht (master oder Insert 1 bis ${tracks.length - 1}; mixer, add_effect und add_channel legen fehlende Inserts bis 32 per Nummer selbst an)`);
   return t;
 }
 

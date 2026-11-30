@@ -149,6 +149,12 @@ export const eqFx: FxDefinition = {
     { name: 'Bass straff', params: { b1On: 1, b1Freq: 35, b3Gain: -3, b3Freq: 250, b4Gain: 2, b4Freq: 900, b7On: 1, b7Freq: 6000 } },
     { name: 'Hi-Hat glänzend', params: { b1On: 1, b1Freq: 400, b1Slope: 48, b6Gain: 3, b6Freq: 9000 } },
     { name: 'Lo-Fi Radio', params: { b1On: 1, b1Freq: 300, b1Slope: 48, b7On: 1, b7Freq: 3500, b7Slope: 48, b4Gain: 4, b4Freq: 1200 } },
+    { name: 'Telefonstimme', params: { b1On: 1, b1Freq: 450, b1Slope: 48, b7On: 1, b7Freq: 3200, b7Slope: 48, b4Gain: 5, b4Freq: 1600, b4Q: 1.2 } },
+    { name: 'Gitarre mittig hell', params: { b1On: 1, b1Freq: 110, b2Gain: -2, b2Freq: 200, b4Gain: 3, b4Freq: 1200, b5Gain: 2, b5Freq: 3200, b7On: 1, b7Freq: 9000, output: -2.5 } },
+    { name: 'Akustikgitarre hell', params: { b1On: 1, b1Freq: 90, b3Gain: -3, b3Freq: 250, b5Gain: 1.5, b5Freq: 4000, b6Gain: 3, b6Freq: 11000 } },
+    { name: 'Gesang Luft', params: { b1On: 1, b1Freq: 100, b3Gain: -2, b3Freq: 350, b5Gain: 1.5, b5Freq: 3000, b6Gain: 4, b6Freq: 12000 } },
+    { name: 'Klavier warm', params: { b1On: 1, b1Freq: 50, b2Gain: 2, b2Freq: 150, b5Gain: -2, b5Freq: 3500, b6Gain: -1.5, b6Freq: 9000 } },
+    { name: 'Pad gefiltert', params: { b1On: 1, b1Freq: 250, b7On: 1, b7Freq: 4000, b7Slope: 24 } },
     { name: 'Mastering sanft', params: { b1On: 1, b1Freq: 25, b2Gain: 0.8, b2Freq: 90, b3Gain: -0.8, b3Freq: 300, b6Gain: 1, b6Freq: 10000 } },
   ],
   create(ctx, params) {

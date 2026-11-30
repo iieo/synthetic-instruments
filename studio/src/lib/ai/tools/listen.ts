@@ -2,7 +2,7 @@ import { exportWav } from '../../audio/export';
 import { patternLengthTicks, secondsToTicks, songLengthTicks, ticksPerBar } from '../../model/time';
 import { MASTER_ID, TICKS_PER_STEP, type Id, type Pattern, type Project } from '../../model/types';
 import { getProject } from '../../store';
-import { analyzeAudio, decodeWav, formatAnalysis } from '../analysis';
+import { analyzeAudio, decodeWav, formatAnalysis, MIX_TARGETS, targetForGenre, type MixTarget } from '../analysis';
 import { findMixerTrack, findPattern, mixerLabel, round } from '../notation';
 import { arr, int, nullable, obj, oneOf, str } from '../schema';
 import { defineTool } from './types';
@@ -40,25 +40,28 @@ export function soloProject(p: Project, trackId: Id): Project {
   return { ...p, mixer: { ...p.mixer, tracks: p.mixer.tracks.map((t) => ({ ...t, solo: t.id === trackId })) } };
 }
 
-type AnalyzeIn = { mode: 'pattern' | 'song' | null; pattern: string | null; bars: number | null; tracks: string[] | null };
+type AnalyzeIn = { mode: 'pattern' | 'song' | null; pattern: string | null; bars: number | null; tracks: string[] | null; target: MixTarget | null };
 
 const analyzeMix = defineTool<AnalyzeIn>({
   name: 'analyze_mix',
-  description: `Hört den Mix ab: rendert das Pattern oder den Song offline (wie der WAV-Export) und misst Peak, True Peak, RMS, Crest-Faktor, integrierte Lautheit (LUFS nach ITU-R BS.1770), Stereo-Korrelation und -Breite, Clipping und die Spektralbalance in sechs Bändern (Sub, Bass, Low-Mid, Mid, Presence, Air) mit einer kurzen Bewertung. Standard: die ersten ${DEFAULT_BARS} Takte, höchstens ${DEFAULT_SECONDS} s. tracks misst bis zu ${MAX_TRACKS} Mixer-Spuren einzeln (solo). Ändert das Projekt nicht. Dauert je nach Länge einige Sekunden.`,
+  description: `Hört den Mix ab: rendert das Pattern oder den Song offline (wie der WAV-Export) und misst Peak, True Peak, RMS, Crest-Faktor, integrierte Lautheit (LUFS nach ITU-R BS.1770), Stereo-Korrelation und -Breite, Clipping und die Spektralbalance in sieben Bändern (Sub bis 60 Hz, Bass bis 250 Hz, Low-Mid bis 1 kHz, Mid bis 2,5 kHz, High-Mid bis 5 kHz, Presence bis 8 kHz, Air) mit einer kurzen Bewertung. Die Bänder werden mit einem Genre-Richtwert verglichen (target: ${MIX_TARGETS.join(', ')}); rock und indie erwarten mehr Mitten und Biss bei 2,5 bis 5 kHz und weniger Sub, lofi weniger Höhen, hiphop und edm mehr Sub. Abweichungen ab 4 dB werden genannt, über 6 dB gelten sie als deutlich. Standard: die ersten ${DEFAULT_BARS} Takte, höchstens ${DEFAULT_SECONDS} s. tracks misst bis zu ${MAX_TRACKS} Mixer-Spuren einzeln (solo). Ändert das Projekt nicht. Dauert je nach Länge einige Sekunden.`,
   mutating: false,
   schema: obj({
     mode: nullable(oneOf(['pattern', 'song'], 'pattern: ein Durchlauf des Patterns, song: die Playlist; null: Song, wenn die Playlist Clips hat')),
     pattern: nullable(str('Pattern-ID oder Name im Pattern-Modus, null: aktuelles')),
     bars: nullable(int(`Nur so viele Takte ab Anfang rendern, höchstens ${MAX_BARS}; null: ${DEFAULT_BARS} Takte bzw. ${DEFAULT_SECONDS} s`)),
     tracks: nullable(arr(str('master oder Insert-Nummer'), `Zusätzlich diese Mixer-Spuren einzeln messen, höchstens ${MAX_TRACKS}`)),
+    target: nullable(oneOf(MIX_TARGETS, 'Genre-Richtwert für die Spektralbalance; null: aus dem Genre des Song-Briefs, ohne Brief pop')),
   }),
   describe: (i) => [
     `Mix analysieren: ${i.mode === 'song' ? 'Song' : i.mode === 'pattern' ? `Pattern ${i.pattern ?? 'aktuell'}` : 'automatisch'}${i.bars !== null ? `, ${i.bars} Takte` : ''}`,
     ...(i.tracks?.length ? [`Spuren einzeln: ${i.tracks.join(', ')}`] : []),
+    ...(i.target ? [`Richtwert: ${i.target}`] : []),
   ],
   run: async (i) => {
     const p = getProject();
     const mode = i.mode ?? (p.playlist.clips.length ? 'song' : 'pattern');
+    const target = i.target ?? targetForGenre(p.songBrief?.genre, `${p.songBrief?.reference ?? ''} ${p.songBrief?.mood ?? ''}`);
     const pat = findPattern(p, i.pattern);
     if (i.bars !== null && (i.bars < 1 || i.bars > MAX_BARS)) throw new Error(`bars liegt zwischen 1 und ${MAX_BARS}`);
     if ((i.tracks?.length ?? 0) > MAX_TRACKS) throw new Error(`Höchstens ${MAX_TRACKS} Spuren einzeln`);
@@ -78,7 +81,7 @@ const analyzeMix = defineTool<AnalyzeIn>({
     const render = async (proj: Project) => {
       const res = await exportWav(proj, { mode, patternId: pat.id, tail: TAIL, bitDepth: 24 });
       const { sampleRate, channels } = decodeWav(res.wav);
-      return { a: analyzeAudio(channels, sampleRate), failed: res.failed };
+      return { a: analyzeAudio(channels, sampleRate, target), failed: res.failed };
     };
 
     const what = mode === 'song' ? 'Song' : `Pattern "${pat.name}"`;

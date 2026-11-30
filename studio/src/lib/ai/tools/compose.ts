@@ -1,10 +1,11 @@
+import { MELODY_NAME } from '../../audio/melody';
 import { getInstrument, getManifest, isPadInstrument, rangeFor } from '../../engine/manifest';
 import { patternLengthTicks, ticksPerBar, ticksPerBeat } from '../../model/time';
 import { TICKS_PER_STEP, type Channel, type Pattern, type Project, type Step } from '../../model/types';
 import { flattenSong, formatSongAnalysis, measureSong, type ChannelInfo } from '../../music/analyze';
-import { expandChords, identifyChord, makeBassline, parsePitchClass, parseProgression, pcName, voiceMovement, type BassChord, type BassStyle } from '../../music/harmony';
+import { bassRootFloor, defaultBassRegister, expandChords, foldIntoRange, identifyChord, makeBassline, parsePitchClass, parseProgression, pcName, voiceMovement, type BassChord, type BassRegister, type BassStyle, type ChordSpec } from '../../music/harmony';
 import { transformMotif, type MotifOp } from '../../music/motif';
-import { groupChords, type NoteLike } from '../../music/ops';
+import { groupChords, strum, type NoteLike } from '../../music/ops';
 import {
   applyFill, bjorklund, drumRole, genreDrumRows, humanizeNotes, humanizeSteps, msToTicks, rhythmString, stepsFromString,
   swingNotes, swingPercentToProject, type FillRow, type FillStyle,
@@ -13,13 +14,14 @@ import {
   BRIEF_GENRES, BRIEF_MODES, DIMENSIONS, formatBrief, matchGenre, rollBrief, SONG_LENGTHS, SOUND_PALETTES,
   type BriefLocks, type BriefMode, type CatalogEntry, type Dimension, type SongBrief, type SongLength, type SoundPalette,
 } from '../../music/seed';
-import { emptyStep } from '../../model/defaults';
+import { emptyStep, isUntouchedDemo } from '../../model/defaults';
 import { getProject, useStudio } from '../../store';
 import type { NoteInput } from '../../store/slices/patterns';
 import { useSession } from '../../store/session';
 import { resolveSeed, useCreativeSettings } from '../creative';
-import { channelName, findChannel, findPattern, formatPos, MAX_CHANNEL_NOTES, MAX_NOTE_BARS, MAX_NOTES_PER_CALL, noteName, patternName, round } from '../notation';
+import { channelName, findChannel, findPattern, formatPos, MAX_CHANNEL_NOTES, MAX_NOTE_BARS, MAX_NOTES_PER_CALL, noteName, parseLength, patternName, round } from '../notation';
 import { arr, bool, int, nullable, num, obj, oneOf, str, type Schema } from '../schema';
+import { CHORD_SAMPLES, chordSampleRoot, strokeVelocity, type ChordSampleSpec } from '../playHints';
 import { GENRE_IDS } from './more';
 import { defineTool } from './types';
 
@@ -123,12 +125,12 @@ type PlanIn = {
 
 const planSong = defineTool<PlanIn>({
   name: 'plan_song',
-  description: 'Würfelt aus dem Kreativ-Seed einen Song-Brief und speichert ihn im Projekt: Tonart, Modus, Taktart, Tempo, Swing, Akkordfolgen für Strophe, Chorus und Bridge, harmonischer Rhythmus, Form mit Taktzahlen und Energie, Phrasenbau, Hook-Archetyp, Melodie-Technik, Bass-Konzept, Textur, Drum-Variante, Instrumentvorschläge aus dem Katalog, Übergänge und Signature Moves. Rufe es vor einem neuen Song auf und baue danach auf dem Brief auf. Gleicher Seed ergibt denselben Brief. locks halten einzelne Werte fest (inkl. timeSig, soundPalette, length), reroll würfelt nur die genannten Dimensionen des aktuellen Briefs neu. apply true setzt Tempo, Taktart, Swing und Tonart im Projekt.',
+  description: 'Würfelt aus dem Kreativ-Seed einen Song-Brief und speichert ihn im Projekt: Tonart, Modus, Taktart, Tempo, Swing, Akkordfolgen für Strophe, Chorus und Bridge, harmonischer Rhythmus, Form mit Taktzahlen und Energie, Phrasenbau, Hook-Archetyp, Melodie-Technik, Bass-Konzept, Textur, Drum-Variante, Instrumentvorschläge aus dem Katalog, Übergänge und Signature Moves. Rufe es vor einem neuen Song auf und baue danach auf dem Brief auf. Gleicher Seed ergibt denselben Brief. locks halten einzelne Werte fest (inkl. timeSig, soundPalette, length), reroll würfelt nur die genannten Dimensionen des aktuellen Briefs neu. apply true setzt Tempo, Taktart, Swing und Tonart im Projekt und räumt ein unverändertes Startprojekt ab (Demo-Channels Kick, Clap, Hi-Hat, Snare und ihr Clip; das leere Pattern 1 übernimmt create_pattern), leg danach die Channels des Songs mit add_channel neu an. Nennt der Nutzer einen Künstler oder Song, gib ihn immer als reference mit und halte dessen Fingerabdruck über locks fest. Der Brief zeigt dann "Aus der Referenz übernommen: …" und bei Widersprüchen "Konflikt mit Referenz: …"; steht ein Konflikt da, ruf plan_song erneut ohne die widersprechenden locks auf, außer der Nutzer hat genau diese Abweichung verlangt.',
   mutating: true,
   schema: obj({
     genre: nullable(str(`Genre (${BRIEF_GENRES.join(', ')}); freie Beschreibungen werden zugeordnet; null: aus dem Seed`)),
     mood: nullable(str('Stimmung in Worten, z. B. "melancholisch, nachts"')),
-    reference: nullable(str('Referenz-Künstler oder Song, nur als Notiz im Brief')),
+    reference: nullable(str('Referenz-Künstler oder Song, den der Nutzer nennt (z. B. "The Strokes", "Arctic Monkeys: Fluorescent Adolescent"). Bekannte Referenzen wählen das Genre (auch statt eines allgemeinen rock oder pop) und den Tempobereich; der Brief druckt dann ihren Fingerabdruck. Setz passend zur Referenz auch locks (tempo, mode, key, progression, form), denn wo der Brief der Referenz widerspricht, gewinnt die Referenz')),
     seed: SEED_SCHEMA,
     locks: nullable(obj({
       key: nullable(str('Grundton wie A, F#, Bb')),
@@ -136,7 +138,7 @@ const planSong = defineTool<PlanIn>({
       timeSig: nullable(str('Taktart, z. B. "4/4", "3/4", "6/8", "5/4", "7/8"')),
       tempo: nullable(num('BPM')),
       swing: nullable(num('MPC-Swing in Prozent, 50 gerade bis 66 Triolen')),
-      progression: nullable(str('Akkordfolge als Stufen, z. B. "i VI III VII"')),
+      progression: nullable(str('Akkordfolge als Stufen, z. B. "i VI III VII". Mit Semikolon getrennt für Strophe; Chorus; Bridge ("I vi I V; ii V I IV; vi IV I V"). Nur eine Folge legt die Strophe fest, Chorus und Bridge würfelt der Brief passend dazu')),
       form: nullable(str('Form wie "Intro 8, Verse 16, Chorus 8, Verse 16, Chorus 8, Outro 8"')),
       soundPalette: nullable(oneOf(SOUND_PALETTES, 'Klangwelt: hybrid, synthetic, recorded, acoustic, vintage, world')),
       length: nullable(oneOf(SONG_LENGTHS, 'Umfang: sketch (kurz), standard, epic (lang)')),
@@ -173,6 +175,12 @@ const planSong = defineTool<PlanIn>({
       locks, surprise: useCreativeSettings.getState().surprise, salts, catalog: catalog(),
     });
     const a = useStudio.getState();
+    const demo = i.apply && isUntouchedDemo(getProject());
+    if (demo) {
+      const d = getProject();
+      for (const c of d.playlist.clips) a.removeClip(c.id);
+      for (const ch of d.channels) a.removeChannel(ch.id);
+    }
     a.setSongBrief(brief);
     if (i.apply) {
       a.setBpm(brief.tempo);
@@ -180,7 +188,7 @@ const planSong = defineTool<PlanIn>({
       a.setSwing(swingPercentToProject(brief.swing));
       a.setProjectKey({ root: brief.key.root, scale: brief.mode });
     }
-    return `${formatBrief(brief)}${i.apply ? '\nIm Projekt gesetzt: Tempo, Taktart, Swing und Tonart.' : ''}`;
+    return `${formatBrief(brief)}${i.apply ? '\nIm Projekt gesetzt: Tempo, Taktart, Swing und Tonart.' : ''}${demo ? '\nStartprojekt abgeräumt: Demo-Channels Kick, Clap, Hi-Hat, Snare und ihr Clip sind entfernt, "Pattern 1" ist leer und wird vom ersten create_pattern übernommen. Leg die Channels des Songs mit add_channel an.' : ''}`;
   },
   summary: () => {
     const b = getProject().songBrief;
@@ -191,17 +199,23 @@ const planSong = defineTool<PlanIn>({
 // ---------- expand_chords ----------
 
 const CHORD_RHYTHMS = ['whole', 'half', 'quarter', 'stabs', 'pump8', 'syncopated', 'bossa', 'waltz', 'broken', 'arp-up', 'arp-down', 'arp-updown', 'skank', 'charleston'] as const;
-const VOICINGS = ['close', 'open', 'spread', 'quartal', 'rootless', 'power'] as const;
+const VOICINGS = ['close', 'open', 'spread', 'quartal', 'rootless', 'power', 'triad'] as const;
+const STRUM_DIRECTIONS = ['down', 'up', 'alternate'] as const;
+// Guitar terms: a downstroke hits the low string first. ops.strum calls that 'up' (ascending pitch).
+const STRUM_TO_OPS = { down: 'up', up: 'down', alternate: 'alternate' } as const;
+
+type StrumIn = { direction: (typeof STRUM_DIRECTIONS)[number]; spread: string; velocity_falloff: number | null };
 
 type ChordsIn = {
   pattern: string | null; channel: string; progression: string; key: string | null; bars_per_chord: number | null;
   start_bar: number | null; rhythm: string; voicing: (typeof VOICINGS)[number]; octave: number | null; voice_leading: boolean;
   velocity: number | null; mode: 'replace' | 'append';
+  gate: number | null; max_voices: number | null; strum: StrumIn | null;
 };
 
 const expandChordsTool = defineTool<ChordsIn>({
   name: 'expand_chords',
-  description: `Schreibt eine Akkordfolge als Noten mit Stimmführung (jeder Akkord wird so umgekehrt, dass die Stimmen sich möglichst wenig bewegen). progression: Akkordsymbole ("Am7 Fmaj7 C G/B") oder Stufen ("i VI III VII", "ii7 V7 Imaj7", auch bVII, V/V). Stufen brauchen eine Tonart (key, sonst die des Projekts oder Song-Briefs). rhythm: ${CHORD_RHYTHMS.join(', ')} oder ein Step-Raster je Sechzehntel ("X..x..x.", - hält, . Pause). voicing: close, open (Drop 2), spread (Bass plus offene Lage), quartal (Quartvoicing, modern/schwebend), rootless (ohne Grundton für Jazz/Neo-Soul über eigenem Bass), power (1-5-8 für Rock/Metal). skank: kurze Chops auf 2 und 4 (Reggae One-Drop), charleston: Jazz-Comping auf 1 und der Und von 2. Ein Akkord dauert bars_per_chord Takte (Standard 1).`,
+  description: `Schreibt eine Akkordfolge als Noten mit Stimmführung (jeder Akkord wird so umgekehrt, dass die Stimmen sich möglichst wenig bewegen). progression: Akkordsymbole ("Am7 Fmaj7 C G/B") oder Stufen ("i VI III VII", "ii7 V7 Imaj7", auch bVII, V/V). Stufen brauchen eine Tonart (key, sonst die des Projekts oder Song-Briefs). rhythm: ${CHORD_RHYTHMS.join(', ')} oder ein Step-Raster je Sechzehntel ("X..x..x.", - hält, . Pause). voicing: close, open (Drop 2), spread (Bass plus offene Lage), quartal (Quartvoicing, modern/schwebend), rootless (ohne Grundton für Jazz/Neo-Soul über eigenem Bass), power (1-5-8 für Rock/Metal), triad (nur Grundton, Terz, Quinte eng ohne Optionstöne und ohne verdoppelten Grundton; mit octave 5 die hohen engen Gitarren-Dreiklänge aus Indie und Garage Rock). max_voices begrenzt die Stimmen (2 bis 6, Standard 4). gate kürzt jeden Anschlag auf einen Anteil seiner Länge (0.1 bis 1): pump8 mit gate 0.5 klingt abgehackt und tight. strum versetzt die Akkordtöne wie eine Gitarre: direction down = Abschlag (tiefste Saite zuerst), up = Aufschlag (höchster Ton zuerst), alternate = abwechselnd Ab- und Aufschlag, beginnend mit Abschlag; spread ist der Abstand zwischen zwei Saiten (z. B. "4t" bis "8t" Ticks, ein Step hat 24t); velocity_falloff 0 bis 0.3 macht die letzten Saiten leiser. skank: kurze Chops auf 2 und 4 (Reggae One-Drop), charleston: Jazz-Comping auf 1 und der Und von 2. Ein Akkord dauert bars_per_chord Takte (Standard 1). Akkord-Sample-Instrumente (strum-guitar, strat-chords-major, strat-chords-minor, power-chords-di) spielen pro Note einen ganzen Akkord: dort schreibt expand_chords pro Schlag nur den Grundton und wählt die Schlagart über die Velocity (strum alternate: Ab- und Aufschläge; gate bis 0.5: kurzer Schlag bzw. Palm Mute); strat-chords-major bekommt nur Dur-, strat-chords-minor nur Moll-Akkorde.`,
   mutating: true,
   schema: obj({
     pattern: nullable(str('Pattern-ID oder Name, null für das aktuelle')),
@@ -216,8 +230,19 @@ const expandChordsTool = defineTool<ChordsIn>({
     voice_leading: bool('true: minimale Bewegung zwischen den Akkorden'),
     velocity: nullable(num('0 bis 1, Standard 0.75')),
     mode: oneOf(['replace', 'append']),
+    gate: nullable(num('Anteil der Anschlaglänge, der klingt, 0.1 bis 1; null: 1 (volle Länge)')),
+    max_voices: nullable(int('Höchstens so viele Stimmen, 2 bis 6; null: 4')),
+    strum: nullable(obj({
+      direction: oneOf(STRUM_DIRECTIONS, 'down: Abschlag, tiefste Saite zuerst; up: Aufschlag, höchster Ton zuerst; alternate: abwechselnd, beginnt mit Abschlag'),
+      spread: str('Abstand zwischen zwei Saiten, z. B. "6t" (Ticks)'),
+      velocity_falloff: nullable(num('0 bis 0.3, Lautstärkeabfall bis zur letzten Saite; null: 0.1')),
+    }, 'Gitarren-Anschlag; null: alle Akkordtöne gleichzeitig')),
   }),
-  describe: (i) => [`Akkorde: ${i.progression} auf ${i.channel}`, `${i.rhythm}, ${i.voicing}${i.voice_leading ? ', Stimmführung' : ''}${i.key ? `, ${i.key}` : ''}${i.bars_per_chord ? `, ${i.bars_per_chord} Takt(e) pro Akkord` : ''}`],
+  describe: (i) => [
+    `Akkorde: ${i.progression} auf ${i.channel}`,
+    `${i.rhythm}, ${i.voicing}${i.voice_leading ? ', Stimmführung' : ''}${i.key ? `, ${i.key}` : ''}${i.bars_per_chord ? `, ${i.bars_per_chord} Takt(e) pro Akkord` : ''}`,
+    [i.gate !== null && `Gate ${i.gate}`, i.max_voices !== null && `höchstens ${i.max_voices} Stimmen`, i.strum && `Strum ${i.strum.direction} ${i.strum.spread}`].filter(Boolean).join(', '),
+  ].filter((x): x is string => !!x),
   run: (i) => {
     const p = getProject();
     const pat = findPattern(p, i.pattern);
@@ -232,10 +257,23 @@ const expandChordsTool = defineTool<ChordsIn>({
     if (chordTicks % TICKS_PER_STEP) throw new Error('bars_per_chord muss ganze Sechzehntel ergeben');
     const start = ((i.start_bar ?? 1) - 1) * bar;
     if (start < 0) throw new Error('start_bar beginnt bei 1');
-    const { notes, voicings } = expandChords(chords, {
+    if (i.gate !== null && (i.gate < 0.1 || i.gate > 1)) throw new Error('gate liegt zwischen 0.1 und 1');
+    if (i.max_voices !== null && (!Number.isInteger(i.max_voices) || i.max_voices < 2 || i.max_voices > 6)) throw new Error('max_voices liegt zwischen 2 und 6');
+    const spread = i.strum ? parseLength(i.strum.spread, p.timeSig) : 0;
+    if (i.strum && spread > 48) throw new Error('strum.spread ist zu groß, höchstens 48t (zwei Steps); üblich sind 4t bis 10t');
+    const falloff = i.strum?.velocity_falloff ?? 0.1;
+    if (falloff < 0 || falloff > 1) throw new Error('strum.velocity_falloff liegt zwischen 0 und 1, üblich bis 0.3');
+    const expanded = expandChords(chords, {
       chordTicks, start, rhythm: i.rhythm, voicing: i.voicing, octave: i.octave ?? 4, voiceLeading: i.voice_leading,
-      velocity: i.velocity ?? 0.75, lo, hi,
+      velocity: i.velocity ?? 0.75, lo, hi, gate: i.gate ?? 1, maxVoices: i.max_voices ?? 4,
     });
+    const sampleSpec = CHORD_SAMPLES[ch.instrumentId];
+    if (sampleSpec) return writeChordSampleHits(p, pat, ch, sampleSpec, chords, expanded.notes, { start, chordTicks, lo, hi, gate: i.gate, strum: i.strum?.direction ?? null, mode: i.mode, key });
+    const { voicings } = expanded;
+    // Note ends stay put (strings are muted together) unless the strum would eat more than half of a short hit.
+    const maxShift = spread * (Math.max(...voicings.map((v) => v.length)) - 1);
+    const keepEnds = maxShift <= Math.min(...expanded.notes.map((n) => n.length)) / 2;
+    const notes = i.strum ? strum(expanded.notes, { spread, direction: STRUM_TO_OPS[i.strum.direction], velocityFalloff: falloff, keepEnds }) : expanded.notes;
     const total = writeChannelNotes(p, pat, ch, notes, i.mode);
     const moves = voicings.slice(1).map((v, k) => voiceMovement(voicings[k], v));
     const avg = moves.length ? round(moves.reduce((s, x) => s + x, 0) / moves.length, 1) : 0;
@@ -250,6 +288,50 @@ const expandChordsTool = defineTool<ChordsIn>({
   summary: (i) => `Akkorde ${i.progression} in ${channelName(i.channel)} geschrieben`,
 });
 
+// Chord-sample instruments play a whole chord per note, so each hit collapses to its root with a stroke velocity.
+function writeChordSampleHits(
+  p: Project, pat: Pattern, ch: Channel, spec: ChordSampleSpec, chords: ChordSpec[], hits: NoteLike[],
+  o: { start: number; chordTicks: number; lo: number; hi: number; gate: number | null; strum: (typeof STRUM_DIRECTIONS)[number] | null; mode: 'replace' | 'append'; key: { tonic: number; scale: string } | null },
+): string {
+  const isMinor = (c: ChordSpec) => c.intervals.includes(3) && !c.intervals.includes(4);
+  const fits = (c: ChordSpec) => spec.quality === 'any' || (spec.quality === 'minor') === isMinor(c);
+  const groups = new Map<number, NoteLike[]>();
+  for (const n of hits) groups.set(n.start, [...(groups.get(n.start) ?? []), n]);
+  const starts = [...groups.keys()].sort((a, b) => a - b);
+  const steps = starts.map((t) => Math.round(t / TICKS_PER_STEP));
+  const eighths = steps.every((s) => s % 2 === 0);
+  const notes: NoteLike[] = [];
+  const skipped = new Set<string>();
+  starts.forEach((t, k) => {
+    const g = groups.get(t)!;
+    const ci = Math.min(chords.length - 1, Math.max(0, Math.floor((t - o.start) / o.chordTicks)));
+    const c = chords[ci];
+    if (!fits(c)) { skipped.add(c.name); return; }
+    const midi = chordSampleRoot(c.root, spec, o.lo, o.hi);
+    if (midi === null) return;
+    const offbeat = eighths ? (steps[k] / 2) % 2 === 1 : steps[k] % 2 === 1;
+    const up = o.strum === 'up' || (o.strum === 'alternate' && offbeat);
+    const vel = strokeVelocity(spec.kind, Math.max(...g.map((n) => n.velocity)), o.gate !== null && o.gate <= 0.5, up);
+    // Without an explicit gate a strum rings until the next one (at most to the end of its chord).
+    const ring = Math.min(starts[k + 1] ?? Infinity, o.start + (ci + 1) * o.chordTicks) - t;
+    const length = o.gate === null ? Math.max(ring, ...g.map((n) => n.length)) : Math.max(...g.map((n) => n.length));
+    notes.push({ start: t, length, midi, velocity: vel, pan: 0 });
+  });
+  const other = ch.instrumentId === 'strat-chords-major' ? 'strat-chords-minor' : 'strat-chords-major';
+  if (!notes.length) throw new Error(`${ch.name} spielt nur ${spec.quality === 'minor' ? 'Moll' : 'Dur'}-Akkorde, in der Folge passt keiner. Nimm einen ${other}-Channel.`);
+  const total = writeChannelNotes(p, pat, ch, notes, o.mode);
+  const end = Math.ceil(endOf(notes) / TICKS_PER_STEP);
+  if (end > pat.stepCount) useStudio.getState().setPatternStepCount(pat.id, Math.min(stepCountFor(p, MAX_NOTE_BARS), Math.ceil(end / 16) * 16));
+  const strokes = { strum: 'Velocity 0.8 kräftiger Abschlag, 0.45 leiser Abschlag, 0.2 Aufschlag', strat: 'Velocity 0.45 schneller Anschlag, 0.18 gemächlich, 0.8 kurzer abgestoppter Schlag (gate bis 0.5)', power: 'Velocity 0.8 offen, 0.3 Palm Mute (gate bis 0.5 oder leise Steps)' }[spec.kind];
+  const used = [...new Set(notes.map((n) => noteName(n.midi)))].join(' ');
+  return [
+    `${notes.length} Akkordschläge in ${pat.id} "${pat.name}" auf ${ch.name} (${keyLabel(o.key)}), jetzt ${total} Noten, Ende ${formatPos(endOf(notes), p.timeSig)}.`,
+    `Akkord-Samples: eine Note pro Schlag auf dem Grundton (${used}), das Instrument spielt den ganzen Akkord; voicing, octave und max_voices gelten hier nicht. ${strokes}.`,
+    ...(skipped.size ? [`Ausgelassen, weil ${ch.name} sie nicht spielt: ${[...skipped].join(', ')}. Dieselbe progression auf einem ${other}-Channel (gleiche Mixer-Spur) ergänzt die Lücken.`] : []),
+    ...(spec.kind !== 'strum' ? ['DI-Aufnahme: add_effect amp auf die Mixer-Spur, falls noch keiner da ist.'] : []),
+  ].join('\n');
+}
+
 // ---------- make_bassline ----------
 
 const BASS_STYLES = ['root', 'octaves', 'walking', 'syncopated', '808-glide', 'offbeat', 'pedal', 'bossa', 'funk', 'melodic', 'waltz', 'eighths', 'tresillo'] as const satisfies readonly BassStyle[];
@@ -257,6 +339,7 @@ const BASS_STYLES = ['root', 'octaves', 'walking', 'syncopated', '808-glide', 'o
 type BassIn = {
   pattern: string | null; channel: string; progression: string | null; from_chords_channel: string | null; key: string | null;
   bars_per_chord: number | null; style: BassStyle; avoid_kick: boolean; velocity: number | null; mode: 'replace' | 'append';
+  approach: 'diatonic' | 'chromatic' | null; register: BassRegister | null;
 };
 
 function chordsFromChannel(pat: Pattern, ch: Channel, patternEnd: number): BassChord[] {
@@ -277,7 +360,7 @@ function chordsFromChannel(pat: Pattern, ch: Channel, patternEnd: number): BassC
 
 const makeBasslineTool = defineTool<BassIn>({
   name: 'make_bassline',
-  description: 'Schreibt eine Basslinie zu einer Akkordfolge (progression wie bei expand_chords) oder zu den Akkorden, die schon in einem Channel liegen (from_chords_channel). style: root (Grundtöne), octaves (Oktavsprünge), walking (Viertel mit Durchgangstönen), syncopated (Synkopen), 808-glide (lange 808-Noten auf der Kick mit Slide), offbeat (House-Offbeat), pedal (Orgelpunkt auf erstem Grundton), bossa (punktierte Viertel + Quinte), funk (16tel-Ghost/Slap-Groove), melodic (Gegenbewegung/Arpeggio), waltz (3/4 Grundton-Quinte), eighths (Rock-Achtelpuls auf dem Grundton), tresillo (3-3-2: Reggaeton, Afrobeats, Dancehall). avoid_kick true lässt Platz, wo die Kick spielt.',
+  description: 'Schreibt eine Basslinie zu einer Akkordfolge (progression wie bei expand_chords) oder zu den Akkorden, die schon in einem Channel liegen (from_chords_channel). style: root (Grundtöne), octaves (Oktavsprünge), walking (Viertel mit Durchgangstönen), syncopated (Synkopen), 808-glide (lange 808-Noten auf der Kick mit Slide), offbeat (House-Offbeat), pedal (Orgelpunkt auf erstem Grundton), bossa (punktierte Viertel + Quinte), funk (16tel-Ghost/Slap-Groove), melodic (Gegenbewegung/Arpeggio), waltz (3/4 Grundton-Quinte), eighths (Rock-Achtelpuls auf dem Grundton), tresillo (3-3-2: Reggaeton, Afrobeats, Dancehall). avoid_kick true lässt Platz, wo die Kick spielt. approach wählt die Annäherungstöne vor einem Akkordwechsel: diatonic (Skalentöne, Standard) oder chromatic (Halbton von unten oder oben, Standard bei walking, funk und bossa; passt zu Jazz, Funk, Soul, R&B). register legt die Lage der Grundtöne fest (low, mid, high); null wählt sie aus Style, Instrument und Genre: 808 und Sub tief, ein gespielter E-Bass in Pop, Rock und Indie um A1 bis D3. Töne außerhalb des Tonumfangs werden um Oktaven hineinverschoben, das Ergebnis meldet wie viele.',
   mutating: true,
   schema: obj({
     pattern: nullable(str('Pattern-ID oder Name, null für das aktuelle')),
@@ -290,8 +373,10 @@ const makeBasslineTool = defineTool<BassIn>({
     avoid_kick: bool('Kick-Positionen frei lassen (nicht bei 808-glide)'),
     velocity: nullable(num('0 bis 1, Standard 0.8')),
     mode: oneOf(['replace', 'append']),
+    approach: nullable(oneOf(['diatonic', 'chromatic'], 'Annäherungstöne: diatonic oder chromatic; null: chromatic bei walking, funk, bossa, sonst diatonic')),
+    register: nullable(oneOf(['low', 'mid', 'high'], 'Lage der Grundtöne: low E1 bis D#2 (808, Sub, Trap, Club), mid A1 bis G#2 (E-Bass in Pop, Rock, Indie, Hip-Hop), high D2 bis C#3 (heller, melodischer Bass, Synthpop); null: aus Style, Instrument und Genre des Briefs')),
   }),
-  describe: (i) => [`Bass ${i.style} auf ${i.channel}`, i.progression ? `Akkorde: ${i.progression}` : `nach Akkorden von ${i.from_chords_channel ?? '?'}`],
+  describe: (i) => [`Bass ${i.style}${i.approach ? `, Annäherung ${i.approach}` : ''}${i.register ? `, Lage ${i.register}` : ''} auf ${i.channel}`, i.progression ? `Akkorde: ${i.progression}` : `nach Akkorden von ${i.from_chords_channel ?? '?'}`],
   run: (i) => {
     const p = getProject();
     const pat = findPattern(p, i.pattern);
@@ -310,14 +395,28 @@ const makeBasslineTool = defineTool<BassIn>({
       if (!chords.length) throw new Error(`In ${src.name} wurden keine Akkorde erkannt`);
     } else throw new Error('progression oder from_chords_channel angeben');
     if (i.velocity !== null && (i.velocity < 0 || i.velocity > 1)) throw new Error('Velocity liegt zwischen 0 und 1');
-    const bassLo = Math.max(lo, 28);
-    const notes = makeBassline(chords, {
+    const brief = p.songBrief;
+    const register = i.register ?? defaultBassRegister(i.style, brief ? `${brief.genre} ${brief.beatGenre ?? ''}` : null, `${ch.instrumentId} ${ch.name}`);
+    const bassLo = bassRootFloor(register, lo, hi);
+    const raw = makeBassline(chords, {
       style: i.style, lo: bassLo, hi, kicks: kickTicks(p, pat), avoidKick: i.avoid_kick, velocity: i.velocity ?? 0.8,
-      barTicks: bar, ...(key ? { tonic: key.tonic, scaleId: key.scale } : {}),
-    }).filter((n) => n.midi >= lo && n.midi <= hi);
+      barTicks: bar, ...(key ? { tonic: key.tonic, scaleId: key.scale } : {}), ...(i.approach ? { approach: i.approach } : {}),
+    });
+    const { notes, transposed, dropped } = foldIntoRange(raw, lo, hi);
     if (!notes.length) throw new Error(`Keine Noten im Tonumfang von ${ch.name} (${noteName(lo)} bis ${noteName(hi)})`);
     const total = writeChannelNotes(p, pat, ch, notes, i.mode);
-    return `${notes.length} Bassnoten (${i.style}) über ${chords.map((c) => c.chord.name).join(' ')} in ${pat.id} "${pat.name}" auf ${ch.name}, jetzt ${total} Noten. Tiefster Ton ${noteName(Math.min(...notes.map((n) => n.midi)))}, höchster ${noteName(Math.max(...notes.map((n) => n.midi)))}.`;
+    const range = `${noteName(lo)} bis ${noteName(hi)}`;
+    const notesOut = [
+      `${notes.length} Bassnoten (${i.style}) über ${chords.map((c) => c.chord.name).join(' ')} in ${pat.id} "${pat.name}" auf ${ch.name}, jetzt ${total} Noten. Lage ${register}${i.register ? '' : ' (automatisch)'}, Grundtöne ab ${noteName(bassLo)}. Tiefster Ton ${noteName(Math.min(...notes.map((n) => n.midi)))}, höchster ${noteName(Math.max(...notes.map((n) => n.midi)))}.`,
+      transposed && `${transposed} Noten lagen außerhalb des Tonumfangs (${range}) und wurden um Oktaven in den Umfang verschoben. Oktavsprünge und hohe Durchgangstöne klingen dadurch teils auf derselben Höhe.`,
+      dropped && `${dropped} Noten passten auch nach Oktavverschiebung nicht hinein und fehlen.`,
+      hi - lo < 12 && `Achtung: Der Tonumfang von ${ch.name} ist kleiner als eine Oktave (${range}).`,
+    ];
+    if (hi - lo < 24) {
+      const alt = ['babyblue-bass', 'growlybass'].filter((id) => id !== ch.instrumentId && getInstrument(id)?.available);
+      notesOut.push(`Hinweis: ${ch.instrumentId} hat nur ${range} (${hi - lo} Halbtöne). Für Oktavlinien und Läufe passt ein Bass mit größerem Umfang besser${alt.length ? `, z. B. ${alt.join(' oder ')} (update_channel mit instrument_id)` : ''}.`);
+    }
+    return notesOut.filter(Boolean).join('\n');
   },
   summary: (i) => `Bass (${i.style}) in ${channelName(i.channel)} geschrieben`,
 });
@@ -328,7 +427,7 @@ type DrumIn = { pattern: string | null; genre: (typeof GENRE_IDS)[number]; varia
 
 const drumPatternTool = defineTool<DrumIn>({
   name: 'drum_pattern',
-  description: 'Schreibt ein Genre-Schlagzeugmuster aus den Vorlagen des Beat-Generators als Steps in die passenden Drum-Channels (erkannt an Pad und Name: Kick, Snare, Clap, Hi-Hat …). variant wählt eine andere Taktvorlage je Spur, density 0..1 entscheidet über optionale Schläge und Ghost-Notes. add_missing true legt fehlende Drum-Channels mit dem vorgeschlagenen Instrument an. Ersetzt die Steps dieser Channels.',
+  description: 'Schreibt ein Genre-Schlagzeugmuster aus den Vorlagen des Beat-Generators als Steps in die passenden Drum-Channels (erkannt an Pad und Name: Kick, Snare, Clap, Hi-Hat …). variant wählt eine andere Taktvorlage je Spur, density 0..1 entscheidet über optionale Schläge und Ghost-Notes. add_missing true legt fehlende Drum-Channels mit dem vorgeschlagenen Instrument an. Hi-Hat-Channels ohne Cut-Gruppe bekommen die der Vorlage (offene und geschlossene Hat schneiden sich ab). rock und indie haben Vorlagen über 4 Takte (Tom-Fill bzw. offene Hat am Ende von Takt 4), dafür bars 4 setzen. Ersetzt die Steps dieser Channels.',
   mutating: true,
   schema: obj({
     pattern: nullable(str('Pattern-ID oder Name, null für das aktuelle')),
@@ -371,7 +470,10 @@ const drumPatternTool = defineTool<DrumIn>({
       const steps = stepsFromString(row.steps);
       if (steps.length > pat.stepCount) a.setPatternStepCount(pat.id, steps.length);
       a.setSteps(pat.id, ch.id, steps);
-      done.push(`${ch.name}: ${row.steps}`);
+      // Open and closed hats choke each other only in a shared cut group.
+      const cut = row.cut && !ch.cutGroup ? row.cut : null;
+      if (cut) { a.updateChannel(ch.id, { cutGroup: cut }); channels = getProject().channels; }
+      done.push(`${ch.name}: ${row.steps}${cut ? ` (Cut-Gruppe ${cut} gesetzt)` : ''}`);
     }
     if (!done.length) throw new Error(`Keine passenden Drum-Channels gefunden (${missing.join(', ')}). add_missing true legt sie an`);
     return [`${i.genre} in ${pat.id} "${pat.name}":`, ...done, missing.length ? `Ohne Channel: ${missing.join(', ')}` : ''].filter(Boolean).join('\n');
@@ -455,48 +557,74 @@ const drumFillTool = defineTool<FillIn>({
 
 // ---------- humanize, apply_swing ----------
 
-type HumanIn = { pattern: string | null; channel: string; velocity_range: number; timing_ms: number; swing: number | null; seed: number | null };
+type HumanIn = { patterns: string[] | null; channels: string[]; velocity_range: number; timing_ms: number; swing: number | null; seed: number | null };
+
+const hasData = (pat: Pattern, ch: Channel) => { const d = pat.data[ch.id]; return !!d && (d.notes.length > 0 || d.steps.some((s) => s.on)); };
 
 const humanizeTool = defineTool<HumanIn>({
   name: 'humanize',
-  description: 'Macht einen Channel lebendiger: Velocity-Streuung (Schläge auf dem Beat behalten einen kleinen Akzent) und kleine Timing-Abweichungen in Millisekunden. Kick und Snare (nach Pad oder Name) bleiben im Timing auf dem Raster, nur ihre Velocity ändert sich. Steps bekommen nur Velocity-Streuung. swing in Prozent (50 gerade, 54 locker, 58 natürlich, 62 träge, 66 Triolen) verschiebt zusätzlich jede zweite Sechzehntel der Piano-Roll-Noten.',
+  description: 'Macht Channels lebendiger, in einem Aufruf für mehrere Patterns und Channels (ein Undo-Schritt): Velocity-Streuung (Schläge auf dem Beat behalten einen kleinen Akzent) und kleine Timing-Abweichungen in Millisekunden; Noten auf der Eins eines Takts rutschen nie vor den Taktstrich. Kick und Snare (nach Pad oder Name) bleiben im Timing auf dem Raster, nur ihre Velocity ändert sich. Steps bekommen nur Velocity-Streuung. swing in Prozent (50 gerade, 54 locker, 58 natürlich, 62 träge, 66 Triolen) verschiebt zusätzlich jede zweite Sechzehntel der Piano-Roll-Noten. channels ["all"] nimmt alle Channels außer der Gesangsmelodie (die folgt dem Songtext), patterns null alle Patterns, in denen die Channels spielen (Instrument-Patterns aus arrange folgen ihrem Quell-Pattern von selbst).',
   mutating: true,
   schema: obj({
-    pattern: nullable(str('Pattern-ID oder Name, null für das aktuelle')),
-    channel: str('Channel-ID oder Name'),
+    patterns: nullable(arr(str('Pattern-ID oder Name'), 'Diese Patterns; null: alle, in denen die Channels Noten oder Steps haben')),
+    channels: arr(str('Channel-ID oder Name'), 'Diese Channels, oder ["all"] für alle'),
     velocity_range: num('± Velocity, 0 bis 0.3; typisch 0.05 bis 0.12'),
     timing_ms: num('± Millisekunden, 0 bis 30; typisch 3 bis 12'),
-    swing: nullable(num('Swing in Prozent für die Noten dieses Channels; null: keiner')),
+    swing: nullable(num('Swing in Prozent für die Noten dieser Channels; null: keiner')),
     seed: nullable(int('null: Humanize-Seed des Briefs oder 1')),
   }),
-  describe: (i) => [`Humanize ${i.channel}: Velocity ±${i.velocity_range}, Timing ±${i.timing_ms} ms${i.swing !== null ? `, Swing ${i.swing} %` : ''}`],
+  describe: (i) => [`Humanize ${i.channels.join(', ')}${i.patterns ? ` in ${i.patterns.join(', ')}` : ''}: Velocity ±${i.velocity_range}, Timing ±${i.timing_ms} ms${i.swing !== null ? `, Swing ${i.swing} %` : ''}`],
   run: (i) => {
     if (i.velocity_range < 0 || i.velocity_range > 0.3) throw new Error('velocity_range liegt zwischen 0 und 0.3');
     if (i.timing_ms < 0 || i.timing_ms > 30) throw new Error('timing_ms liegt zwischen 0 und 30');
     if (i.swing !== null && (i.swing < 50 || i.swing > 75)) throw new Error('swing liegt zwischen 50 und 75 Prozent');
+    if (!i.channels.length) throw new Error('channels braucht mindestens einen Channel oder ["all"]');
     const p = getProject();
-    const pat = findPattern(p, i.pattern);
-    const ch = findChannel(p, i.channel);
-    const role = drumRole(ch.pad, ch.name);
-    const protect = role === 'kick' || role === 'snare' || role === 'clap';
-    const seed = i.seed ?? p.songBrief?.seeds.humanize ?? 1;
+    const all = i.channels.some((c) => c.trim().toLowerCase() === 'all');
+    // The guide melody is written from the lyrics; humanizing it would pull it off the syllables.
+    const chans = all ? p.channels.filter((c) => c.name !== MELODY_NAME) : [...new Map(i.channels.map((c) => {
+      const ch = findChannel(p, c);
+      if (ch.name === MELODY_NAME) throw new Error(`„${MELODY_NAME}“ ist die Führungsmelodie aus dem Songtext und wird nicht humanisiert, sonst passt sie nicht mehr zu den Silben. Ändere die Melodie mit write_lyrics und lass den Channel hier weg.`);
+      return [ch.id, ch];
+    })).values()];
+    // Split copies follow their source on their own; humanizing both would give two different results.
+    const sourceIds = new Set(p.patterns.flatMap((x) => (x.splitOf ? [x.splitOf.pattern] : [])));
+    const pats = i.patterns
+      ? [...new Map(i.patterns.map((x) => { const pt = findPattern(p, x); return [pt.id, pt]; })).values()]
+      : p.patterns.filter((pt) => !(pt.splitOf && sourceIds.has(pt.splitOf.pattern) && p.patterns.some((x) => x.id === pt.splitOf!.pattern)));
+    const baseSeed = i.seed ?? p.songBrief?.seeds.humanize ?? 1;
+    const timingTicks = Math.round(msToTicks(i.timing_ms, p.bpm));
+    const barTicks = ticksPerBar(p.timeSig);
     const a = useStudio.getState();
-    const d = pat.data[ch.id];
-    if (!d || (!d.notes.length && !d.steps.some((s) => s.on))) throw new Error(`${ch.name} hat in ${pat.name} weder Noten noch Steps`);
-    const parts: string[] = [];
-    if (d.steps.some((s) => s.on)) {
-      a.setSteps(pat.id, ch.id, humanizeSteps(d.steps, seed, i.velocity_range));
-      parts.push(`${d.steps.filter((s) => s.on).length} Steps`);
+    const lines: string[] = [];
+    let k = 0;
+    for (const pat of pats) {
+      for (const ch of chans) {
+        const cur = getProject().patterns.find((x) => x.id === pat.id)!;
+        if (!hasData(cur, ch)) continue;
+        const d = cur.data[ch.id];
+        const role = drumRole(ch.pad, ch.name);
+        const protect = role === 'kick' || role === 'snare' || role === 'clap';
+        const seed = baseSeed + 7919 * k++;
+        const parts: string[] = [];
+        if (d.steps.some((s) => s.on)) {
+          a.setSteps(cur.id, ch.id, humanizeSteps(d.steps, seed, i.velocity_range));
+          parts.push(`${d.steps.filter((s) => s.on).length} Steps`);
+        }
+        if (d.notes.length) {
+          let notes = humanizeNotes(notesOf(cur, ch), { seed, velocityRange: i.velocity_range, timingTicks, protectTiming: protect, endTick: patternLengthTicks(cur, p.timeSig), barTicks });
+          if (i.swing !== null && !protect) notes = swingNotes(notes, i.swing);
+          writeChannelNotes(p, cur, ch, notes, 'replace');
+          parts.push(`${notes.length} Noten`);
+        }
+        lines.push(`${ch.name} in "${cur.name}": ${parts.join(' und ')}${protect ? ', Timing auf dem Raster (Kick/Snare)' : ''}`);
+      }
     }
-    if (d.notes.length) {
-      let notes = humanizeNotes(notesOf(pat, ch), { seed, velocityRange: i.velocity_range, timingTicks: Math.round(msToTicks(i.timing_ms, p.bpm)), protectTiming: protect });
-      if (i.swing !== null && !protect) notes = swingNotes(notes, i.swing);
-      writeChannelNotes(p, pat, ch, notes, 'replace');
-      parts.push(`${notes.length} Noten`);
-    }
-    return `Humanize auf ${ch.name} in "${pat.name}": ${parts.join(' und ')}${protect ? ', Timing bleibt auf dem Raster (Kick/Snare)' : ''}.`;
+    const who = `${chans.map((c) => c.name).join(', ')} ${chans.length === 1 ? 'hat' : 'haben'}`;
+    if (!lines.length) throw new Error(i.patterns ? `${who} in ${i.patterns.join(', ')} weder Noten noch Steps` : `${who} in keinem Pattern Noten oder Steps`);
+    return [`Humanize auf ${lines.length} Channel-Pattern-Paaren:`, ...lines].join('\n');
   },
-  summary: (i) => `Humanisiert: ${channelName(i.channel)}`,
+  summary: (i, r) => `Humanisiert: ${i.channels.some((c) => c.trim().toLowerCase() === 'all') ? 'alle Channels' : i.channels.map(channelName).join(', ')} (${/auf (\d+)/.exec(r)?.[1] ?? '?'} Paare)`,
 });
 
 type SwingIn = { percent: number; pattern: string | null; channel: string | null; grid: '16' | '8' | null };

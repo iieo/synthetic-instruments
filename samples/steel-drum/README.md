@@ -6,7 +6,7 @@ Quelle: https://github.com/jlearman/jSteelDrum2
 Repository: https://github.com/sfzinstruments/jlearman.SteelDrum (Commit dc15a36ad69a43b0d240fcbd0cc78fbc61b2b47e)
 Lizenz: The Unlicense (Unlicense), https://unlicense.org/, Lizenztext in LICENSE
 Namensnennung (freiwillig): „jSteelDrum“ von jlearman, https://github.com/jlearman/jSteelDrum2, lizenziert unter Unlicense (https://unlicense.org/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
-Stand: 2026-11-28
+Stand: 2026-11-29
 
 Verändert: auf Stützpunkte reduziert, 44,1 kHz/16 Bit, getrimmt, gekürzt mit Ausblende, Pegel angeglichen.
 

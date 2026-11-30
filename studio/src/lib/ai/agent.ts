@@ -19,6 +19,7 @@ import { finishRun, startRun, trackStep, type RunRecord } from './runs';
 import { validate } from './schema';
 import { MAX_TOKENS, needsApproval, useAiSettings } from './settings';
 import { apiToolDefs, disableStrictTools, getTool, isGrammarTooLarge } from './tools';
+import { MAX_TRUNCATIONS, truncatedReport, truncatedTurn } from './truncation';
 import type { AiScope } from './ui';
 
 export { canRevertRun, revertRun, useCanRevertRun } from './runs';
@@ -387,6 +388,7 @@ export async function sendMessage(key: string, text: string, opts?: SendOptions)
     const client = createClient(cred);
     const system = buildSystem(manifest, cred.kind);
 
+    let truncations = 0;
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const entry = entryId();
       addEntry(key, { id: entry, role: 'assistant', blocks: [], streaming: true });
@@ -425,9 +427,16 @@ export async function sendMessage(key: string, text: string, opts?: SendOptions)
         notice(key, 'Claude hat diese Anfrage aus Sicherheitsgründen abgelehnt. Formulier sie anders oder frag etwas anderes.', 'error');
         return;
       }
-      if (msg.stop_reason === 'max_tokens' && uses.length) {
-        notice(key, 'Die Antwort wurde zu lang und ist abgeschnitten. Die angefangenen Werkzeugaufrufe laufen nicht. Teil die Aufgabe in kleinere Schritte.', 'error');
-        return;
+      if (msg.stop_reason === 'max_tokens') {
+        for (const u of uses) patchTool(key, u.id, { status: 'error', result: 'Abgeschnitten (max_tokens), nicht ausgeführt.' });
+        if (truncations >= MAX_TRUNCATIONS) {
+          notice(key, truncatedReport(truncations), 'error');
+          return;
+        }
+        truncations++;
+        notice(key, 'Die Antwort wurde wegen der Längengrenze abgeschnitten. Ich versuche es in kleineren Schritten.');
+        for (const m of truncatedTurn(content)) pushHistory(key, m);
+        continue;
       }
       if (msg.stop_reason === 'model_context_window_exceeded') {
         notice(key, 'Der Verlauf ist zu lang geworden. Lösch den Verlauf und fang neu an.', 'error');
@@ -436,7 +445,6 @@ export async function sendMessage(key: string, text: string, opts?: SendOptions)
 
       pushHistory(key, { role: 'assistant', content });
       if (msg.stop_reason === 'pause_turn') continue;
-      if (msg.stop_reason === 'max_tokens') notice(key, 'Die Antwort wurde wegen der Längengrenze abgeschnitten.');
       if (msg.stop_reason !== 'tool_use' || !uses.length) {
         // Hints sent during the last answer get their own turn instead of being lost.
         const late = takeHints(key);

@@ -10,11 +10,12 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { askAi } from '@/lib/ai/ask';
 import { getEngine } from '@/lib/audio/engine';
-import { MELODY_NAME, previewMelody, stopMelodyPreview, syncMelodyTrack, useMelodyPreview } from '@/lib/audio/melody';
+import { MELODY_NAME, previewMelody, setMelodyGuide, stopMelodyPreview, syncMelodyTrack, useMelodyGuide, useMelodyPreview } from '@/lib/audio/melody';
 import { useTransport } from '@/lib/audio/Transport';
 import { ticksPerBar } from '@/lib/model/time';
 import { countSyllables, formatLyrics, hasMelody, type LyricLine, type LyricSection, type MelodyNote, type SongLyrics } from '@/lib/music/lyrics';
@@ -22,6 +23,7 @@ import { noteName } from '@/lib/music/theory';
 import { useStudio } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { quickVocals } from '../recording/vocalCommand';
+import { isLineBusy, isSectionBusy, rewriteLine, rewriteSection, RewriteIconButton, RewritePopover, RewriteSongDialog, useLyricsBusy } from './LyricsRewrite';
 
 type ViewMode = 'prompter' | 'edit';
 type TextSize = 'sm' | 'md' | 'lg';
@@ -68,6 +70,9 @@ export default function LyricsPanel() {
   const [size, setSize] = useState<TextSize>('md');
   const [preRoll, setPreRoll] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [rewriteOpen, setRewriteOpen] = useState(false);
+  const busy = useLyricsBusy();
+  const anyBusy = busy.all || busy.sections.length > 0 || busy.lines.length > 0;
 
   if (!lyrics || !lyrics.sections.length) {
     return <EmptyLyrics projectName={projectName} onCreateEmpty={() => {
@@ -115,6 +120,11 @@ export default function LyricsPanel() {
           <Badge variant="outline" className="text-2xs uppercase">{lyrics.language}</Badge>
           <Badge variant="secondary" className="text-2xs">{lyrics.style}</Badge>
           <span className="hidden font-mono text-2xs text-muted-foreground tabular-nums sm:inline">{bpm} BPM · {timeSig.num}/{timeSig.den}</span>
+          {anyBusy && (
+            <span className="flex items-center gap-1 text-2xs text-primary" role="status">
+              <Spinner className="size-3" />KI schreibt
+            </span>
+          )}
         </div>
 
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
@@ -158,6 +168,15 @@ export default function LyricsPanel() {
 
           <Tooltip>
             <TooltipTrigger asChild>
+              <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" disabled={busy.all} onClick={() => setRewriteOpen(true)}>
+                <WandSparklesIcon className="size-3.5 text-primary" />Neu schreiben
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Den ganzen Songtext neu schreiben lassen, mit deinen Vorgaben zu Thema, Stimmung und Stil</TooltipContent>
+          </Tooltip>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
               <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={askReview}>
                 <SparklesIcon className="size-3.5 text-primary" />KI-Feinschliff
               </Button>
@@ -175,6 +194,8 @@ export default function LyricsPanel() {
           </Tooltip>
         </div>
       </div>
+
+      <RewriteSongDialog lyrics={lyrics} open={rewriteOpen} onOpenChange={setRewriteOpen} />
 
       {mode === 'prompter' ? (
         <TeleprompterView lyrics={lyrics} size={size} preRoll={preRoll} />
@@ -205,6 +226,7 @@ function TeleprompterView({ lyrics, size, preRoll }: { lyrics: SongLyrics; size:
     [flat, active, currentBar],
   );
 
+  const busy = useLyricsBusy();
   const activeRef = useRef<HTMLDivElement | null>(null);
   const activeId = active?.line.id ?? null;
 
@@ -266,9 +288,11 @@ function TeleprompterView({ lyrics, size, preRoll }: { lyrics: SongLyrics; size:
           {lyrics.theme && (
             <p className="text-center text-xs italic text-muted-foreground">{lyrics.theme}</p>
           )}
-          {lyrics.sections.map((sec) => (
-            <section key={sec.id} className="space-y-2.5">
-              <div className="flex flex-wrap items-baseline gap-2 border-b pb-1">
+          {lyrics.sections.map((sec) => {
+            const secBusy = isSectionBusy(busy, sec.name);
+            return (
+            <section key={sec.id} className="space-y-2.5" aria-busy={secBusy}>
+              <div className="group flex flex-wrap items-center gap-2 border-b pb-1">
                 <button
                   type="button"
                   onClick={() => sec.startBar && jumpToBar(sec.startBar, false)}
@@ -284,10 +308,20 @@ function TeleprompterView({ lyrics, size, preRoll }: { lyrics: SongLyrics; size:
                 {sec.delivery && (
                   <span className="text-xs text-muted-foreground">· {sec.delivery}</span>
                 )}
+                <span className="ml-auto flex items-center gap-1">
+                  {secBusy ? (
+                    <span className="flex items-center gap-1 text-2xs text-primary"><Spinner className="size-3" />wird neu geschrieben</span>
+                  ) : (
+                    <RewritePopover title={`Teil „${sec.name}“ neu schreiben`} placeholder="Was soll anders sein? (optional)" onSubmit={(hint) => rewriteSection(lyrics, sec, hint)}>
+                      <RewriteIconButton label="Teil neu schreiben" busy={false} />
+                    </RewritePopover>
+                  )}
+                </span>
               </div>
 
-              <div className="space-y-2">
-                {sec.lines.map((ln) => {
+              <div className={cn('space-y-2 transition-opacity', secBusy && 'opacity-60')}>
+                {sec.lines.map((ln, li) => {
+                  const lnBusy = !secBusy && isLineBusy(busy, sec.name, li + 1);
                   const info = flatById.get(ln.id);
                   const isActive = activeId === ln.id;
                   const isPast = info ? currentBar >= info.endBar : false;
@@ -303,8 +337,10 @@ function TeleprompterView({ lyrics, size, preRoll }: { lyrics: SongLyrics; size:
                       onKeyDown={(e) => { if (e.key === 'Enter' && info) jumpToBar(info.startBar, false); }}
                       onClick={() => info && jumpToBar(info.startBar, false)}
                       onDoubleClick={() => info && jumpToBar(info.startBar, true)}
+                      aria-busy={lnBusy}
                       className={cn(
-                        'relative block w-full cursor-pointer rounded-lg border px-4 py-2.5 text-left transition-all',
+                        'group relative block w-full cursor-pointer rounded-lg border px-4 py-2.5 text-left transition-all',
+                        lnBusy && 'border-dashed border-primary/60 opacity-70',
                         isActive
                           ? 'border-primary bg-primary/10 shadow-sm ring-1 ring-primary/40'
                           : isPast && playing
@@ -324,6 +360,13 @@ function TeleprompterView({ lyrics, size, preRoll }: { lyrics: SongLyrics; size:
                             <Badge variant="outline" className="h-4 px-1.5 text-2xs font-normal text-muted-foreground">{ln.cue}</Badge>
                           )}
                           <span className="ml-auto font-mono text-2xs text-muted-foreground/70 tabular-nums">{syl} S.</span>
+                          {lnBusy ? (
+                            <Spinner className="size-3 text-primary" aria-label="Zeile wird neu geschrieben" />
+                          ) : !secBusy && (
+                            <RewritePopover title="Zeile neu schreiben" placeholder="Was soll anders sein? (optional)" onSubmit={(hint) => rewriteLine(lyrics, sec, li + 1, hint)}>
+                              <RewriteIconButton label="Zeile neu schreiben" busy={false} className="-my-1 size-5" />
+                            </RewritePopover>
+                          )}
                         </div>
                       )}
                       <div className={cn('leading-snug tracking-tight transition-all', isActive ? SIZE_CLASSES[size].active : SIZE_CLASSES[size].idle)}>
@@ -347,7 +390,8 @@ function TeleprompterView({ lyrics, size, preRoll }: { lyrics: SongLyrics; size:
                 })}
               </div>
             </section>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>
@@ -355,6 +399,7 @@ function TeleprompterView({ lyrics, size, preRoll }: { lyrics: SongLyrics; size:
 }
 
 function EditorView({ lyrics, onChange }: { lyrics: SongLyrics; onChange: (next: SongLyrics) => void }) {
+  const busy = useLyricsBusy();
   const updateMeta = (patch: Partial<SongLyrics>) => onChange({ ...lyrics, ...patch });
 
   const updateSection = (secId: string, fn: (s: LyricSection) => LyricSection) => {
@@ -406,8 +451,10 @@ function EditorView({ lyrics, onChange }: { lyrics: SongLyrics; onChange: (next:
         </div>
 
         {/* Sections */}
-        {lyrics.sections.map((sec) => (
-          <div key={sec.id} className="space-y-2 rounded-lg border bg-card p-3">
+        {lyrics.sections.map((sec) => {
+          const secBusy = isSectionBusy(busy, sec.name);
+          return (
+          <div key={sec.id} className={cn('space-y-2 rounded-lg border bg-card p-3', secBusy && 'border-dashed border-primary/60')} aria-busy={secBusy}>
             <div className="flex flex-wrap items-center gap-2">
               <Input
                 className="h-7 w-40 text-xs font-semibold"
@@ -436,24 +483,23 @@ function EditorView({ lyrics, onChange }: { lyrics: SongLyrics; onChange: (next:
                 value={sec.delivery ?? ''}
                 onChange={(e) => updateSection(sec.id, (s) => ({ ...s, delivery: e.target.value || undefined }))}
               />
-              <Button
-                size="xs"
-                variant="outline"
-                className="gap-1"
-                onClick={() => askAi(`Schreib den Teil „${sec.name}“ im Songtext neu, stärker und singbarer, mit Melodie je Silbe. Nutze write_lyrics mit mode "update_section" und prüf den Teil danach mit review_lyrics (section „${sec.name}“); behebe, was dort auftaucht.`, { kind: 'project' })}
-              >
-                <SparklesIcon className="size-3 text-primary" />KI umschreiben
-              </Button>
+              <RewritePopover title={`Teil „${sec.name}“ neu schreiben`} placeholder="Was soll anders sein? (optional)" onSubmit={(hint) => rewriteSection(lyrics, sec, hint)}>
+                <Button size="xs" variant="outline" className="gap-1" disabled={secBusy}>
+                  {secBusy ? <Spinner className="size-3" /> : <WandSparklesIcon className="size-3 text-primary" />}
+                  {secBusy ? 'Wird neu geschrieben' : 'Teil neu schreiben'}
+                </Button>
+              </RewritePopover>
               <Button size="icon-xs" variant="ghost" aria-label="Teil löschen" onClick={() => removeSection(sec.id)}>
                 <Trash2Icon className="size-3.5 text-muted-foreground" />
               </Button>
             </div>
 
             <div className="space-y-1.5">
-              {sec.lines.map((ln) => {
+              {sec.lines.map((ln, li) => {
                 const syl = countSyllables(ln.text, lyrics.language);
+                const lnBusy = !secBusy && isLineBusy(busy, sec.name, li + 1);
                 return (
-                  <div key={ln.id} className="flex flex-wrap items-center gap-1.5">
+                  <div key={ln.id} className={cn('flex flex-wrap items-center gap-1.5', lnBusy && 'opacity-60')} aria-busy={lnBusy}>
                     <Input
                       className="h-7 w-14 font-mono text-2xs"
                       type="number"
@@ -484,6 +530,13 @@ function EditorView({ lyrics, onChange }: { lyrics: SongLyrics; onChange: (next:
                     <Badge variant="outline" className="h-6 w-11 justify-center font-mono text-2xs tabular-nums" title="Geschätzte Silbenzahl">
                       {syl} S.
                     </Badge>
+                    {lnBusy ? (
+                      <span className="grid size-6 place-items-center"><Spinner className="size-3 text-primary" aria-label="Zeile wird neu geschrieben" /></span>
+                    ) : (
+                      <RewritePopover title="Zeile neu schreiben" placeholder="Was soll anders sein? (optional)" onSubmit={(hint) => rewriteLine(lyrics, sec, li + 1, hint)}>
+                        <RewriteIconButton label="Zeile neu schreiben" busy={secBusy} className="opacity-100" />
+                      </RewritePopover>
+                    )}
                     <Button
                       size="icon-xs"
                       variant="ghost"
@@ -510,7 +563,8 @@ function EditorView({ lyrics, onChange }: { lyrics: SongLyrics; onChange: (next:
               <PlusIcon className="size-3" />Zeile hinzufügen
             </Button>
           </div>
-        ))}
+          );
+        })}
 
         <Button size="sm" variant="outline" className="gap-1.5" onClick={addSection}>
           <PlusIcon className="size-3.5" />Neuen Teil hinzufügen
@@ -574,10 +628,9 @@ function EmptyLyrics({ projectName, onCreateEmpty }: { projectName: string; onCr
   );
 }
 
-/** Adds or refreshes the "Gesangsmelodie" track and mutes or unmutes it in the song. */
+/** Adds or refreshes the "Gesangsmelodie" track and switches it on or off in the song (same state as the transport bar). */
 function MelodyTrackControls() {
-  const channel = useStudio((s) => s.project.channels.find((c) => c.name === MELODY_NAME) ?? null);
-  const updateChannel = useStudio((s) => s.updateChannel);
+  const guide = useMelodyGuide();
   const sync = () => {
     const n = syncMelodyTrack();
     toast.success(`Spur „${MELODY_NAME}“ mit ${n} Noten im Song`);
@@ -587,25 +640,26 @@ function MelodyTrackControls() {
       <Tooltip>
         <TooltipTrigger asChild>
           <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={sync}>
-            <ListMusicIcon className="size-3.5" />{channel ? 'Melodie-Spur aktualisieren' : 'Melodie in den Song'}
+            <ListMusicIcon className="size-3.5" />{guide.exists ? 'Melodie-Spur aktualisieren' : 'Melodie in den Song'}
           </Button>
         </TooltipTrigger>
         <TooltipContent>Legt die Gesangsmelodie als Spur „{MELODY_NAME}“ in die Playlist. Sie spielt im Song-Modus mit und lässt sich im Piano Roll bearbeiten.</TooltipContent>
       </Tooltip>
-      {channel && (
+      {guide.exists && (
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               size="icon-sm"
-              variant={channel.mute ? 'outline' : 'secondary'}
+              variant={guide.on ? 'secondary' : 'outline'}
               className="size-7"
-              aria-label={channel.mute ? 'Melodie mitspielen' : 'Melodie stumm'}
-              onClick={() => updateChannel(channel.id, { mute: !channel.mute })}
+              aria-label={guide.on ? 'Melodie stumm' : 'Melodie mitspielen'}
+              aria-pressed={guide.on}
+              onClick={() => setMelodyGuide(!guide.on)}
             >
-              {channel.mute ? <VolumeXIcon className="size-3.5" /> : <Volume2Icon className="size-3.5" />}
+              {guide.on ? <Volume2Icon className="size-3.5" /> : <VolumeXIcon className="size-3.5" />}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{channel.mute ? 'Melodie spielt im Song nicht mit. Klick schaltet sie ein.' : 'Melodie spielt im Song mit. Klick schaltet sie stumm.'}</TooltipContent>
+          <TooltipContent>{guide.on ? 'Melodie spielt im Song mit. Klick schaltet sie stumm.' : 'Melodie spielt im Song nicht mit. Klick schaltet sie ein und wechselt auf Song.'}</TooltipContent>
         </Tooltip>
       )}
     </>

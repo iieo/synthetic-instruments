@@ -20,6 +20,8 @@ export const chorusFx: FxDefinition = {
     { name: 'Breit', params: { rate: 0.8, depth: 4, delay: 12, voices: 3, spread: 120, mix: 50 } },
     { name: 'Ensemble', params: { rate: 1.6, depth: 5, delay: 15, voices: 4, spread: 180, mix: 55 } },
     { name: 'Vibrato', params: { rate: 5, depth: 1.5, delay: 3, voices: 1, spread: 0, mix: 100 } },
+    { name: 'Dopplung', params: { rate: 0.25, depth: 1.2, delay: 18, feedback: 0, voices: 2, spread: 180, mix: 45 } },
+    { name: 'Gitarre dezent', params: { rate: 0.6, depth: 2, delay: 9, voices: 1, spread: 90, mix: 30 } },
     { name: 'Achtziger', params: { rate: 0.4, depth: 3.5, delay: 7, feedback: 25, voices: 2, spread: 180, mix: 50 } },
   ],
   prepare: prepareWorklet('moddelay'),

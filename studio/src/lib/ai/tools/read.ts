@@ -2,11 +2,12 @@ import { getFx, listFx } from '../../audio/fx/registry';
 import { KEY_NAMES, keyLabel } from '../../audio/keys';
 import { getInstrument, getManifest, isPadInstrument, originOf, rangeFor, type InstrumentInfo, type OriginKind } from '../../engine/manifest';
 import { patternLengthTicks, ticksPerBar } from '../../model/time';
-import { MASTER_ID, type Project } from '../../model/types';
+import { MASTER_ID, type Pattern, type Project } from '../../model/types';
 import { getProject } from '../../store';
 import { resolveCurrentPatternId } from '../../store/session';
 import { buildUiContext } from '../context';
 import { findChannel, findPattern, formatNote, formatSteps, mixerLabel, noteName, round, toDb } from '../notation';
+import { PLAY_HINTS, PLAY_TAGS } from '../playHints';
 import { bool, nullable, obj, oneOf, str } from '../schema';
 import { defineTool } from './types';
 
@@ -14,6 +15,24 @@ const opts = (o: Record<string, string>) => {
   const e = Object.entries(o);
   return e.length ? ` {${e.map(([k, v]) => `${k}:${v}`).join(', ')}}` : '';
 };
+
+/** Where a pattern plays: its clips, or for a split source the instrument patterns that play it (kept in sync). */
+function splitInfo(p: Project, pat: Pattern): string {
+  const clips = (id: string) => p.playlist.clips.filter((c) => c.kind === 'pattern' && c.patternId === id).length;
+  const own = clips(pat.id);
+  const placed = own ? `${own} Clip(s) in der Playlist` : 'nicht in der Playlist';
+  if (pat.splitOf) {
+    const src = p.patterns.find((x) => x.id === pat.splitOf!.pattern);
+    return `${placed}; Instrument-Pattern von "${src?.name ?? pat.splitOf.pattern}"${src ? ', synchron: Änderungen hier oder dort gelten für beide' : ''}`;
+  }
+  const copies = p.patterns.filter((x) => x.splitOf?.pattern === pat.id);
+  if (!copies.length) return placed;
+  const inSong = copies.filter((x) => clips(x.id)).length;
+  const list = copies.map((x) => `"${x.name}"`).join(', ');
+  return inSong
+    ? `${placed}, spielt im Song über ${inSong} Instrument-Pattern(s) (${list}), synchron: Bearbeite ruhig "${pat.name}", es landet im Song`
+    : `${placed}; Instrument-Patterns ${list} (auch nicht gesetzt), synchron`;
+}
 
 export function projectSummary(p: Project): string {
   const ts = p.timeSig;
@@ -40,7 +59,7 @@ export function projectSummary(p: Project): string {
       if (!steps && !notes) return [];
       return [`${c.name} (${[steps && `${steps} Steps`, notes && `${notes} Noten`].filter(Boolean).join(', ')})`];
     });
-    lines.push(`- ${pat.id} "${pat.name}"${pat.id === current ? ' [aktuell]' : ''}: ${pat.stepCount} Steps, Länge ${patternLengthTicks(pat, ts) / bar} Takt(e); belegt: ${used.join(', ') || 'leer'}`);
+    lines.push(`- ${pat.id} "${pat.name}"${pat.id === current ? ' [aktuell]' : ''}: ${pat.stepCount} Steps, Länge ${patternLengthTicks(pat, ts) / bar} Takt(e); belegt: ${used.join(', ') || 'leer'}; ${splitInfo(p, pat)}`);
   }
 
   const clips = [...p.playlist.clips].sort((a, b) => a.start - b.start);
@@ -92,7 +111,7 @@ const getPatternTool = defineTool<PatternIn>({
     const pat = findPattern(p, pattern);
     const ts = p.timeSig;
     const chans = channel ? [findChannel(p, channel)] : p.channels;
-    const out = [`Pattern ${pat.id} "${pat.name}": ${pat.stepCount} Steps, Länge ${patternLengthTicks(pat, ts) / ticksPerBar(ts)} Takt(e)`];
+    const out = [`Pattern ${pat.id} "${pat.name}": ${pat.stepCount} Steps, Länge ${patternLengthTicks(pat, ts) / ticksPerBar(ts)} Takt(e); ${splitInfo(p, pat)}`];
     for (const c of chans) {
       const d = pat.data[c.id];
       const on = d?.steps.filter((s) => s.on) ?? [];
@@ -150,8 +169,8 @@ const listInstrumentsTool = defineTool<InstIn>({
     const full = list.length <= 12;
     return `${list.length} Treffer${full ? '' : ' (kurz, für Details enger filtern)'}:\n` + list.map((i) => {
       const head = `${i.id} "${i.name}" [${i.category}]${i.pitched ? ` tonal ${rangeFor(i, {}).map(noteName).join('-')}` : ''}`;
-      if (!full) return `- ${head} (${originText(i, false)})${i.pads?.length ? ` pads: ${i.pads.map((p) => p.id).join(',')}` : ''}`;
-      const lines = [`- ${head}: ${i.description}`, `  Herkunft: ${originText(i, true)}`];
+      if (!full) return `- ${head} (${originText(i, false)})${i.pads?.length ? ` pads: ${i.pads.map((p) => p.id).join(',')}` : ''}${PLAY_TAGS[i.id] ? `; ${PLAY_TAGS[i.id]}` : ''}`;
+      const lines = [`- ${head}: ${i.description}`, ...(PLAY_HINTS[i.id] ? [`  So spielen: ${PLAY_HINTS[i.id]}`] : []), `  Herkunft: ${originText(i, true)}`];
       if (i.pads?.length) lines.push(`  pads: ${i.pads.map((p) => `${p.id} (${p.label})`).join(', ')}`);
       for (const o of i.options ?? []) {
         const scope = [o.pads && `nur pads ${o.pads.join(',')}`, o.presets && `nur presets ${o.presets.join(',')}`].filter(Boolean).join('; ');
@@ -177,7 +196,7 @@ const listEffectsTool = defineTool<{ type: string | null }>({
         const choices = ps.choices ? ` Auswahl ${ps.choices.map((c) => `${c.value}=${c.label}`).join('/')}` : '';
         return `  ${ps.id} "${ps.name}": ${ps.min}..${ps.max}${ps.unit ? ` ${ps.unit}` : ''}, Standard ${ps.default}${choices}`;
       });
-      const presets = d.presets?.length ? `\n  Presets: ${d.presets.map((pr) => pr.name).join(', ')}` : '';
+      const presets = d.presets?.length ? `\n  Presets: ${d.presets.map((pr) => (type ? `${pr.name} (${Object.entries(pr.params).map(([k, v]) => `${k}=${v}`).join(' ')})` : pr.name)).join('; ')}` : '';
       return `${d.type} "${d.name}"${d.category ? ` [${d.category}]` : ''}${d.sidechain ? ' (Sidechain-Eingang)' : ''}\n${params.join('\n')}${presets}`;
     }).join('\n');
   },

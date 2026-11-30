@@ -6,7 +6,7 @@ Quelle: http://freepats.zenvoid.org/Synthesizer/synth-bass.html
 Repository: https://github.com/freepats/lately-bass (Commit e27530dec05161ec3b661e86f4feb2065e0675aa)
 Lizenz: CC0 1.0 Universal (CC0-1.0), https://creativecommons.org/publicdomain/zero/1.0/, Lizenztext in LICENSE
 Namensnennung (freiwillig): „FreePats Lately Bass“ von Yingchun Soul (迎春心情), bearbeitet von FreePats, http://freepats.zenvoid.org/Synthesizer/synth-bass.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
-Stand: 2026-11-28
+Stand: 2026-11-29
 
 Verändert: auf Stützpunkte reduziert, 44,1 kHz/16 Bit, getrimmt, gekürzt mit Ausblende, Pegel angeglichen.
 

@@ -48,7 +48,7 @@ const CATEGORIES: { id: 'featured' | BriefGenreCategory; label: string }[] = [
   { id: 'jazz-world-film', label: 'Jazz, Welt & Film' },
 ];
 
-const FEATURED_IDS = new Set(['lofi', 'trap', 'house', 'synthwave', 'pop', 'funk', 'jazz', 'cinematic', 'dnb', 'world', 'folk', 'ambient']);
+const FEATURED_IDS = new Set(['lofi', 'trap', 'house', 'synthwave', 'pop', 'indie', 'funk', 'jazz', 'cinematic', 'dnb', 'world', 'folk', 'ambient']);
 
 const MOOD_OPTIONS: { id: string; label: string }[] = [
   { id: 'auto', label: 'Zufällig' },

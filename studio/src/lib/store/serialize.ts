@@ -79,7 +79,8 @@ function parseNote(n: Raw): Note {
 }
 
 function parsePattern(p: Raw, index: number, base: Pattern, channelIds: Set<string>): Pattern {
-  const stepCount = int(p.stepCount, base.stepCount, 1, 128);
+  // Split copies can be longer than MAX_PATTERN_STEPS (they keep their source's full length).
+  const stepCount = int(p.stepCount, base.stepCount, 1, 8192);
   const data: Record<string, PatternChannelData> = {};
   for (const [chId, d] of Object.entries(obj(p.data) ?? {})) {
     const o = obj(d);
@@ -88,8 +89,11 @@ function parsePattern(p: Raw, index: number, base: Pattern, channelIds: Set<stri
     while (steps.length < stepCount) steps.push(emptyStep());
     data[chId] = { ...o, steps, notes: uniqueById(objs(o.notes).map(parseNote)) } as PatternChannelData;
   }
+  const split = obj(p.splitOf);
+  const splitOf = split && typeof split.pattern === 'string' && typeof split.channel === 'string' ? { pattern: split.pattern, channel: split.channel } : undefined;
   return {
     ...p,
+    splitOf,
     id: id(p.id, 'pat'),
     name: str(p.name, `Pattern ${index + 1}`),
     color: str(p.color, base.color),

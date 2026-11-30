@@ -11,6 +11,7 @@ export { MAX_PARALLEL } from './limits';
 import { validate } from './schema';
 import { MAX_TOKENS, useAiSettings } from './settings';
 import { apiToolDefs, getTool } from './tools';
+import { MAX_TRUNCATIONS, truncatedReport, truncatedTurn } from './truncation';
 
 const MAX_ROUNDS = 30;
 /** Tools a subagent may not call: no further delegation, no playback while others work. */
@@ -92,6 +93,7 @@ function brief(task: SubTask): string {
     '- Erledige genau diesen Auftrag mit den Werkzeugen, ohne Rückfragen an den Nutzer. Lies vorher, was du brauchst.',
     '- Andere Subagents arbeiten gleichzeitig am selben Projekt. Ändere nur die Channels, Patterns und Spuren aus deinem Auftrag.',
     '- delegate, play und stop stehen dir nicht zur Verfügung.',
+    '- Prüf dein Ergebnis vor dem Bericht einmal mit get_pattern (oder analyze_song) und korrigiere, was nicht passt.',
     '- Antworte am Ende in zwei bis vier Sätzen auf Deutsch: was du geändert hast (Channel, Pattern, Takte) und was offen blieb.',
   ].join('\n');
 }
@@ -116,6 +118,7 @@ async function runTask(task: SubTask, signal: AbortSignal): Promise<void> {
       content: context ? [{ type: 'text', text: wrapContext(context) }, { type: 'text', text: brief(task) }] : brief(task),
     }];
 
+    let truncations = 0;
     for (let round = 0; round < MAX_ROUNDS; round++) {
       if (signal.aborted) throw new Anthropic.APIUserAbortError();
       const msg = await quietStreamRound(client, signal, () => ({
@@ -132,6 +135,13 @@ async function runTask(task: SubTask, signal: AbortSignal): Promise<void> {
         messages: history,
       }));
       const content = msg.content.filter((b) => b.type !== 'fallback');
+      if (msg.stop_reason === 'max_tokens') {
+        if (truncations >= MAX_TRUNCATIONS) { finish('error', truncatedReport(truncations)); return; }
+        truncations++;
+        patch(task.id, (t) => ({ steps: [...t.steps, 'Antwort abgeschnitten, neuer Versuch in kleineren Schritten'] }));
+        history.push(...truncatedTurn(content));
+        continue;
+      }
       history.push({ role: 'assistant', content });
       const uses = content.filter((b): b is BetaToolUseBlock => b.type === 'tool_use');
       if (msg.stop_reason === 'pause_turn') continue;

@@ -6,7 +6,7 @@ Quelle: https://github.com/sfzinstruments/SalamanderGrandPiano
 Repository: https://github.com/sfzinstruments/SalamanderGrandPiano (Commit 3382bf9496bba2486f5ab0de55a264d1dfc38404)
 Lizenz: Creative Commons Namensnennung 3.0 Unported (CC-BY-3.0), https://creativecommons.org/licenses/by/3.0/, Lizenztext in LICENSE
 Namensnennung: „Salamander Grand Piano V3“ von Alexander Holm (SFZ-Umsetzung: kinwie), https://github.com/sfzinstruments/SalamanderGrandPiano, lizenziert unter CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
-Stand: 2026-11-28
+Stand: 2026-11-29
 
 Verändert: auf Stützpunkte reduziert, 44,1 kHz/16 Bit, getrimmt, gekürzt mit Ausblende, Pegel angeglichen.
 

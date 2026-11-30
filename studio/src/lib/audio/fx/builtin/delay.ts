@@ -34,6 +34,9 @@ export const delayFx: FxDefinition = {
     { name: 'Dub-Echo', params: { sync: 12, mode: 2, feedback: 75, fbCut: 2500, fbLow: 250, wet: 40 } },
     { name: 'Stereo breit', params: { sync: 0, time: 280, mode: 1, feedback: 30, width: 100, wet: 25 } },
     { name: 'Viertel Mono', params: { sync: 3, mode: 0, feedback: 35, wet: 30 } },
+    { name: 'Gesang Throw 1/4', params: { sync: 3, mode: 2, feedback: 40, fbCut: 4500, fbLow: 300, dry: 0, wet: 100 } },
+    { name: 'Gesang Throw 1/8 punktiert', params: { sync: 13, mode: 2, feedback: 35, fbCut: 5000, fbLow: 350, dry: 0, wet: 100 } },
+    { name: 'Slapback Gesang', params: { sync: 0, time: 90, mode: 0, feedback: 0, fbCut: 5000, fbLow: 200, wet: 25 } },
     { name: 'Tape dunkel', params: { sync: 4, mode: 0, feedback: 55, fbCut: 1800, fbLow: 150, wet: 35 } },
   ],
   create(ctx, params) {

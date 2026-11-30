@@ -6,7 +6,7 @@ Quelle: https://github.com/sfzinstruments/GregSullivan.E-Pianos
 Repository: https://github.com/sfzinstruments/GregSullivan.E-Pianos (Commit 8c3e581acda3594b553948ff0222d4f84a698376)
 Lizenz: Creative Commons Namensnennung 3.0 Unported (CC-BY-3.0), https://creativecommons.org/licenses/by/3.0/, Lizenztext in LICENSE
 Namensnennung: „Greg Sullivan's E-Pianos“ von Greg Sullivan (SFZ-Umsetzung: kinwie), https://github.com/sfzinstruments/GregSullivan.E-Pianos, lizenziert unter CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
-Stand: 2026-11-28
+Stand: 2026-11-29
 
 Verändert: auf Stützpunkte reduziert, 44,1 kHz/16 Bit, getrimmt, gekürzt mit Ausblende, Pegel angeglichen.
 

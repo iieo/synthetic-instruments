@@ -8,6 +8,8 @@ export const STEPS_PER_BEAT = 4;
 export const TICKS_PER_STEP = PPQ / STEPS_PER_BEAT; // 24
 export const PROJECT_VERSION = 1;
 export const MASTER_ID = 'master';
+/** Most steps a pattern's step grid can have when set by hand or by the AI (16 bars of 4/4). */
+export const MAX_PATTERN_STEPS = 256;
 
 export type Id = string;
 
@@ -130,6 +132,11 @@ export interface Pattern {
   stepCount: number;
   /** Keyed by channel id. Missing entry = empty. */
   data: Record<Id, PatternChannelData>;
+  /**
+   * Set on the per-instrument copies made by splitClipsByChannel ("<Pattern> · <Channel>"). Their
+   * channel data stays in sync with the source pattern in both directions (model/split.ts).
+   */
+  splitOf?: { pattern: Id; channel: Id };
 }
 
 // ---------- Playlist ----------

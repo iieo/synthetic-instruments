@@ -17,8 +17,8 @@ import {
 } from '@/components/ui/context-menu';
 import { cn } from '@/lib/utils';
 import { confirmAction } from '../shell/ConfirmDialog';
-import { useWindows } from '../shell/windows';
 import { aiItems } from './ai';
+import { openPattern } from './edit';
 import { paramInfo, type ParamInfo } from './automationTargets';
 import { autoBody, clipRect, drawGrid, drawRuler, headerH, type DragPreview, type Rect } from './draw';
 import PlaylistMenu, { RenameField, type PlaylistMenuState } from './PlaylistMenu';
@@ -553,8 +553,7 @@ export default function Arrangement() {
     const { cx, cy } = toContent(e);
     const hit = hitClip(cx, cy);
     if (hit?.clip.kind !== 'pattern' || hit.zone === 'left' || hit.zone === 'right') return;
-    useSession.getState().setCurrentPattern(hit.clip.patternId);
-    useWindows.getState().open('channelRack');
+    openPattern(hit.clip.patternId, 'auto', { clipId: hit.clip.id, trackId: hit.clip.trackId });
   };
 
   // ---------- drop from the picker ----------

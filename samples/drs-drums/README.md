@@ -6,7 +6,7 @@ Quelle: https://github.com/sfzinstruments/DrumGizmo.DRSKit
 Repository: https://github.com/sfzinstruments/DrumGizmo.DRSKit (Commit b01448990a31f722542f1812e56159a97a6a2a82)
 Lizenz: Creative Commons Namensnennung 4.0 International (CC-BY-4.0), https://creativecommons.org/licenses/by/4.0/, Lizenztext in LICENSE
 Namensnennung: „DRSKit v1.0 (DrumGizmo)“ von Lars Muldjord und Bent Bisballe Nyeng (DrumGizmo), Schlagzeug von Jes Eiler (DRSDrums), SFZ-Umsetzung: kinwie, https://github.com/sfzinstruments/DrumGizmo.DRSKit, lizenziert unter CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
-Stand: 2026-11-28
+Stand: 2026-11-29
 
 Verändert: auf Stützpunkte reduziert, 44,1 kHz/16 Bit, getrimmt, gekürzt mit Ausblende, Pegel angeglichen.
 

@@ -2,12 +2,15 @@
 import { TICKS_PER_STEP, type Project } from '../model/types';
 import { identifyChord } from './harmony';
 import { pitchClass } from './theory';
+import { CHORD_SAMPLES } from '../ai/playHints';
 
 export type TrackRole = 'drums' | 'bass' | 'chords' | 'lead' | 'other';
 
 export interface SongEvent { t: number; len: number; midi: number; vel: number }
-export interface SongChannel { id: string; name: string; role: TrackRole; events: SongEvent[] }
+export interface SongChannel { id: string; name: string; role: TrackRole; events: SongEvent[]; instrument?: string }
 export interface SongSection { name: string; startBar: number; bars: number; signature: string }
+/** A section of the stored song brief, placed by its bar count. */
+export interface BriefSection { name: string; startBar: number; bars: number; energy: number }
 
 export interface FlatSong {
   barTicks: number;
@@ -18,34 +21,66 @@ export interface FlatSong {
   automation: [number, number][];
   /** True when there is no arrangement and the current pattern was looped once instead. */
   patternOnly: boolean;
+  /** Form of the song brief with energy values, when the project has one. */
+  brief: BriefSection[];
 }
 
-export interface ChannelInfo { id: string; name: string; pad: boolean; drum: boolean }
+export interface ChannelInfo { id: string; name: string; pad: boolean; drum: boolean; /** Instrument id; flattenSong fills it from the project. */ instrument?: string }
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const std = (xs: number[]) => { const m = mean(xs); return Math.sqrt(mean(xs.map((x) => (x - m) ** 2))); };
 const pct = (x: number) => `${Math.round(x * 100)} %`;
 
-/** Assigns roles: pad/drum channels are drums; pitched ones by register and polyphony. */
+/** Onsets closer than this many ticks count as one strummed chord. */
+const STRUM_TICKS = 15;
+const CHORD_INSTRUMENTS = new Set([...Object.keys(CHORD_SAMPLES), 'chord-stab']);
+const MELODY_NAME = /gesangsmelodie|vocal ?melod/i;
+const LEAD_NAME = /gesang|vocal|melodie|melody|lead|hook|solo|riff|topline/i;
+const BASS_NAME = /bass|808|\bsub\b/i;
+const CHORD_NAME = /akkord|chord|\bpad|fläche|strum|rhythm|stab|keys|orgel|organ|comp\b/i;
+/** Played electric basses: below A1 their fundamental turns to mud, unlike an 808 or a synth sub. */
+const ELECTRIC_BASS = /^(bass|fp-electric-bass|swagbass|growlybass|babyblue-bass|ergo-bass|gm-fretless-bass|gm-slap-bass)$/;
+const A1 = 33;
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+/** Groups events whose onsets lie within STRUM_TICKS of the group's first onset. */
+function onsetGroups(events: SongEvent[]): SongEvent[][] {
+  const sorted = [...events].sort((a, b) => a.t - b.t);
+  const out: SongEvent[][] = [];
+  for (const e of sorted) {
+    const g = out[out.length - 1];
+    if (g && e.t - g[0].t <= STRUM_TICKS) g.push(e);
+    else out.push([e]);
+  }
+  return out;
+}
+
+/**
+ * Assigns roles: pad/drum channels are drums; chord-sample instruments are chords; the vocal melody
+ * channel and channels named like a role take that role; the rest by register and polyphony.
+ */
 export function classifyChannels(infos: ChannelInfo[], events: Record<string, SongEvent[]>): Record<string, TrackRole> {
   const roles: Record<string, TrackRole> = {};
-  const pitched: { id: string; avg: number; poly: number }[] = [];
+  const pitched: { id: string; avg: number; poly: number; pitches: number; n: number }[] = [];
   for (const c of infos) {
     const ev = events[c.id] ?? [];
     if (!ev.length) continue;
     if (c.pad || c.drum) { roles[c.id] = 'drums'; continue; }
-    const starts = new Map<number, number>();
-    for (const e of ev) starts.set(e.t, (starts.get(e.t) ?? 0) + 1);
-    pitched.push({ id: c.id, avg: mean(ev.map((e) => e.midi)), poly: ev.length / starts.size });
+    if (c.instrument && CHORD_INSTRUMENTS.has(c.instrument)) { roles[c.id] = 'chords'; continue; }
+    if (MELODY_NAME.test(c.name) || LEAD_NAME.test(c.name)) { roles[c.id] = 'lead'; continue; }
+    if (BASS_NAME.test(c.name)) { roles[c.id] = 'bass'; continue; }
+    if (CHORD_NAME.test(c.name)) { roles[c.id] = 'chords'; continue; }
+    pitched.push({ id: c.id, avg: mean(ev.map((e) => e.midi)), poly: ev.length / onsetGroups(ev).length, pitches: new Set(ev.map((e) => e.midi)).size, n: ev.length });
   }
-  if (!pitched.length) return roles;
-  const chords = pitched.filter((p) => p.poly >= 2.3).sort((a, b) => b.poly - a.poly);
-  for (const c of chords) roles[c.id] = 'chords';
+  const has = (r: TrackRole) => Object.values(roles).includes(r);
+  for (const c of pitched.filter((p) => p.poly >= 1.8)) roles[c.id] = 'chords';
   const mono = pitched.filter((p) => !roles[p.id]);
   const low = [...mono].sort((a, b) => a.avg - b.avg)[0];
-  if (low && low.avg < 52) roles[low.id] = 'bass';
-  const high = mono.filter((p) => !roles[p.id]).sort((a, b) => b.avg - a.avg)[0];
-  if (high) roles[high.id] = 'lead';
+  if (low && low.avg < 52 && !has('bass')) roles[low.id] = 'bass';
+  // The lead is the highest line that actually moves (a siren or a drone on one pitch is not a melody).
+  const rest = mono.filter((p) => !roles[p.id]).sort((a, b) => b.avg - a.avg);
+  const high = rest.find((p) => p.n >= 8 && p.pitches >= 3) ?? rest[0];
+  if (high && !has('lead')) roles[high.id] = 'lead';
   for (const p of pitched) roles[p.id] ??= 'other';
   return roles;
 }
@@ -101,13 +136,18 @@ export function flattenSong(p: Project, infos: ChannelInfo[], patternTicks: (id:
     else if (last && patternOnly) last.bars++;
     else sections.push({ name: name(s), startBar: b + 1, bars: 1, signature: s });
   });
+  infos = infos.map((c) => (c.instrument ? c : { ...c, instrument: chan.get(c.id)?.instrumentId }));
   const roles = classifyChannels(infos, events);
+  let at = 1;
+  const brief: BriefSection[] = (p.songBrief?.form.sections ?? []).map((s) => { const x = { name: s.name, startBar: at, bars: s.bars, energy: s.energy }; at += s.bars; return x; });
   const automation = p.playlist.clips.filter((c) => c.kind === 'automation' && !c.mute).map((c) => [c.start, c.start + c.length] as [number, number]);
   return {
-    barTicks, bars, sections, automation, patternOnly,
-    channels: infos.filter((c) => events[c.id]?.length).map((c) => ({ id: c.id, name: c.name, role: roles[c.id] ?? 'other', events: events[c.id].sort((a, b) => a.t - b.t || a.midi - b.midi) })),
+    barTicks, bars, sections, automation, patternOnly, brief,
+    channels: infos.filter((c) => events[c.id]?.length).map((c) => ({ id: c.id, name: c.name, role: roles[c.id] ?? 'other', events: events[c.id].sort((a, b) => a.t - b.t || a.midi - b.midi), ...(c.instrument ? { instrument: c.instrument } : {}) })),
   };
 }
+
+export interface EnergyPoint { name: string; energy: number; density: number }
 
 export interface SongMetrics {
   bars: number;
@@ -125,6 +165,12 @@ export interface SongMetrics {
   syncopation: Record<string, number>;
   velocityStd: Record<string, number>;
   missingTransitions: number[];
+  /** Brief sections whose note density does not follow their energy (higher energy, not denser). */
+  energyMismatches: { low: EnergyPoint; high: EnergyPoint[] }[];
+  /** The song stops in the middle of its groove: no final hit, no thinning, no fade in the last bar. */
+  noEnding: { section: string } | null;
+  /** Electric bass channels whose median note lies below A1. */
+  lowBass: { channel: string; median: number }[];
 }
 
 /** Content fingerprint of one bar over all channels (relative positions, pitches, rounded velocity). */
@@ -153,7 +199,7 @@ export function measureSong(song: FlatSong): SongMetrics {
     return { name: s.name, startBar: s.startBar, bars: s.bars, notesPerBar: Math.round((allEvents.filter((e) => e.t >= t0 && e.t < t1).length / s.bars) * 10) / 10 };
   });
 
-  const lead = song.channels.find((c) => c.role === 'lead');
+  const lead = song.channels.find((c) => c.role === 'lead' && MELODY_NAME.test(c.name)) ?? song.channels.find((c) => c.role === 'lead');
   let melody: SongMetrics['melody'] = null;
   let chordToneShare: number | null = null;
   if (lead && lead.events.length >= 4) {
@@ -211,13 +257,7 @@ export function measureSong(song: FlatSong): SongMetrics {
   let lowChordMud = 0;
   const chordNames = new Set<string>();
   for (const c of song.channels.filter((x) => x.role === 'chords')) {
-    const byOnset = new Map<number, number[]>();
-    for (const e of c.events) {
-      const arr = byOnset.get(e.t) ?? [];
-      arr.push(e.midi);
-      byOnset.set(e.t, arr);
-    }
-    for (const midis of byOnset.values()) {
+    for (const midis of onsetGroups(c.events).map((g) => g.map((e) => e.midi))) {
       if (midis.length < 2) continue;
       const sorted = [...midis].sort((a, b) => a - b);
       if (sorted[0] < 48 && sorted[1] - sorted[0] < 7) lowChordMud++;
@@ -239,7 +279,43 @@ export function measureSong(song: FlatSong): SongMetrics {
       if (!auto && !lastBarDiffers && !silenceBefore) missingTransitions.push(s.startBar);
     }
   }
-  return { bars, sections, change8, longestStatic: longest, melody, chordToneShare, lowChordMud, uniqueChords, syncopation, velocityStd, missingTransitions };
+  const density = (startBar: number, n: number) => {
+    const t0 = (startBar - 1) * barTicks, t1 = t0 + n * barTicks;
+    return Math.round((allEvents.filter((e) => e.t >= t0 && e.t < t1).length / Math.max(1, n)) * 10) / 10;
+  };
+  const energyMismatches: SongMetrics['energyMismatches'] = [];
+  const briefBars = song.brief.reduce((n, s) => n + s.bars, 0);
+  if (!song.patternOnly && song.brief.length >= 2 && bars >= briefBars * 0.75) {
+    const secs: EnergyPoint[] = song.brief.filter((s) => s.startBar <= bars).map((s) => ({ name: s.name, energy: s.energy, density: density(s.startBar, Math.min(s.bars, bars - s.startBar + 1)) }));
+    // A section planned at least 2 energy steps lower must be clearly sparser. Repeats of the same part are not compared.
+    for (const lo of secs) {
+      if (lo.density <= 0 || energyMismatches.some((m) => m.low.name === lo.name && m.low.energy === lo.energy)) continue;
+      const high = secs.filter((hi) => hi.name !== lo.name && hi.energy - lo.energy >= 2 && hi.density < lo.density * 1.15)
+        .filter((hi, i, xs) => xs.findIndex((x) => x.name === hi.name) === i);
+      if (high.length) energyMismatches.push({ low: lo, high });
+    }
+    energyMismatches.sort((a, b) => b.high.length - a.high.length);
+    energyMismatches.splice(3);
+  }
+
+  let noEnding: SongMetrics['noEnding'] = null;
+  if (!song.patternOnly && bars >= 8) {
+    const lastSec = song.brief.length && bars >= briefBars * 0.75 ? song.brief[song.brief.length - 1].name : song.sections[song.sections.length - 1]?.name ?? '';
+    const t0 = (bars - 1) * barTicks;
+    const last = allEvents.filter((e) => e.t >= t0);
+    const lateHalf = last.filter((e) => e.t >= t0 + barTicks / 2).length;
+    const before = density(Math.max(1, bars - 4), Math.min(4, bars - 1));
+    const faded = song.automation.some(([a, z]) => z > t0 - barTicks && a < t0 + barTicks);
+    if (lateHalf > 0 && last.length > before * 0.5 && !faded) noEnding = { section: lastSec };
+  }
+  const lowBass: SongMetrics['lowBass'] = [];
+  for (const c of song.channels) {
+    if (!c.instrument || !ELECTRIC_BASS.test(c.instrument) || c.events.length < 4) continue;
+    const sorted = c.events.map((e) => e.midi).sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    if (median < A1) lowBass.push({ channel: c.name, median });
+  }
+  return { bars, sections, change8, longestStatic: longest, melody, chordToneShare, lowChordMud, uniqueChords, syncopation, velocityStd, missingTransitions, energyMismatches, noEnding, lowBass };
 }
 
 /** Highest note per onset: the melody line of a channel that may play chords. */
@@ -261,6 +337,11 @@ export function songHints(m: SongMetrics, song: FlatSong): string[] {
     const d = m.sections.map((s) => s.notesPerBar).filter((x) => x > 0);
     if (d.length >= 3 && Math.max(...d) / Math.max(0.1, Math.min(...d)) < 1.3) out.push('Alle Teile sind etwa gleich dicht. Die Strophe ausdünnen oder den Chorus/Drop dichter machen, damit eine Energiekurve entsteht.');
   }
+  for (const x of m.energyMismatches) {
+    const hi = x.high.map((h) => `${h.name} (Energie ${h.energy}, ${h.density})`).join(', ');
+    out.push(`Die Dichte folgt nicht der Energie aus dem Brief: ${x.low.name} (Energie ${x.low.energy}) hat ${x.low.density} Noten pro Takt, nicht klar weniger als ${hi}. ${x.low.name} ausdünnen (Hats in Achteln, Gitarre gedämpft oder seltener, Bass länger, ein Instrument raus) oder ${x.high.map((h) => h.name).join(' und ')} dichter machen (16tel-Hats, offene Akkorde, zusätzliche Stimme, Crash).`);
+  }
+  if (m.noEnding) out.push(`Der Song hört mitten im Groove auf${m.noEnding.section ? ` (${m.noEnding.section})` : ''}: kein Schlussschlag, kein Ausdünnen, kein Fade. Im letzten Takt einen Schlussakkord mit Crash auf der Eins setzen und danach Stille, oder die letzten Takte ausdünnen bzw. per Automation ausblenden.`);
   const mel = m.melody;
   if (mel) {
     if (mel.range < 5) out.push(`Die Melodie in ${mel.channel} bewegt sich nur über ${mel.range} Halbtöne. Für eine Hook eine Spanne von etwa einer Oktave anpeilen, mit einem klaren Gipfelton.`);
@@ -270,6 +351,7 @@ export function songHints(m: SongMetrics, song: FlatSong): string[] {
     if (mel.leaps === 0 && mel.range >= 3) out.push('Die Melodie hat keinen einzigen Sprung. Ein Quart- oder Sextsprung auf dem Gipfelton macht die Hook merkbarer.');
     if (mel.restShare < 0.08) out.push(`Die Melodie in ${mel.channel} hat kaum Pausen (${pct(mel.restShare)} Atemraum). Kurze Phrasen-Pausen (mind. ein Vierteltakt) lassen die Hook atmen.`);
   }
+  for (const b of m.lowBass) out.push(`${b.channel} liegt sehr tief: die mittlere Note ist ${NOTE_NAMES[b.median % 12]}${Math.floor(b.median / 12) - 1}, unter A1. Ein gespielter E-Bass klingt dort matschig und geht auf kleinen Boxen verloren. Die Linie eine Oktave höher legen (apply_music_tool transpose, semitones 12) oder make_bassline mit register "mid" neu schreiben.`);
   if (m.lowChordMud > 0) out.push(`${m.lowChordMud} Akkord-Einsätze haben enge Intervalle (kleiner als eine Quinte) unter C3. Voicing höher legen (octave 4, voicing "open" oder "rootless"), damit der Bassbereich klar bleibt.`);
   if (m.chordToneShare !== null) {
     if (m.chordToneShare < 0.5) out.push(`Nur ${pct(m.chordToneShare)} der Melodietöne auf Zählzeiten sind Akkordtöne. Auf betonten Schlägen öfter Akkordtöne treffen, Spannungstöne auf leichte Zeiten legen.`);
@@ -299,6 +381,8 @@ export function formatSongAnalysis(m: SongMetrics, song: FlatSong): string {
     Object.keys(m.syncopation).length ? `Synkopen (Anteil Einsätze neben den Vierteln): ${Object.entries(m.syncopation).map(([k, v]) => `${k} ${pct(v)}`).join(', ')}` : '',
     Object.keys(m.velocityStd).length ? `Velocity-Streuung: ${Object.entries(m.velocityStd).map(([k, v]) => `${k} ${r(v)}`).join(', ')}` : '',
     m.missingTransitions.length ? `Übergänge fehlen vor Takt ${m.missingTransitions.join(', ')}` : '',
+    m.energyMismatches.length ? `Energiekurve laut Brief nicht getroffen: ${m.energyMismatches.map((x) => `${x.low.name} (E ${x.low.energy}, ${x.low.density}/Takt) nicht dünner als ${x.high.map((h) => `${h.name} (E ${h.energy}, ${h.density}/Takt)`).join(', ')}`).join('; ')}` : '',
+    m.noEnding ? 'Schluss: kein Ende (der letzte Takt läuft einfach weiter)' : '',
     'Hinweise:',
     ...songHints(m, song).map((h) => `- ${h}`),
   ];

@@ -7,7 +7,7 @@ Quelle: https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/
 Download: https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf2 (SHA-256 ee51d2c4b1525e70f19a45909c4fd7a2e26d91d115fa89dbf5a6bc413d8b9bf3)
 Lizenz: MIT License (MIT), https://opensource.org/license/mit, Lizenztext in LICENSE
 Namensnennung: „MuseScore General SoundFont“ von S. Christian Collins, nach FluidR3 von Frank Wen und FluidR3Mono von Michael Cowgill, FluidR3 (original version) by Frank Wen Copyright (c) 2000-02; Mono conversion (FluidR3Mono) by Michael Cowgill Copyright (c) 2014-17; Adaptation for MuseScore_General.sf2 by S. Christian Collins Copyright (c) 2018-19; Temple Blocks instrument provided by Ethan Winer Copyright (c) 2002; Drumline Cymbals provided by Michael Schorsch Copyright (c) 2016; Copyright (c) 2000-2002, 2008 Frank Wen; Mono version: Copyright (c) 2014-16 Michael Cowgill, https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/, lizenziert unter MIT (https://opensource.org/license/mit). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
-Stand: 2026-11-28
+Stand: 2026-11-29
 
 Verändert: auf Stützpunkte reduziert, 44,1 kHz/16 Bit, getrimmt, gekürzt mit Ausblende, Pegel angeglichen, mit überblendeter Sustain-Schleife (Schleifenpunkte in instruments/sampled/maps).
 

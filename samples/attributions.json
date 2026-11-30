@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-28",
+  "generated": "2026-11-29",
   "changes": "auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife",
   "libraries": [
     {
@@ -25,6 +25,37 @@
         {
           "id": "drs-drums",
           "title": "Schlagzeug (DRSKit)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "headroom-piano",
+      "name": "Headroom Piano",
+      "author": "Bengt Nilsson (SFZ-Umsetzung: kinwie)",
+      "copyright": null,
+      "license": "CC-BY-4.0",
+      "licenseName": "Creative Commons Namensnennung 4.0 International",
+      "licenseShort": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "attributionRequired": true,
+      "attribution": "„Headroom Piano“ von Bengt Nilsson (SFZ-Umsetzung: kinwie), https://github.com/sfzinstruments/BengtNilsson.HeadroomPiano, lizenziert unter CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Ein Yamaha-C3-Flügel, ursprünglich für Kontakt aufgenommen, mit zwei Mikrofonpositionen (nah und Decca-Tree) und fünf Anschlagstärken. Laut Readme mit Erlaubnis des Autors als SFZ veröffentlicht, solange der Name des Instruments erhalten bleibt.",
+      "url": "https://github.com/sfzinstruments/BengtNilsson.HeadroomPiano",
+      "source": "https://github.com/sfzinstruments/BengtNilsson.HeadroomPiano",
+      "sourceType": "github",
+      "licenseRepository": null,
+      "commit": "2a7df3f7252227a3484202c1d61bc1bfe352a971",
+      "sha256": null,
+      "licenseFile": "samples/headroom-piano/LICENSE",
+      "instruments": [
+        {
+          "id": "headroom-piano",
+          "title": "Flügel intim (Headroom)"
+        },
+        {
+          "id": "felt-piano",
+          "title": "Klavier weich (Filz)"
         }
       ],
       "modified": true
@@ -87,6 +118,33 @@
         {
           "id": "mtg-baritone-sax",
           "title": "Baritonsaxophon (MTG)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "jon-s-acoustic-guitar",
+      "name": "Acoustic Guitar for sfz or soundfont",
+      "author": "jon_s (Freesound)",
+      "copyright": null,
+      "license": "CC-BY-3.0",
+      "licenseName": "Creative Commons Namensnennung 3.0 Unported",
+      "licenseShort": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "attributionRequired": true,
+      "attribution": "„Acoustic Guitar for sfz or soundfont“ von jon_s, https://freesound.org/people/jon_s/packs/33427/, lizenziert unter CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Geschlagene Akkorde einer Stahlsaiten-Akustikgitarre ohne Terz (Grundton, Quinte, Oktave) auf D, A und F, abwärts kräftig und leise sowie aufwärts. Verwendet sind die öffentlichen HQ-Vorschauen (MP3) von Freesound, die Originaldateien gibt es dort nach Anmeldung. Jede Aufnahme steht laut ihrer Seite unter CC BY 3.0.",
+      "url": "https://freesound.org/people/jon_s/packs/33427/",
+      "source": "9 Einzeldateien von cdn.freesound.org",
+      "sourceType": "files",
+      "licenseRepository": null,
+      "commit": null,
+      "sha256": null,
+      "licenseFile": "samples/strum-guitar/LICENSE",
+      "instruments": [
+        {
+          "id": "strum-guitar",
+          "title": "Akustikgitarre geschlagen"
         }
       ],
       "modified": true
@@ -493,6 +551,33 @@
         {
           "id": "body-percussion",
           "title": "Körperpercussion"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "remsky-tape-noise",
+      "name": "Cassette Tape Noise - Maxell UR90",
+      "author": "remsky (Renoise-Community)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Cassette Tape Noise - Maxell UR90“ von remsky (Renoise-Community), https://files.renoise.com/forum/downloads/Instruments/Remsky-Cassette_Tape_Noise_-_Maxell_UR90/, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Reines Bandrauschen einer leeren Maxell-UR90-Kassette, aufgenommen auf einem Yamaha-MT100II-Vierspurgerät in 96 kHz, Stereo. Lizenz laut LICENSE.txt und description.html im Ordner: „CC0, Public Domain“. Die Marken gehören ihren Inhabern, es besteht keine Verbindung zu ihnen.",
+      "url": "https://files.renoise.com/forum/downloads/Instruments/Remsky-Cassette_Tape_Noise_-_Maxell_UR90/",
+      "source": "https://files.renoise.com/forum/downloads/Instruments/Remsky-Cassette_Tape_Noise_-_Maxell_UR90/NOISE-Cassette-Maxell-UR-90-IEC-TYPE-I-NORMAL-EQ-120u-Renoise.xrni",
+      "sourceType": "url",
+      "licenseRepository": null,
+      "commit": null,
+      "sha256": "a919910b0e7dd36e8f37b2b8e17ab1bc695ed1e028ba9c376ed8985aa2009d47",
+      "licenseFile": "samples/tape-hiss/LICENSE",
+      "instruments": [
+        {
+          "id": "tape-hiss",
+          "title": "Bandrauschen"
         }
       ],
       "modified": true
@@ -1443,6 +1528,53 @@
       "modified": true
     },
     {
+      "id": "freesound-cc0-pop",
+      "name": "Freesound CC0-Auswahl (Stimmen, Crowd, Foley, Vinyl)",
+      "author": "Freesound-Nutzer Artmasterrich, leonschi13, ecfike, DrFortyseven, Reitanna, Rocotilos, e.noodle, WelvynZPorterSamples, khenshom, Jace, letztergeist, ShangusBurger (GameSoundCon 2024 Walla, Leitung Shane Vincent), jacksonacademyashmore, guitarguy1985, LilMati, AlaskaRobotics, Lunardrive, Lightnessko, Ayavaron, razrox, KenRT, 110110010, twohoursago, TheMikirog, hullum, Zott820, SoundCollectah, veezay, hello_flowers",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Freesound CC0-Auswahl (Stimmen, Crowd, Foley, Vinyl)“ von Freesound-Nutzer Artmasterrich, leonschi13, ecfike, DrFortyseven, Reitanna, Rocotilos, e.noodle, WelvynZPorterSamples, khenshom, Jace, letztergeist, ShangusBurger (GameSoundCon 2024 Walla, Leitung Shane Vincent), jacksonacademyashmore, guitarguy1985, LilMati, AlaskaRobotics, Lunardrive, Lightnessko, Ayavaron, razrox, KenRT, 110110010, twohoursago, TheMikirog, hullum, Zott820, SoundCollectah, veezay, hello_flowers, https://freesound.org/, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Einzelne Aufnahmen von Freesound, jede laut ihrer Seite unter CC0 (beim Bauen erneut geprüft). Verwendet sind die öffentlichen HQ-Vorschauen (MP3). Die Seite jeder Aufnahme steht in ui/libraries/pop.mjs und in docs/<id>.md. Die gesungenen Vokale und die Crowd-Rufe stammen aus den Walla-Aufnahmen der GameSoundCon 2024 (Regie und Aufnahme Shane Vincent, rund 40 Sprecherinnen und Sprecher).",
+      "url": "https://freesound.org/",
+      "source": "40 Einzeldateien von cdn.freesound.org",
+      "sourceType": "files",
+      "licenseRepository": null,
+      "commit": null,
+      "sha256": null,
+      "licenseFile": "samples/crowd-choir-ah/LICENSE",
+      "instruments": [
+        {
+          "id": "crowd-choir-ah",
+          "title": "Gruppenchor Aah"
+        },
+        {
+          "id": "crowd-choir-oh",
+          "title": "Gruppenchor Ooh"
+        },
+        {
+          "id": "vocal-chops",
+          "title": "Vocal-Shots"
+        },
+        {
+          "id": "crowd-shouts",
+          "title": "Crowd & Rufe"
+        },
+        {
+          "id": "foley-kit",
+          "title": "Foley-Kit (Alltagsgeräusche)"
+        },
+        {
+          "id": "vinyl-crackle",
+          "title": "Vinylknistern"
+        }
+      ],
+      "modified": true
+    },
+    {
       "id": "ganjo",
       "name": "Ganjo",
       "author": "itsclipping",
@@ -2219,6 +2351,33 @@
       "modified": true
     },
     {
+      "id": "carbonthief-power-chords",
+      "name": "Power Chords Std DI",
+      "author": "Carbonthief (Renoise-Community)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„Power Chords Std DI“ von Carbonthief (Renoise-Community), https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Power_Chords_Std_DI/, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Powerchords einer E-Gitarre in Standardstimmung, direkt aufgenommen (DI), gedämpft und ausklingend, jeder Akkord zweimal eingespielt für links und rechts. Lizenz laut LICENSE.txt und description.html im Ordner: „CC0, Public Domain“.",
+      "url": "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Power_Chords_Std_DI/",
+      "source": "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Power_Chords_Std_DI/Power%20Chords%20Std%20DI.xrni",
+      "sourceType": "url",
+      "licenseRepository": null,
+      "commit": null,
+      "sha256": "c67d5e586e9129c4da38ea9549a6c570a6c0594752068125675583779512b862",
+      "licenseFile": "samples/power-chords-di/LICENSE",
+      "instruments": [
+        {
+          "id": "power-chords-di",
+          "title": "E-Gitarre Powerchords (DI)"
+        }
+      ],
+      "modified": true
+    },
+    {
       "id": "sonic-pi-samples",
       "name": "Sonic Pi Samples (etc/samples)",
       "author": "Sonic Pi (Sam Aaron und Mitwirkende), Aufnahmen von Freesound-Nutzern",
@@ -2245,6 +2404,64 @@
         {
           "id": "glitch-perc",
           "title": "Glitch-Percussion"
+        },
+        {
+          "id": "boom-bap-kit",
+          "title": "Boom-Bap-Kit (staubig)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "robohymn-strat-major",
+      "name": "strat major chords, variable strum",
+      "author": "robohymn (Renoise-Community)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„strat major chords, variable strum“ von robohymn (Renoise-Community), https://files.renoise.com/forum/downloads/Instruments/Robohymn-strat_major_chords,_variable_strum/, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Dur-Akkorde einer Stratocaster-artigen E-Gitarre mit Single-Coil-Tonabnehmern, direkt ins Pult aufgenommen (DI, ohne Verstärker), zwölf Grundtöne in drei Anschlagsgeschwindigkeiten und als kurzer Schlag. Lizenz laut LICENSE.txt und description.html im Ordner: „CC0, Public Domain“.",
+      "url": "https://files.renoise.com/forum/downloads/Instruments/Robohymn-strat_major_chords,_variable_strum/",
+      "source": "https://files.renoise.com/forum/downloads/Instruments/Robohymn-strat_major_chords%2C_variable_strum/quiet%20strat%20chords%20%28maj%29.xrni",
+      "sourceType": "url",
+      "licenseRepository": null,
+      "commit": null,
+      "sha256": "efe22d3ba1b7208769082222e1cb5b50b81fd9858a52d0eff8bee42265e2cdfd",
+      "licenseFile": "samples/strat-chords-major/LICENSE",
+      "instruments": [
+        {
+          "id": "strat-chords-major",
+          "title": "E-Gitarre Dur-Akkorde (DI)"
+        }
+      ],
+      "modified": true
+    },
+    {
+      "id": "robohymn-strat-minor",
+      "name": "strat minor chords, variable strum",
+      "author": "robohymn (Renoise-Community)",
+      "copyright": null,
+      "license": "CC0-1.0",
+      "licenseName": "CC0 1.0 Universal",
+      "licenseShort": "CC0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attributionRequired": false,
+      "attribution": "„strat minor chords, variable strum“ von robohymn (Renoise-Community), https://files.renoise.com/forum/downloads/Instruments/Robohymn-strat_minor_chords,_variable_strum/, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.",
+      "note": "Moll-Akkorde derselben DI-aufgenommenen Single-Coil-Gitarre wie die Dur-Akkorde. Lizenz laut LICENSE.txt und description.html im Ordner: „CC0, Public Domain“.",
+      "url": "https://files.renoise.com/forum/downloads/Instruments/Robohymn-strat_minor_chords,_variable_strum/",
+      "source": "https://files.renoise.com/forum/downloads/Instruments/Robohymn-strat_minor_chords%2C_variable_strum/quiet%20strat%20chords%20%28min%29.xrni",
+      "sourceType": "url",
+      "licenseRepository": null,
+      "commit": null,
+      "sha256": "9ed5dcbee95561757a163463e97ee7098fbf345c25d7e2b4907342d03d8398c2",
+      "licenseFile": "samples/strat-chords-minor/LICENSE",
+      "instruments": [
+        {
+          "id": "strat-chords-minor",
+          "title": "E-Gitarre Moll-Akkorde (DI)"
         }
       ],
       "modified": true

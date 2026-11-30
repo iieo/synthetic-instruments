@@ -15,6 +15,7 @@ export const bitcrusherFx: FxDefinition = {
     { name: '12 Bit Sampler', params: { bits: 12, downsample: 2 } },
     { name: '8 Bit Konsole', params: { bits: 8, downsample: 4 } },
     { name: 'Telefon', params: { bits: 6, downsample: 6 } },
+    { name: 'Lo-Fi Hauch', params: { bits: 10, downsample: 2.5 } },
     { name: 'Zerstört', params: { bits: 3, downsample: 20 } },
   ],
   prepare: prepareWorklet('bitcrusher'),

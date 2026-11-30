@@ -8,6 +8,7 @@ import { useStudio } from '@/lib/store';
 import { useSession } from '@/lib/store/session';
 import { useWindows } from '../shell/windows';
 import { clipboardOrigin, copyClips, hasClipboard, pasteClips } from './clipboard';
+import { useRollContext } from '../pianoroll/context';
 import { usePlaylistView } from './view';
 
 /** Editing commands of the playlist, shared by the keyboard handler and the context menus. */
@@ -145,19 +146,49 @@ export function placePattern(patternId: Id, start: number, track: number) {
   });
 }
 
-/** Opens a pattern in the Piano Roll (with a channel that has notes in it) or in the Channel Rack. */
-export function openPattern(patternId: Id, where: 'pianoRoll' | 'channelRack') {
+/**
+ * The channel a pattern clip stands for: its only channel with content, else the channel named like the
+ * clip's track, else the selected one if it has content, else the first with notes, else the first with steps.
+ */
+export function pickPatternChannel(patternId: Id, trackId?: Id): Id | null {
+  const p = project();
+  const pat = p.patterns.find((x) => x.id === patternId);
+  if (!pat) return null;
+  const notes = (cid: Id) => (pat.data[cid]?.notes.length ?? 0) > 0;
+  const used = p.channels.filter((c) => notes(c.id) || pat.data[c.id]?.steps.some((s) => s.on));
+  if (used.length <= 1) return used[0]?.id ?? null;
+  const norm = (s: string) => s.trim().toLowerCase();
+  const track = trackId ? p.playlist.tracks.find((t) => t.id === trackId) : undefined;
+  const byTrack = track && used.find((c) => norm(c.name) === norm(track.name));
+  if (byTrack) return byTrack.id;
+  const sel = useSession.getState().selectedChannelId;
+  if (sel && used.some((c) => c.id === sel)) return sel;
+  return (used.find((c) => notes(c.id)) ?? used[0]).id;
+}
+
+/**
+ * Opens a pattern in the Piano Roll or the Channel Rack. 'auto' (double click on a clip) picks the
+ * channel the clip stands for and opens the Piano Roll if that channel has notes, else the Channel Rack.
+ */
+export function openPattern(patternId: Id, where: 'pianoRoll' | 'channelRack' | 'auto', from?: { clipId?: Id; trackId?: Id }) {
   const ses = useSession.getState();
   ses.setCurrentPattern(patternId);
-  if (where === 'pianoRoll') {
-    const p = project();
-    const pat = p.patterns.find((x) => x.id === patternId);
-    const hasNotes = (cid: Id) => (pat?.data[cid]?.notes.length ?? 0) > 0;
-    if (!ses.selectedChannelId || !hasNotes(ses.selectedChannelId)) {
-      const first = p.channels.find((c) => hasNotes(c.id));
-      if (first) ses.selectChannel(first.id);
-    }
+  useRollContext.setState({ clipId: from?.clipId ?? null });
+  const pat = project().patterns.find((x) => x.id === patternId);
+  const hasNotes = (cid: Id | null) => !!cid && (pat?.data[cid]?.notes.length ?? 0) > 0;
+  const cid = pickPatternChannel(patternId, from?.trackId);
+  if (where === 'auto') {
+    if (cid) ses.selectChannel(cid);
+    if (hasNotes(cid)) useWindows.getState().open('pianoRoll');
+    else useWindows.getState().showMain('channelRack');
+    return;
   }
+  if (where === 'pianoRoll') {
+    if (!hasNotes(ses.selectedChannelId)) {
+      const pick = hasNotes(cid) ? cid : project().channels.find((c) => hasNotes(c.id))?.id;
+      if (pick) ses.selectChannel(pick);
+    }
+  } else if (cid) ses.selectChannel(cid);
   useWindows.getState().showMain(where);
 }
 

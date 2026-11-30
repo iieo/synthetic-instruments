@@ -6,7 +6,7 @@ Quelle: http://freepats.zenvoid.org/ElectricPiano/synthesized-piano.html
 Repository: https://github.com/freepats/fm-piano2 (Commit 2e1241f5db3ff6b938b1645a2f2f82f7e510c708)
 Lizenz: CC0 1.0 Universal (CC0-1.0), https://creativecommons.org/publicdomain/zero/1.0/, Lizenztext in LICENSE
 Namensnennung (freiwillig): „FreePats FM Synthesized Piano #2“ von Roberto (FreePats), http://freepats.zenvoid.org/ElectricPiano/synthesized-piano.html, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
-Stand: 2026-11-28
+Stand: 2026-11-29
 
 Verändert: auf Stützpunkte reduziert, 44,1 kHz/16 Bit, getrimmt, gekürzt mit Ausblende, Pegel angeglichen.
 

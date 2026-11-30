@@ -6,7 +6,7 @@ Quelle: https://github.com/sfzinstruments/Osiris_Piano
 Repository: https://github.com/sfzinstruments/Osiris_Piano (Commit 18c6afccb60cff458edbf7c394571783e074e1e9)
 Lizenz: CC0 1.0 Universal (CC0-1.0), https://creativecommons.org/publicdomain/zero/1.0/, Lizenztext in LICENSE
 Namensnennung (freiwillig): „Osiris Piano“ von Versilian Studios und Karoryfer Samples, https://github.com/sfzinstruments/Osiris_Piano, lizenziert unter CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Verändert: auf wenige Stützpunkte reduziert, nach 44,1 kHz/16 Bit gewandelt, Stille am Anfang entfernt, gekürzt mit Ausblende, Pegel angeglichen, bei gehaltenen Tönen eine überblendete Schleife.
-Stand: 2026-11-28
+Stand: 2026-11-29
 
 Verändert: auf Stützpunkte reduziert, 44,1 kHz/16 Bit, getrimmt, gekürzt mit Ausblende, Pegel angeglichen.
 

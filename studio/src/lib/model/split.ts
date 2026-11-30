@@ -1,3 +1,4 @@
+import { produce } from 'immer';
 import { createPlaylistTrack, emptyStep, newId } from './defaults';
 import { patternLengthTicks } from './time';
 import { TICKS_PER_STEP, type Channel, type Id, type Pattern, type PatternChannelData, type PatternClip, type PlaylistTrack, type Project } from './types';
@@ -82,7 +83,10 @@ export function splitClipsByChannel(p: Project, clipIds?: Id[]): SplitReport {
     // Plain copies, not structuredClone: `pat` may be an immer draft.
     const src = pat.data[ch.id];
     const data: PatternChannelData = { steps: src.steps.map((x) => ({ ...x })), notes: src.notes.map((n) => ({ ...n, id: newId('n') })) };
-    const sub: Pattern = { id: newId('pat'), name: splitPatternName(pat.name, ch.name), color: ch.color, stepCount: pat.stepCount, data: { [ch.id]: data } };
+    const sub: Pattern = {
+      id: newId('pat'), name: splitPatternName(pat.name, ch.name), color: ch.color, stepCount: pat.stepCount, data: { [ch.id]: data },
+      splitOf: { pattern: pat.id, channel: ch.id },
+    };
     // Notes of other channels may make the original longer; the copy keeps that length so repeats stay in time.
     const len = patternLengthTicks(pat, p.timeSig);
     if (patternLengthTicks(sub, p.timeSig) < len) {
@@ -92,8 +96,10 @@ export function splitClipsByChannel(p: Project, clipIds?: Id[]): SplitReport {
     const sig = signature(sub, ch.id);
     const same = p.patterns.find((x) => x.name.startsWith(sub.name) && signature(x, ch.id) === sig && patternLengthTicks(x, p.timeSig) === len);
     let id: Id;
-    if (same) id = same.id;
-    else {
+    if (same) {
+      id = same.id;
+      same.splitOf ??= { pattern: pat.id, channel: ch.id };
+    } else {
       const names = new Set(p.patterns.map((x) => x.name));
       for (let n = 2; names.has(sub.name); n++) sub.name = `${splitPatternName(pat.name, ch.name)} ${n}`;
       p.patterns.push(sub);
@@ -135,4 +141,114 @@ export function splitClipsByChannel(p: Project, clipIds?: Id[]): SplitReport {
   if (replaced.size) p.playlist.clips = [...p.playlist.clips.filter((c) => !replaced.has(c.id)), ...added];
   report.sources = work.length;
   return report;
+}
+
+const cloneData = (d: PatternChannelData, steps: number): PatternChannelData => {
+  const out = { steps: d.steps.slice(0, steps).map((x) => ({ ...x })), notes: d.notes.map((n) => ({ ...n })) };
+  while (out.steps.length < steps) out.steps.push(emptyStep());
+  return out;
+};
+
+/** The split copies of `sourceId`, optionally only those of one channel. */
+export const splitCopiesOf = (p: Project, sourceId: Id, channelId?: Id) =>
+  p.patterns.filter((x) => x.splitOf?.pattern === sourceId && (!channelId || x.splitOf.channel === channelId));
+
+/**
+ * Keeps split copies and their source pattern in sync after an edit (`prev` -> `next`). When a source
+ * pattern changed, its channel data goes into the copies of that channel; when only a copy changed, its data
+ * goes back into the source and the sibling copies. A channel that gets content in a source whose copies are
+ * in the playlist gets its own copy and clips at the same places, so edits to "Chorus" always reach the song.
+ * Copies keep the source's length, so repeats stay in time. Returns `next` unchanged when nothing applies.
+ */
+export function syncSplitCopies(prev: Project, next: Project): Project {
+  if (prev.patterns === next.patterns) return next;
+  if (!next.patterns.some((x) => x.splitOf)) return next;
+  const before = new Map(prev.patterns.map((x) => [x.id, x]));
+  const byId = new Map(next.patterns.map((x) => [x.id, x]));
+  const jobs = new Map<string, { src: Id; ch: Id; from: Id }>();
+  const touched = new Set<Id>();
+  const fresh = new Map<Id, Id[]>();
+  const sources = new Set(next.patterns.flatMap((x) => (x.splitOf && byId.has(x.splitOf.pattern) ? [x.splitOf.pattern] : [])));
+  for (const srcId of sources) {
+    const src = byId.get(srcId)!;
+    const old = before.get(srcId);
+    const copies = splitCopiesOf(next, srcId);
+    if (old && old !== src) {
+      touched.add(srcId);
+      const have = new Set(copies.map((c) => c.splitOf!.channel));
+      for (const ch of have) if (old.data[ch] !== src.data[ch]) jobs.set(`${srcId}:${ch}`, { src: srcId, ch, from: srcId });
+      const added = Object.keys(src.data).filter((ch) => !have.has(ch) && hasContent(src.data[ch]) && !hasContent(old.data[ch]) && next.channels.some((c) => c.id === ch));
+      if (added.length) fresh.set(srcId, added);
+    }
+    for (const c of copies) {
+      const ch = c.splitOf!.channel;
+      const oldC = before.get(c.id);
+      if (jobs.has(`${srcId}:${ch}`) || !oldC || oldC === c || oldC.data[ch] === c.data[ch]) continue;
+      jobs.set(`${srcId}:${ch}`, { src: srcId, ch, from: c.id });
+      touched.add(srcId);
+    }
+  }
+  if (!jobs.size && !touched.size) return next;
+  return produce(next, (d) => {
+    const pat = (id: Id) => d.patterns.find((x) => x.id === id)!;
+    for (const { src: srcId, ch, from } of jobs.values()) {
+      const src = pat(srcId);
+      const win = byId.get(from)!.data[ch];
+      if (from !== srcId) {
+        const winSteps = byId.get(from)!.stepCount;
+        if (winSteps > src.stepCount) {
+          src.stepCount = winSteps;
+          for (const k of Object.keys(src.data)) while (src.data[k].steps.length < winSteps) src.data[k].steps.push(emptyStep());
+        }
+        if (win) src.data[ch] = cloneData(win, src.stepCount);
+        else delete src.data[ch];
+      }
+      for (const c of d.patterns) {
+        if (c.splitOf?.pattern !== srcId || c.splitOf.channel !== ch || c.id === from) continue;
+        if (win) c.data[ch] = cloneData(win, c.stepCount);
+        else delete c.data[ch];
+      }
+    }
+    for (const srcId of touched) {
+      const src = pat(srcId);
+      const len = patternLengthTicks(src as Pattern, d.timeSig);
+      for (const c of d.patterns) {
+        if (c.splitOf?.pattern !== srcId) continue;
+        c.stepCount = src.stepCount;
+        if (patternLengthTicks(c as Pattern, d.timeSig) < len) c.stepCount = Math.ceil(len / TICKS_PER_STEP);
+        for (const k of Object.keys(c.data)) {
+          const steps = c.data[k].steps;
+          while (steps.length < c.stepCount) steps.push(emptyStep());
+          steps.length = c.stepCount;
+        }
+      }
+    }
+    for (const [srcId, channels] of fresh) addCopyClips(d as Project, srcId, channels);
+  });
+}
+
+/** Clips for channels new in a split source: same places as the clips of its existing copies. */
+function addCopyClips(p: Project, srcId: Id, channels: Id[]) {
+  const copyIds = new Set(splitCopiesOf(p, srcId).map((x) => x.id));
+  const slots = new Map<string, PatternClip>();
+  for (const c of p.playlist.clips) {
+    if (c.kind !== 'pattern' || !copyIds.has(c.patternId)) continue;
+    const key = `${c.start}:${c.length}:${c.offset}`;
+    const known = slots.get(key);
+    if (!known) slots.set(key, c);
+    else if (known.mute && !c.mute) slots.set(key, c);
+  }
+  if (!slots.size) return;
+  // A temporary source clip per place, split like arrange does; clips for channels that already have copies are dropped.
+  const temp = [...slots.values()].map((c): PatternClip => ({
+    id: newId('clip'), kind: 'pattern', patternId: srcId, trackId: c.trackId, start: c.start, length: c.length, offset: c.offset, ...(c.mute ? { mute: true } : null),
+  }));
+  const knownPatterns = new Set(p.patterns.map((x) => x.id));
+  p.playlist.clips.push(...temp);
+  const report = splitClipsByChannel(p, temp.map((c) => c.id));
+  const keep = new Set(channels);
+  const drop = new Set(report.clips.filter((c) => !keep.has(c.channelId)).map((c) => c.clipId));
+  p.playlist.clips = p.playlist.clips.filter((c) => !drop.has(c.id));
+  const used = new Set(p.playlist.clips.flatMap((c) => (c.kind === 'pattern' ? [c.patternId] : [])));
+  p.patterns = p.patterns.filter((x) => knownPatterns.has(x.id) || used.has(x.id));
 }

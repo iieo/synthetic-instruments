@@ -177,8 +177,9 @@ export const BANDS: BandDef[] = [
   { id: 'sub', name: 'Sub', lo: 20, hi: 60 },
   { id: 'bass', name: 'Bass', lo: 60, hi: 250 },
   { id: 'lowmid', name: 'Low-Mid', lo: 250, hi: 1000 },
-  { id: 'mid', name: 'Mid', lo: 1000, hi: 4000 },
-  { id: 'presence', name: 'Presence', lo: 4000, hi: 8000 },
+  { id: 'mid', name: 'Mid', lo: 1000, hi: 2500 },
+  { id: 'highmid', name: 'High-Mid', lo: 2500, hi: 5000 },
+  { id: 'presence', name: 'Presence', lo: 5000, hi: 8000 },
   { id: 'air', name: 'Air', lo: 8000, hi: 24000 },
 ];
 
@@ -186,7 +187,38 @@ export const BANDS: BandDef[] = [
  * Rough share of each band in a finished modern pop/electronic mix, in dB of the total energy. A
  * spectrum falling about 2 dB per octave from the bass up; only deviations of several dB are reported.
  */
-export const BAND_REFERENCE: Record<string, number> = { sub: -7, bass: -4, lowmid: -6, mid: -10, presence: -17, air: -20 };
+export const BAND_REFERENCE: Record<string, number> = { sub: -7, bass: -4, lowmid: -6, mid: -11, highmid: -15, presence: -19, air: -20 };
+
+export const MIX_TARGETS = ['pop', 'rock', 'indie', 'hiphop', 'edm', 'acoustic', 'lofi'] as const;
+export type MixTarget = (typeof MIX_TARGETS)[number];
+
+/** Per genre, dB added to BAND_REFERENCE. Guitar music: more mids and 2.5 to 5 kHz bite, less sub; lofi: dark top. */
+export const TARGET_OFFSETS: Record<MixTarget, Partial<Record<string, number>>> = {
+  pop: {},
+  rock: { sub: -3, lowmid: 1.5, mid: 1.5, highmid: 2, presence: 1, air: -1 },
+  indie: { sub: -4, bass: -1, lowmid: 1.5, mid: 2, highmid: 2.5, presence: 1, air: -1 },
+  hiphop: { sub: 3, bass: 1.5, lowmid: -1, mid: -1, highmid: -1 },
+  edm: { sub: 2, bass: 1, lowmid: -1.5, mid: -1, presence: 1, air: 1.5 },
+  acoustic: { sub: -5, bass: -1, lowmid: 1, mid: 1, highmid: 1, presence: 1, air: 1 },
+  lofi: { bass: 1, lowmid: 2, highmid: -2, presence: -4, air: -6 },
+};
+
+export const bandReference = (target: MixTarget = 'pop', id: string) => BAND_REFERENCE[id] + (TARGET_OFFSETS[target][id] ?? 0);
+
+const GENRE_TARGET: Record<string, MixTarget> = {
+  pop: 'pop', funk: 'pop', synthwave: 'edm', chiptune: 'edm',
+  rock: 'rock', metal: 'rock', blues: 'rock', indie: 'indie',
+  trap: 'hiphop', 'boom-bap': 'hiphop', rnb: 'hiphop', reggaeton: 'hiphop', afrobeats: 'hiphop', reggae: 'hiphop',
+  house: 'edm', 'deep-house': 'edm', techno: 'edm', hardtechno: 'edm', dnb: 'edm', idm: 'edm', breakbeat: 'edm', hardstyle: 'edm', eurodance: 'edm',
+  jazz: 'acoustic', bossa: 'acoustic', folk: 'acoustic', world: 'acoustic', neoclassical: 'acoustic', cinematic: 'acoustic', ambient: 'acoustic',
+  lofi: 'lofi',
+};
+
+/** Mix target for a song-brief genre id; unknown genres get pop. `hint` (reference, mood) turns rock or pop into indie. */
+export function targetForGenre(genre: string | null | undefined, hint = ''): MixTarget {
+  const t = (genre && GENRE_TARGET[genre]) || 'pop';
+  return (t === 'rock' || t === 'pop') && /indie|garage|post-?punk/i.test(`${genre ?? ''} ${hint}`) ? 'indie' : t;
+}
 
 function fft(re: Float64Array, im: Float64Array) {
   const n = re.length;
@@ -263,6 +295,8 @@ export interface MixAnalysis {
    * than in BAND_REFERENCE, in dB (does not saturate when one band carries nearly everything).
    */
   bands: { id: string; name: string; db: number; deviation: number }[];
+  /** Genre profile the deviations refer to. */
+  target: MixTarget;
 }
 
 /** Level of a band against the sum of all other bands, from its share of the total (dB). */
@@ -273,7 +307,7 @@ const againstRest = (shareDb: number) => {
 
 const CLIP = 0.9999;
 
-export function analyzeAudio(channels: Float32Array[], sampleRate: number): MixAnalysis {
+export function analyzeAudio(channels: Float32Array[], sampleRate: number, target: MixTarget = 'pop'): MixAnalysis {
   const n = channels[0]?.length ?? 0;
   let peak = 0, sumSq = 0, clipped = 0;
   for (const c of channels) {
@@ -321,7 +355,8 @@ export function analyzeAudio(channels: Float32Array[], sampleRate: number): MixA
     correlation,
     width,
     clipped,
-    bands: bandLevels(mono, sampleRate).map((b) => ({ ...b, deviation: againstRest(b.db) - againstRest(BAND_REFERENCE[b.id]) })),
+    bands: bandLevels(mono, sampleRate).map((b) => ({ ...b, deviation: againstRest(b.db) - againstRest(bandReference(target, b.id)) })),
+    target,
   };
 }
 
@@ -331,7 +366,10 @@ const r1 = (x: number) => (Number.isFinite(x) ? (Math.round(x * 10) / 10).toFixe
 const r2 = (x: number) => (Math.round(x * 100) / 100).toFixed(2).replace('.', ',');
 
 export const STREAMING_TARGET = -14;
-const BAND_TOLERANCE = 6;
+/** From this deviation on a band is mentioned; above BAND_STRONG it counts as a clear problem. */
+const BAND_TOLERANCE = 4;
+const BAND_STRONG = 6;
+const MAX_BAND_NOTES = 4;
 
 /**
  * Short verdicts in German. `kind` 'mix' compares with streaming loudness and the reference spectrum;
@@ -356,14 +394,18 @@ export function assessMix(a: MixAnalysis, kind: 'mix' | 'track' = 'mix'): string
     if (a.width !== null && a.width < 0.01) out.push('Praktisch mono.');
   }
   if (kind === 'mix') {
-    // Only the strongest deviations: one dominant band makes every other band look thin as well.
-    const valid = a.bands.filter((b) => Number.isFinite(b.deviation));
-    const high = valid.filter((b) => b.deviation > BAND_TOLERANCE).sort((x, y) => y.deviation - x.deviation);
-    const low = valid.filter((b) => b.deviation < -BAND_TOLERANCE).sort((x, y) => x.deviation - y.deviation);
-    for (const b of [...high, ...low].slice(0, 2)) {
-      if (b.deviation > 0) out.push(`${b.name} dominiert um ${Math.round(b.deviation)} dB gegenüber dem Richtwert.`);
+    // Strongest deviations first, capped: one dominant band makes every other band look thin as well.
+    const flagged = a.bands
+      .filter((b) => Number.isFinite(b.deviation) && Math.abs(b.deviation) >= BAND_TOLERANCE)
+      .sort((x, y) => Math.abs(y.deviation) - Math.abs(x.deviation))
+      .slice(0, MAX_BAND_NOTES);
+    const ref = `Richtwert ${a.target}`;
+    for (const b of flagged) {
+      const d = Math.round(Math.abs(b.deviation));
+      const strong = Math.abs(b.deviation) > BAND_STRONG;
+      if (b.deviation > 0) out.push(strong ? `${b.name} dominiert um ${d} dB gegenüber dem ${ref}.` : `Etwas viel ${b.name}: ${d} dB über dem ${ref}.`);
       else if (b.db < -60) out.push(`Praktisch kein ${b.name}.`);
-      else out.push(`Wenig ${b.name}: ${Math.round(-b.deviation)} dB unter dem Richtwert.`);
+      else out.push(strong ? `Wenig ${b.name}: ${d} dB unter dem ${ref}.` : `Etwas wenig ${b.name}: ${d} dB unter dem ${ref}.`);
     }
   } else {
     const top = a.bands.filter((b) => Number.isFinite(b.db)).sort((x, y) => y.db - x.db)[0];
@@ -382,7 +424,7 @@ export function formatAnalysis(a: MixAnalysis, title: string, kind: 'mix' | 'tra
     `  Peak ${r1(a.peakDb)} dBFS, True Peak ${r1(a.truePeakDb)} dBTP, RMS ${r1(a.rmsDb)} dBFS, Crest ${r1(a.crestDb)} dB, Clipping ${a.clipped} Samples`,
     `  Lautheit integriert ${r1(a.lufs)} LUFS, lauteste 3 s ${r1(a.shortTermMaxLufs)} LUFS`,
     a.correlation === null ? '  Mono' : `  Stereo: Korrelation ${r2(a.correlation)}, Breite ${Math.round((a.width ?? 0) * 100)} % Seitenanteil`,
-    `  Spektrum (Anteil am Gesamtpegel${kind === 'mix' ? ', in Klammern Abweichung vom Richtwert gegenüber den übrigen Bändern' : ''}): ${a.bands.map((b) => `${b.name} ${r1(b.db)} dB${kind === 'mix' && Number.isFinite(b.db) ? ` (${b.deviation >= 0 ? '+' : ''}${r1(b.deviation)})` : ''}`).join(', ')}`,
+    `  Spektrum (Anteil am Gesamtpegel${kind === 'mix' ? `, in Klammern Abweichung vom Richtwert ${a.target} gegenüber den übrigen Bändern` : ''}): ${a.bands.map((b) => `${b.name} ${r1(b.db)} dB${kind === 'mix' && Number.isFinite(b.db) ? ` (${b.deviation >= 0 ? '+' : ''}${r1(b.deviation)})` : ''}`).join(', ')}`,
     `  Bewertung: ${assessMix(a, kind).join(' ')}`,
   ];
   return lines.join('\n');

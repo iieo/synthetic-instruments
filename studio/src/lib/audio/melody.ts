@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { patternLengthTicks, secondsPerTick, ticksPerBeat } from '../model/time';
-import type { Id } from '../model/types';
-import { melodyTicks, type MelodyNote } from '../music/lyrics';
+import { MASTER_ID, type Id, type MixerTrack, type Project } from '../model/types';
+import { hasMelody, melodyTicks, type MelodyNote } from '../music/lyrics';
 import { getProject, useStudio } from '../store';
 import { getEngine } from './engine';
 
@@ -20,10 +20,8 @@ export function melodyChannel() {
  * so it plays along in song mode and can be edited in the piano roll. Returns the number of notes.
  */
 export function syncMelodyTrack(): number {
-  const project = getProject();
-  const lyrics = project.lyrics;
-  const tpb = ticksPerBeat(project.timeSig);
-  const notes = lyrics ? melodyTicks(lyrics, tpb, project.timeSig.num) : [];
+  const notes = desiredNotes(getProject());
+  if (notes.length && guideState(getProject()).inSync) return notes.length;
   const st = useStudio.getState();
   return st.batch('lyrics:melody', () => {
     const s = () => useStudio.getState();
@@ -36,6 +34,8 @@ export function syncMelodyTrack(): number {
     }
     const channelId: Id = ch?.id ?? s().addChannel({ instrumentId: MELODY_INSTRUMENT, name: MELODY_NAME, color: MELODY_COLOR });
     ch = s().project.channels.find((c) => c.id === channelId)!;
+    // Only a guide still on the master gets its own insert; a routing the user chose stays.
+    if (!ch.mixerTrack || ch.mixerTrack === MASTER_ID) s().updateChannel(channelId, { mixerTrack: claimInsert() });
     const patternId: Id = s().project.patterns.find((p) => p.name === MELODY_NAME)?.id ?? s().addPattern(MELODY_NAME);
     s().setNotes(patternId, channelId, notes.map((n) => ({ start: n.tick, length: n.length, midi: n.midi, velocity: 0.75, pan: 0 })));
 
@@ -47,6 +47,130 @@ export function syncMelodyTrack(): number {
     s().placeClip({ kind: 'pattern', trackId, start: 0, length, patternId });
     return notes.length;
   });
+}
+
+function desiredNotes(project: Project) {
+  return project.lyrics ? melodyTicks(project.lyrics, ticksPerBeat(project.timeSig), project.timeSig.num) : [];
+}
+
+const notesKey = (notes: { tick?: number; start?: number; length: number; midi: number }[]) =>
+  notes.map((n) => `${n.tick ?? n.start}:${n.length}:${n.midi}`).sort().join(',');
+
+export interface MelodyGuideState {
+  /** The lyrics carry a melody. */
+  available: boolean;
+  /** Channel, pattern and playlist clip exist. */
+  exists: boolean;
+  /** Exists and nothing on its way into the song is muted. */
+  on: boolean;
+  /** Notes and clip match the current lyrics melody. */
+  inSync: boolean;
+}
+
+let cached: { project: Project; state: MelodyGuideState } | null = null;
+
+/** State of the guide melody in the song; the same object for the same project, so it works as a store selector. */
+export function guideState(project: Project): MelodyGuideState {
+  if (cached?.project === project) return cached.state;
+  const available = hasMelody(project.lyrics);
+  const ch = project.channels.find((c) => c.name === MELODY_NAME);
+  const pat = project.patterns.find((p) => p.name === MELODY_NAME);
+  const clips = pat ? project.playlist.clips.filter((c) => c.kind === 'pattern' && c.patternId === pat.id) : [];
+  const clip = clips[0];
+  const exists = !!(ch && pat && clip);
+  const track = clip && project.playlist.tracks.find((t) => t.id === clip.trackId);
+  const on = exists && !ch.mute && !clip.mute && !track?.mute;
+  const inSync = exists && clips.length === 1 && clip.start === 0
+    && clip.length === patternLengthTicks(pat, project.timeSig)
+    && notesKey(pat.data[ch.id]?.notes ?? []) === notesKey(desiredNotes(project));
+  const state = { available, exists, on, inSync };
+  cached = { project, state };
+  return state;
+}
+
+export const useMelodyGuide = () => useStudio((s) => guideState(s.project));
+
+/**
+ * Switches the guide melody on or off in the song, as one undo step. On brings channel, pattern and
+ * clip up to date with the lyrics, unmutes them and switches the transport to song mode.
+ */
+export function setMelodyGuide(on: boolean): void {
+  const st = useStudio.getState();
+  if (on && !guideState(st.project).available) return;
+  st.batch(on ? 'lyrics:melody-on' : 'lyrics:melody-off', () => {
+    const s = () => useStudio.getState();
+    if (on && !guideState(getProject()).inSync) syncMelodyTrack();
+    const p = getProject();
+    const ch = melodyChannel();
+    if (ch && ch.mute !== !on) s().updateChannel(ch.id, { mute: !on });
+    if (!on) return;
+    const pat = p.patterns.find((x) => x.name === MELODY_NAME);
+    const clip = p.playlist.clips.find((c) => c.kind === 'pattern' && c.patternId === pat?.id);
+    if (clip?.mute) s().updateClip(clip.id, { mute: false });
+    const track = clip && p.playlist.tracks.find((t) => t.id === clip.trackId);
+    if (track?.mute) s().updatePlaylistTrack(track.id, { mute: false });
+  });
+  if (on) getEngine().transport.setMode('song');
+}
+
+let autoSyncStarted = false;
+
+/**
+ * Keeps a switched-on guide clip in step with the lyrics melody. The resync joins the edit that
+ * changed the melody instead of becoming its own undo step, so undo and redo never land on a state
+ * that immediately resyncs and clears the redo stack. Only melody changes count, so piano roll edits
+ * of the guide survive edits to the lyric text.
+ */
+export function startMelodyAutoSync(): void {
+  if (autoSyncStarted) return;
+  autoSyncStarted = true;
+  let seq = useStudio.getState().loadSeq;
+  let key = notesKey(desiredNotes(getProject()));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const check = () => {
+    const s = useStudio.getState();
+    const next = notesKey(desiredNotes(s.project));
+    if (s.loadSeq !== seq) { seq = s.loadSeq; key = next; return; }
+    if (next === key) return;
+    key = next;
+    const g = guideState(s.project);
+    if (!next || !g.on || g.inSync) return;
+    const { past, future, lastLabel, lastAt } = s;
+    syncMelodyTrack();
+    useStudio.setState({ past, future, lastLabel, lastAt });
+  };
+  useStudio.subscribe((s, prev) => {
+    if (s.project.lyrics === prev.project.lyrics && s.loadSeq === prev.loadSeq) return;
+    clearTimeout(timer);
+    timer = setTimeout(check, 400);
+  });
+}
+
+/** An insert nobody uses yet: default name, no effects, sends, routing or recordings. */
+function isFreeInsert(p: Project, t: MixerTrack): boolean {
+  if (t.id === MASTER_ID || !/^Insert \d+$/.test(t.name) || t.fx.length || t.sends.length || t.armed) return false;
+  if (p.channels.some((c) => c.mixerTrack === t.id)) return false;
+  if (p.playlist.clips.some((c) => c.kind === 'audio' && c.mixerTrack === t.id)) return false;
+  return !p.mixer.tracks.some((o) => o.id !== t.id && (o.output === t.id || o.sends.some((x) => x.targetId === t.id)));
+}
+
+/** A return bus with a reverb on it that other tracks already send to. */
+function reverbReturn(p: Project): MixerTrack | null {
+  return p.mixer.tracks.find((t) => t.id !== MASTER_ID && t.fx.some((f) => f.type === 'reverb' && f.enabled)
+    && p.mixer.tracks.some((o) => o.sends.some((x) => x.targetId === t.id && x.amount > 0))) ?? null;
+}
+
+/** The "Gesangsmelodie" insert: an existing one of that name, a free insert or a new one, with a light reverb send. */
+function claimInsert(): Id {
+  const s = useStudio.getState();
+  const p = s.project;
+  const named = p.mixer.tracks.find((t) => t.id !== MASTER_ID && t.name === MELODY_NAME);
+  if (named) return named.id;
+  const id = p.mixer.tracks.find((t) => isFreeInsert(p, t))?.id ?? s.addMixerTrack(MELODY_NAME);
+  useStudio.getState().updateMixerTrack(id, { name: MELODY_NAME, color: MELODY_COLOR, output: MASTER_ID });
+  const rev = reverbReturn(useStudio.getState().project);
+  if (rev) useStudio.getState().setSend(id, rev.id, 0.15);
+  return id;
 }
 
 function newTrack(): Id {

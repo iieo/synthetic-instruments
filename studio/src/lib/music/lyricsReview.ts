@@ -36,6 +36,8 @@ const CLICHE_RHYMES: [string, string][] = [
   ['together', 'forever'], ['me', 'free'], ['you', 'true'],
 ];
 const FILLERS = ['halt', 'eben', 'ja', 'doch', 'nun', 'oh', 'yeah', 'baby', 'ooh'];
+/** Sung vocables: a hook device on hook lines ("oh oh", "whoa"), filler elsewhere. */
+const VOCABLES = new Set(['oh', 'ooh', 'oho', 'whoa', 'woah', 'ah', 'aah', 'yeah', 'hey', 'na', 'la', 'eh', 'uh']);
 const STOPWORDS = new Set([
   'aber', 'alle', 'auch', 'dann', 'dass', 'deine', 'deinen', 'dein', 'diese', 'doch', 'eine', 'einen', 'einer', 'immer', 'noch',
   'nicht', 'mein', 'meine', 'meinen', 'mich', 'dich', 'sich', 'sind', 'wenn', 'wird', 'wieder', 'weil', 'oder', 'schon', 'über',
@@ -44,6 +46,10 @@ const STOPWORDS = new Set([
 
 const isChorus = (name: string) => /chorus|refrain|hook/i.test(name);
 const isVerse = (name: string) => /strophe|verse/i.test(name);
+const RAP_RE = /rap|spoken|flow|sprechgesang/i;
+/** Spoken, not sung or rapped: an intro talk, a voice memo, a phone call. No syllable budget applies. */
+const SPOKEN_RE = /spoken|gesprochen|sprechstimme|\bspricht\b|voice ?memo|voicemail|sprachnachricht|sprachmemo|anrufbeantworter|telefon/i;
+const SUNG_RE = /gesang|gesungen|sing|sung|melod|vocal|pop|soul|r&b|refrain|chorus|hook/i;
 const adlibFree = (text: string) => text.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
 const letters = (s: string) => s.toLowerCase().replace(/[^a-zäöüß]/g, '');
 const words = (s: string) => s.toLowerCase().replace(/[^a-zäöüß' ]/g, ' ').split(/\s+/).map((w) => w.replace(/'/g, '')).filter(Boolean);
@@ -61,7 +67,8 @@ function budgetPerBar(rap: boolean, chorus: boolean, bpm: number): number {
   return 4.5;
 }
 
-const melodySignature = (m: MelodyNote[] | undefined) => (m ?? []).map((n) => `${n.midi}@${n.beat}x${n.beats}`).join(' ');
+/** Rhythm and intervals from the first note: a transposed repeat has the same contour. */
+const melodyContour = (m: MelodyNote[]) => m.map((n) => `${n.midi - m[0].midi}@${n.beat}x${n.beats}`).join(' ');
 
 /** Word-final schwa syllable like "-sen", "-ße", "-ter", "-del" (German). */
 const isSchwaEnding = (syl: string) => {
@@ -72,15 +79,27 @@ const UNSTRESSED_PREFIX = /^(be|ge|ver|zer|ent|emp)$/;
 
 export function reviewLyrics(lyrics: SongLyrics, ctx: ReviewContext): ReviewFinding[] {
   const out: ReviewFinding[] = [];
-  const add = (level: FindingLevel, sec: LyricSection, ln: LyricLine | null, text: string) =>
+  const add = (level: FindingLevel, sec: { name: string }, ln: LyricLine | null, text: string) =>
     out.push({ level, section: sec.name, where: ln ? `${sec.name}, „${short(ln.text)}“` : sec.name, text });
   const de = !lyrics.language.toLowerCase().startsWith('en');
-  const songRap = /rap|spoken|flow/i.test(lyrics.style);
+  // "Rap" alone makes every line rap; a mixed style ("Gesang + Rap") is decided per section.
+  const styleRap = RAP_RE.test(lyrics.style);
+  const songRap = styleRap && !SUNG_RE.test(lyrics.style.replace(new RegExp(RAP_RE.source, 'gi'), ''));
+  const sectionRap = (sec: LyricSection) => {
+    if (RAP_RE.test(sec.delivery ?? '')) return true;
+    if (/gesungen|sung|sing/i.test(sec.delivery ?? '')) return false;
+    if (RAP_RE.test(sec.name)) return true;
+    return styleRap && isVerse(sec.name);
+  };
+  const lineKey = (ln: LyricLine) => letters(adlibFree(ln.text));
+  const lineCount = new Map<string, number>();
+  for (const sec of lyrics.sections) for (const ln of sec.lines) { const k = lineKey(ln); if (k) lineCount.set(k, (lineCount.get(k) ?? 0) + 1); }
   const bpb = ctx.beatsPerBar;
 
   const placed = resolveLineBars(lyrics);
   const allNotes: MelodyNote[] = [];
   const stats = { chorus: { midi: [] as number[], syl: 0, bars: 0, len: [] as number[] }, verse: { midi: [] as number[], syl: 0, bars: 0, len: [] as number[] } };
+  // Keyed by line position and text: the same line at the same place in each chorus should be sung the same.
   const chorusLineMelody = new Map<string, { sig: string; where: string }>();
 
   for (let pi = 0; pi < placed.length; pi++) {
@@ -92,14 +111,15 @@ export function reviewLyrics(lyrics: SongLyrics, ctx: ReviewContext): ReviewFind
     const sung = adlibFree(ln.text);
     if (!sung) continue;
     const chorus = isChorus(sec.name);
-    const rap = songRap || /rap|flow/i.test(sec.delivery ?? '') || /rap|flow/i.test(ln.cue ?? '');
+    const rap = songRap || sectionRap(sec) || (RAP_RE.test(ln.cue ?? '') && !/gesungen|sung/i.test(ln.cue ?? ''));
+    const spoken = SPOKEN_RE.test(ln.cue ?? '') || SPOKEN_RE.test(sec.delivery ?? '');
     const m = ln.melody ?? [];
     const syl = sungSyllables(m);
     const total = bars * bpb;
 
     let sylCount = countSyllables(ln.text, lyrics.language);
     if (!m.length) {
-      add('muss', sec, ln, 'hat keine Gesangsmelodie (melody fehlt)');
+      if (!spoken) add('muss', sec, ln, 'hat keine Gesangsmelodie (melody fehlt)');
     } else {
       const melText = letters(syl.map((n) => n.text).join(''));
       if (melText === letters(sung) || melText === letters(ln.text)) {
@@ -149,10 +169,13 @@ export function reviewLyrics(lyrics: SongLyrics, ctx: ReviewContext): ReviewFind
     }
 
     const max = Math.round(budgetPerBar(rap, chorus, ctx.bpm) * bars);
-    if (sylCount > max + 1) add('muss', sec, ln, `${sylCount} Silben auf ${bars} ${bars === 1 ? 'Takt' : 'Takte'}, Richtwert bei ${ctx.bpm} BPM höchstens ${max}: kürzen`);
-    else if (rap && sylCount < Math.round(6 * bars)) add('pruefen', sec, ln, `nur ${sylCount} Silben auf ${bars} Takte, für Rap sehr dünn`);
+    if (!spoken) {
+      if (sylCount > max + 1) add('muss', sec, ln, `${sylCount} Silben auf ${bars} ${bars === 1 ? 'Takt' : 'Takte'}, Richtwert bei ${ctx.bpm} BPM höchstens ${max}: kürzen`);
+      else if (rap && sylCount < Math.round(6 * bars)) add('pruefen', sec, ln, `nur ${sylCount} Silben auf ${bars} Takte, für Rap sehr dünn`);
+    }
 
-    const fillerHits = words(sung).filter((w) => FILLERS.includes(w));
+    const hookLine = chorus || /hook|pre/i.test(sec.name) || (lineCount.get(lineKey(ln)) ?? 0) >= 2;
+    const fillerHits = words(sung).filter((w) => FILLERS.includes(w) && !(hookLine && VOCABLES.has(w)));
     if (fillerHits.length >= 2) add('pruefen', sec, ln, `Füllwörter (${fillerHits.join(', ')}): klingt nach aufgefüllter Silbenzahl`);
 
     const lower = ` ${sung.toLowerCase()} `;
@@ -160,16 +183,16 @@ export function reviewLyrics(lyrics: SongLyrics, ctx: ReviewContext): ReviewFind
     if (cliches.length) add('muss', sec, ln, `Klischee „${cliches.join('“, „')}“: durch ein konkretes Bild ersetzen`);
 
     const bucket = chorus ? stats.chorus : isVerse(sec.name) ? stats.verse : null;
-    if (bucket) {
+    if (bucket && !spoken) {
       bucket.syl += sylCount;
       bucket.bars += bars;
       bucket.midi.push(...m.map((n) => n.midi));
       bucket.len.push(...syl.map((n) => n.beats));
     }
     if (chorus && m.length) {
-      const k = letters(sung);
+      const k = `${sec.lines.indexOf(ln)}|${letters(sung)}`;
       const seen = chorusLineMelody.get(k);
-      const sig = melodySignature(m);
+      const sig = melodyContour(m);
       if (seen && seen.sig !== sig) add('pruefen', sec, ln, `gleiche Refrainzeile wie in ${seen.where}, aber andere Melodie: Wiederholung gleich singen, damit sie hängen bleibt`);
       else if (!seen) chorusLineMelody.set(k, { sig, where: sec.name });
     }
@@ -195,12 +218,13 @@ export function reviewLyrics(lyrics: SongLyrics, ctx: ReviewContext): ReviewFind
 
   const first = lyrics.sections[0];
   if (allNotes.length && first) {
+    const whole = { name: 'ganzer Song' };
     const lo = Math.min(...allNotes.map((n) => n.midi));
     const hi = Math.max(...allNotes.map((n) => n.midi));
     const span = hi - lo;
-    if (lo < 40 || hi > 81) add('muss', first, null, `Melodie reicht von ${noteName(lo)} bis ${noteName(hi)}, außerhalb normaler Stimmlagen (E2 bis A5)`);
-    if (span > 19) add('muss', first, null, `Tonumfang ${noteName(lo)}–${noteName(hi)} (${span} Halbtöne), höchstens eine Oktave plus Quarte`);
-    else if (span > 15) add('pruefen', first, null, `Tonumfang ${noteName(lo)}–${noteName(hi)} (${span} Halbtöne) ist groß für Laien`);
+    if (lo < 40 || hi > 81) add('muss', whole, null, `Melodie reicht von ${noteName(lo)} bis ${noteName(hi)}, außerhalb normaler Stimmlagen (E2 bis A5)`);
+    if (span > 19) add('muss', whole, null, `Tonumfang ${noteName(lo)} bis ${noteName(hi)} (${span} Halbtöne), höchstens eine Oktave plus Quarte`);
+    else if (span > 17) add('pruefen', whole, null, `Tonumfang ${noteName(lo)} bis ${noteName(hi)} (${span} Halbtöne) ist groß für Laien`);
   }
 
   const choruses = lyrics.sections.filter((s) => isChorus(s.name));
