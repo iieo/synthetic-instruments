@@ -1,3 +1,5 @@
+mod crashlog;
+
 use std::collections::HashMap;
 use std::fs;
 use std::io::{ErrorKind, Write};
@@ -183,6 +185,7 @@ fn anthropic_fetch(
     let gen = fetches.next_gen.fetch_add(1, Ordering::Relaxed);
     let handle = tauri::async_runtime::spawn(async move {
         if let Err(message) = run_fetch(url, method, headers, body, &on_event).await {
+            crashlog::write("WARN", "fetch", &message);
             let _ = on_event.send(FetchEvent::Error { message });
         }
         if let Ok(mut running) = app.state::<Fetches>().running.lock() {
@@ -203,9 +206,51 @@ fn anthropic_fetch_cancel(fetches: State<'_, Fetches>, id: u32) -> Result<(), St
     Ok(())
 }
 
+/// Fehler und Warnungen der Oberfläche ins Absturzprotokoll.
+#[tauri::command]
+fn log_event(level: String, message: String) {
+    let level = match level.as_str() {
+        "error" => "ERROR",
+        "warn" => "WARN",
+        _ => "INFO",
+    };
+    crashlog::write(level, "web", crashlog::clip(&message, 8_000));
+}
+
+/// Was die Oberfläche gerade tut, für die Spuren vor einem Absturz.
+#[tauri::command]
+fn log_breadcrumb(text: String) {
+    crashlog::breadcrumb(crashlog::clip(&text, 500));
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CrashNotice {
+    message: String,
+    log_file: Option<String>,
+}
+
+#[tauri::command]
+fn take_crash_notice() -> Option<CrashNotice> {
+    crashlog::take_notice().map(|message| CrashNotice {
+        message,
+        log_file: crashlog::log_file().map(|p| p.display().to_string()),
+    })
+}
+
+#[tauri::command]
+fn reveal_logs() -> Result<(), String> {
+    let file = crashlog::log_file().ok_or("Kein Log-Verzeichnis vorhanden.")?;
+    tauri_plugin_opener::reveal_item_in_dir(file).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
+        .setup(|app| {
+            crashlog::init(app.handle());
+            Ok(())
+        })
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
@@ -216,13 +261,25 @@ pub fn run() {
             tauri::webview::PermissionKind::Microphone => tauri::webview::PermissionResponse::Allow,
             tauri::webview::PermissionKind::Camera => tauri::webview::PermissionResponse::Deny,
             _ => tauri::webview::PermissionResponse::Default,
-        })
+        });
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    let builder = builder.on_web_content_process_terminate(|webview| crashlog::web_content_terminated(webview));
+    builder
         .invoke_handler(tauri::generate_handler![
             get_credential,
             set_api_key,
             anthropic_fetch,
-            anthropic_fetch_cancel
+            anthropic_fetch_cancel,
+            log_event,
+            log_breadcrumb,
+            take_crash_notice,
+            reveal_logs
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_, event| {
+            if let tauri::RunEvent::Exit = event {
+                crashlog::shutdown();
+            }
+        });
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { AlertCircleIcon, CheckCircle2Icon, CheckIcon, InfoIcon, ShieldQuestionIcon, Undo2Icon } from 'lucide-react';
+import { memo } from 'react';
 import { Message, MessageResponse } from '@/components/ai-elements/message';
 import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/components/ai-elements/reasoning';
 import { Shimmer } from '@/components/ai-elements/shimmer';
@@ -26,7 +27,16 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  * Everything the assistant did for one request (all rounds of the agent loop plus notices) as one
  * card: status and undo in the head, then text, thinking and tool calls in order, then the changes.
  */
-export default function RunCard({ entries, chatKey, active }: { entries: TurnEntry[]; chatKey: string; active: boolean }) {
+type RunCardProps = { entries: TurnEntry[]; chatKey: string; active: boolean };
+
+// The live answer patches the store once per frame and groupEntries builds new arrays each time;
+// unchanged entries keep their identity, so finished turns can skip the re-render.
+const sameProps = (a: RunCardProps, b: RunCardProps) => a.chatKey === b.chatKey && a.active === b.active
+  && a.entries.length === b.entries.length && a.entries.every((e, i) => e === b.entries[i]);
+
+export default memo(RunCard, sameProps);
+
+function RunCard({ entries, chatKey, active }: RunCardProps) {
   const assistants = entries.filter((e): e is Assistant => e.role === 'assistant');
   const tools = assistants.flatMap((e) => e.blocks.filter((b): b is ToolBlock => b?.kind === 'tool'));
   const quiet = tools.filter(isQuietTool);

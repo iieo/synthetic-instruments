@@ -6,6 +6,7 @@ import { exportWav } from '@/lib/audio/export';
 import * as recording from '@/lib/audio/recording';
 import * as vocals from '@/lib/audio/vocals';
 import { useAiUi } from '@/lib/ai/ui';
+import { installCrashLogging } from '@/lib/crashlog';
 import { isTauri } from '@/lib/platform';
 import { useStudio } from '@/lib/store';
 import { getAiContext } from '../ai/context';
@@ -43,6 +44,7 @@ const inMenu = (t: EventTarget | null) =>
 const ZOOM: Record<string, 1 | -1 | 0> = { 'view:zoomIn': 1, 'view:zoomOut': -1, 'view:zoomReset': 0 };
 
 export default function AppShell() {
+  useEffect(() => installCrashLogging(), []);
   useEffect(() => installRangeFill(), []);
 
   useEffect(() => {

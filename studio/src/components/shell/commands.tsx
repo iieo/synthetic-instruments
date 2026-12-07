@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  Circle, Copy, Download, Drum, FilePlus, FileText, FolderOpen, Grid3x3, Keyboard, Library, ListMusic, MessageSquare, Metronome, MicVocal, PanelBottom,
+  Bug, Circle, Copy, Download, Drum, FilePlus, FileText, FolderOpen, Grid3x3, Keyboard, Library, ListMusic, MessageSquare, Metronome, MicVocal, PanelBottom,
   Pause, Pencil, Piano, Plus, Redo2, Repeat, Rows3, Save, SaveAll, Scale, Settings, SlidersVertical, Sparkles, Square, Undo2, WandSparkles,
   type LucideIcon,
 } from 'lucide-react';
@@ -13,6 +13,8 @@ import { guideState, setMelodyGuide } from '@/lib/audio/melody';
 import { applyMasteringChain, MASTERING_STYLES, type MasteringStyle } from '@/lib/audio/fx/presets';
 import { useTransport } from '@/lib/audio/Transport';
 import { useAiUi } from '@/lib/ai/ui';
+import { revealLogs } from '@/lib/crashlog';
+import { isTauri } from '@/lib/platform';
 import { exportProjectWav, hasUnsavedChanges, openProjectFile, saveProjectFile } from '@/lib/project-files';
 import { useStudio } from '@/lib/store';
 import { resolveCurrentPatternId, useSession } from '@/lib/store/session';
@@ -215,5 +217,9 @@ export function buildCommands(): Command[] {
 
     { id: 'help:shortcuts', label: 'Tastenkürzel anzeigen', group: 'Hilfe', icon: Keyboard, keywords: 'shortcuts tasten hilfe kürzel', run: openShortcuts },
     { id: 'help:licenses', label: 'Lizenzen und Quellen', group: 'Hilfe', icon: Scale, keywords: 'lizenz quellen namensnennung credits copyright samples aufnahmen open source cc0 cc-by mit', run: () => openLicenses() },
+    ...(isTauri() ? [{
+      id: 'help:logs', label: 'Crash-Log anzeigen', group: 'Hilfe', icon: Bug, keywords: 'absturz crash fehler log protokoll debug',
+      run: () => void revealLogs().catch((e) => toast.error(`Crash-Log nicht zu öffnen: ${e}`)),
+    } satisfies Command] : []),
   ];
 }
